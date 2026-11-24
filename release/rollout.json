@@ -2,9 +2,9 @@
   "monado": {
     "repository": "NikNakk/monado",
     "base": "macos-upstream-clean",
-    "base_commit": "42c99bb1d2854f2ba297709291c550b8f384711b",
+    "base_commit": "9b3a430f122bd759ad93f1f0290b96f0824a0edc",
     "branch": "codex/threshold-releases",
-    "commit": "9c984b0d36984c287425610c68b13a2f87bea9e9",
+    "commit": "5c3cd3dd60c7ee718b98724a4d99d15f76f7e658",
     "url": "https://github.com/NikNakk/monado/tree/codex/threshold-releases",
     "previous_ci": {
       "id": 43942030671,
@@ -14,11 +14,14 @@
       "event": "push"
     },
     "ci": {
-      "id": 44048479209,
-      "status": "in_progress",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/monado/actions/runs/44048479209",
+      "html_url": "https://github.com/NikNakk/monado/actions/runs/44175058902",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 44175058902,
       "event": "push"
+    },
+    "replacement_releases": {
+      "threshold-ci-9c984b0d3698": "threshold-ci-5c3cd3dd60c7"
     }
   },
   "kosmickrisp": {
@@ -56,7 +59,7 @@
     "base": "macos-native",
     "base_commit": "4e58bd3422408e11ebb791de0161650f99939545",
     "branch": "codex/threshold-releases",
-    "commit": "d8af033aff7897ac8dc543e1d53fb6a0d5235337",
+    "commit": "ea9e60b183c966abffe349efa8dcd3e326799491",
     "url": "https://github.com/NikNakk/xrizer/tree/codex/threshold-releases",
     "previous_ci": {
       "id": 43942019767,
@@ -66,11 +69,14 @@
       "event": "push"
     },
     "ci": {
-      "id": 44048493745,
-      "status": "queued",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/xrizer/actions/runs/44048493745",
+      "html_url": "https://github.com/NikNakk/xrizer/actions/runs/44175064883",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 44175064883,
       "event": "push"
+    },
+    "replacement_releases": {
+      "threshold-ci-d8af033aff78": "threshold-ci-ea9e60b183c9"
     }
   },
   "klepton": {
@@ -78,7 +84,7 @@
     "base": "macos-native",
     "base_commit": "6765b097c97240d563a1c2ab83c2be8bda190151",
     "branch": "codex/threshold-releases",
-    "commit": "ac5b82e980e4ea4d3066e2dea4e3c90edd9524e1",
+    "commit": "1f01e032d0b2e46fd544ebc7a0a24a7fff1be465",
     "url": "https://github.com/NikNakk/Klepton/tree/codex/threshold-releases",
     "previous_ci": {
       "id": 43942038476,
@@ -88,11 +94,14 @@
       "event": "push"
     },
     "ci": {
-      "id": 44048500547,
-      "status": "queued",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/Klepton/actions/runs/44048500547",
+      "html_url": "https://github.com/NikNakk/Klepton/actions/runs/44175055253",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 44175055253,
       "event": "push"
+    },
+    "replacement_releases": {
+      "threshold-ci-ac5b82e980e4": "threshold-ci-1f01e032d0b2"
     }
   },
   "dxmt": {
