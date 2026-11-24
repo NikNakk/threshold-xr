@@ -22,6 +22,7 @@ for component, config in forks.items():
     for name in ('build.sh', 'package.py', 'distribution-policy.json'):
         shutil.copy2(root / name, scripts / name)
     if component == 'kosmickrisp':
+        shutil.copy2(root / 'zink-local.patch', scripts / 'zink-local.patch')
         # Mesa requests that generated code carry no generated prose/comments.
         shell = scripts / 'build.sh'
         shell.write_text('\n'.join(line for line in shell.read_text().splitlines()

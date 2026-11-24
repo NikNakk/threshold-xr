@@ -12,6 +12,7 @@ import subprocess
 import tarfile
 
 REPOSITORIES = {
+    'threshold-runtime': 'NikNakk/threshold-runtime',
     'monado': 'NikNakk/monado', 'kosmickrisp': 'NikNakk/mesa',
     'xrizer': 'NikNakk/xrizer', 'klepton': 'NikNakk/Klepton',
     'dxmt': 'NikNakk/dxmt', 'wine': 'NikNakk/wine-crossover',
@@ -175,6 +176,10 @@ def package(component, version, platform, role, prefix, output):
     prefix, output = Path(prefix).resolve(), Path(output).resolve()
     if not prefix.is_dir() or output.is_relative_to(prefix):
         raise ValueError('Prefix must exist and output must be outside it')
+    if component == 'threshold-runtime':
+        for host in ('quest_host', 'alyx_host', 'threshold-run'):
+            if not (prefix / 'bin' / host).is_file() or not os.access(prefix / 'bin' / host, os.X_OK):
+                raise ValueError('Native runtime release requires both executable hosts')
     public_distribution_check(prefix)
     validate_tree(prefix)
     if not any(p.is_file() and not p.is_symlink() for p in prefix.rglob('*')):
@@ -209,6 +214,7 @@ def manifest(component, version, commit, workflow_run, artifacts, output, build_
     if len({e['platform'] for e in entries}) != len(entries) or not entries:
         raise ValueError('Missing or duplicate platforms')
     required = {
+        'threshold-runtime': {'macos-arm64'},
         'monado': {'macos-arm64', 'macos-x86_64'}, 'kosmickrisp': {'macos-arm64'},
         'xrizer': {'macos-arm64', 'windows-x86_64'}, 'klepton': {'macos-arm64'},
         'dxmt': {'macos-x86_64', 'windows-x86_64'}, 'wine': {'macos-x86_64'},
@@ -224,7 +230,8 @@ def manifest(component, version, commit, workflow_run, artifacts, output, build_
     value = dict(schema='threshold-xr/release-1', component=component, version=version,
                  repository=REPOSITORIES[component], commit=commit,
                  built=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                 workflow_run=workflow_run, provides={'build_tag': build_tag} if build_tag else {},
+                 workflow_run=workflow_run, provides=({'build_tag': build_tag} if build_tag else
+                    {'android_host': 'bin/quest_host', 'linux_host': 'bin/alyx_host', 'apk_backed': '1', 'framework_runner': 'bin/threshold-run'} if component == 'threshold-runtime' else {}),
                  artifacts=sorted(entries, key=lambda e: e['platform']))
     path = Path(output) / 'threshold-release.json'
     path.write_text(json.dumps(value, indent=2) + '\n')

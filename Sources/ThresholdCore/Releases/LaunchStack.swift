@@ -11,22 +11,85 @@ public struct LaunchStack: Codable, Sendable {
     public var provenance: [Provenance]
     public var frameworkRunner: String? = nil
 
+    /// Extension fields are preserved when a different integration reads/writes
+    /// the shared contract (local package inventories, Windows routes, provenance).
+    public var extra: [String: StackJSON] = [:]
+
     public struct Native: Codable, Sendable {
         public var components: [String: String]
         public var runtimeJSON: String
-        enum CodingKeys: String, CodingKey { case components; case runtimeJSON = "runtime_json" }
+        public var guestComponents: [String: [String: String]] = [:]
+        public var extra: [String: StackJSON] = [:]
+        public init(components: [String: String], runtimeJSON: String,
+                    guestComponents: [String: [String: String]] = [:]) {
+            self.components = components; self.runtimeJSON = runtimeJSON; self.guestComponents = guestComponents
+        }
+        public init(from decoder: Decoder) throws {
+            var fields = try [String: StackJSON](from: decoder)
+            components = try fields.take("components", default: [:])
+            runtimeJSON = try fields.take("runtime_json")
+            guestComponents = try fields.take("guest_components", default: [:])
+            extra = fields
+        }
+        public func encode(to encoder: Encoder) throws {
+            var fields = extra
+            try fields.put("components", components)
+            try fields.put("runtime_json", runtimeJSON)
+            if !guestComponents.isEmpty { try fields.put("guest_components", guestComponents) }
+            try fields.encode(to: encoder)
+        }
     }
     public struct Provenance: Codable, Sendable {
         public var component: String
-        public var version: String
-        public var commit: String
+        public var version: String?
+        public var commit: String?
         public var manifestSHA256: String
-        enum CodingKeys: String, CodingKey { case component, version, commit; case manifestSHA256 = "manifest_sha256" }
+        public var extra: [String: StackJSON] = [:]
+        public init(component: String, version: String? = nil, commit: String? = nil, manifestSHA256: String) {
+            self.component = component; self.version = version; self.commit = commit; self.manifestSHA256 = manifestSHA256
+        }
+        public init(from decoder: Decoder) throws {
+            var fields = try [String: StackJSON](from: decoder)
+            component = try fields.take("component")
+            version = try fields.take("version", default: nil)
+            commit = try fields.take("commit", default: nil)
+            manifestSHA256 = try fields.take("manifest_sha256")
+            extra = fields
+        }
+        public func encode(to encoder: Encoder) throws {
+            var fields = extra
+            try fields.put("component", component)
+            if let version { try fields.put("version", version) }
+            if let commit { try fields.put("commit", commit) }
+            try fields.put("manifest_sha256", manifestSHA256)
+            try fields.encode(to: encoder)
+        }
     }
-    enum CodingKeys: String, CodingKey {
-        case schema, id, native, artifacts, provenance
-        case monadoBuildTag = "monado_build_tag"
-        case frameworkRunner = "framework_runner"
+
+    public init(id: String, monadoBuildTag: String, native: Native, artifacts: [String: String] = [:],
+                provenance: [Provenance] = [], frameworkRunner: String? = nil) {
+        self.id = id; self.monadoBuildTag = monadoBuildTag; self.native = native
+        self.artifacts = artifacts; self.provenance = provenance; self.frameworkRunner = frameworkRunner
+    }
+    public init(from decoder: Decoder) throws {
+        var fields = try [String: StackJSON](from: decoder)
+        schema = try fields.take("schema")
+        guard schema == "threshold-xr/launch-stack-1" else { throw ReleaseError.invalid("Unsupported launch-stack schema.") }
+        id = try fields.take("id")
+        monadoBuildTag = try fields.take("monado_build_tag")
+        native = try fields.take("native")
+        artifacts = try fields.take("artifacts", default: [:])
+        provenance = try fields.take("provenance", default: [])
+        frameworkRunner = try fields.take("framework_runner", default: nil)
+        extra = fields
+    }
+    public func encode(to encoder: Encoder) throws {
+        var fields = extra
+        try fields.put("schema", schema); try fields.put("id", id)
+        try fields.put("monado_build_tag", monadoBuildTag); try fields.put("native", native)
+        try fields.put("artifacts", artifacts); try fields.put("provenance", provenance)
+        if let frameworkRunner { try fields.put("framework_runner", frameworkRunner) }
+        try fields.encode(to: encoder)
     }
 
     public static func selectedURL(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
@@ -75,7 +138,7 @@ public struct LaunchStack: Codable, Sendable {
         }
         guard icds.count == 1 else { throw ReleaseError.invalid("Expected one installed KosmicKrisp ICD.") }
         var components = ["xrizer": xrizer.path, "kk_icd": icds[0].path]
-        // Native hosts and ANGLE remain explicit external profile components. Prefer
+        // Component releases can provide the native hosts and GLES backend. Prefer
         // packaged loaders when present, otherwise retain the profile's adopted loaders.
         for (name, library) in [("openxr_loader", "libopenxr_loader.dylib"), ("vulkan_loader", "libvulkan.1.dylib")] {
             for key in ["monado/macos-arm64", "kosmickrisp/macos-arm64", "xrizer/macos-arm64"] {
@@ -85,9 +148,25 @@ public struct LaunchStack: Codable, Sendable {
                 }
             }
         }
+        var guests: [String: [String: String]] = [:]
+        var frameworkRunner: String?
+        if let runtime = directories["threshold-runtime/macos-arm64"] {
+            let android = runtime.appending(path: "bin/quest_host")
+            let linux = runtime.appending(path: "bin/alyx_host")
+            let runner = runtime.appending(path: "bin/threshold-run")
+            guard fm.isExecutableFile(atPath: android.path), fm.isExecutableFile(atPath: linux.path), fm.isExecutableFile(atPath: runner.path) else {
+                throw ReleaseError.invalid("The native runtime release must include both Android and Linux hosts.")
+            }
+            frameworkRunner = runner.path
+            guests["android"] = ["host": android.path]
+            guests["linux"] = ["host": linux.path]
+        }
+        if let driver = directories["kosmickrisp/macos-arm64"], fm.fileExists(atPath: driver.appending(path: "zink/src/egl/libEGL.dylib").path) {
+            guests["android", default: [:]]["zink"] = driver.appending(path: "zink").path
+        }
         return LaunchStack(id: installed.id, monadoBuildTag: tag,
-                           native: Native(components: components, runtimeJSON: runtime.path),
-                           artifacts: directories.mapValues(\.path), provenance: provenance)
+                           native: Native(components: components, runtimeJSON: runtime.path, guestComponents: guests),
+                           artifacts: directories.mapValues(\.path), provenance: provenance, frameworkRunner: frameworkRunner)
     }
 
     public func write(to url: URL) throws {
@@ -95,5 +174,44 @@ public struct LaunchStack: Codable, Sendable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try encoder.encode(self).write(to: url, options: .atomic)
+    }
+}
+
+/// Lossless JSON extension values shared by local builds, releases and launch routes.
+public enum StackJSON: Codable, Sendable, Equatable {
+    case object([String: StackJSON]), array([StackJSON]), string(String), number(Double), bool(Bool), null
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
+        else if let v = try? c.decode(String.self) { self = .string(v) }
+        else if let v = try? c.decode(Double.self) { self = .number(v) }
+        else if let v = try? c.decode([String: StackJSON].self) { self = .object(v) }
+        else { self = .array(try c.decode([StackJSON].self)) }
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case let .object(v): try c.encode(v)
+        case let .array(v): try c.encode(v)
+        case let .string(v): try c.encode(v)
+        case let .number(v): try c.encode(v)
+        case let .bool(v): try c.encode(v)
+        case .null: try c.encodeNil()
+        }
+    }
+}
+
+private extension Dictionary where Key == String, Value == StackJSON {
+    mutating func take<T: Decodable>(_ key: String) throws -> T {
+        guard let value = removeValue(forKey: key) else { throw ReleaseError.invalid("Missing launch-stack field: \(key)") }
+        return try JSONDecoder().decode(T.self, from: JSONEncoder().encode(value))
+    }
+    mutating func take<T: Decodable>(_ key: String, default fallback: T) throws -> T {
+        guard self[key] != nil else { return fallback }
+        return try take(key)
+    }
+    mutating func put<T: Encodable>(_ key: String, _ value: T) throws {
+        self[key] = try JSONDecoder().decode(StackJSON.self, from: JSONEncoder().encode(value))
     }
 }

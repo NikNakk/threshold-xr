@@ -11,6 +11,7 @@ public enum ReleaseError: Error, LocalizedError, Sendable {
 /// The allowlist is independent of data downloaded from a release.
 public enum ReleaseRepository {
     public static let repositories = [
+        "threshold-runtime": "NikNakk/threshold-runtime",
         "monado": "NikNakk/monado", "kosmickrisp": "NikNakk/mesa",
         "xrizer": "NikNakk/xrizer", "klepton": "NikNakk/Klepton",
         "dxmt": "NikNakk/dxmt", "wine": "NikNakk/wine-crossover",
@@ -118,6 +119,7 @@ public struct ComponentRelease: Codable, Sendable {
             }
         }
         let requiredPlatforms: [String: Set<String>] = [
+            "threshold-runtime": ["macos-arm64"],
             "monado": ["macos-arm64", "macos-x86_64"], "kosmickrisp": ["macos-arm64"],
             "xrizer": ["macos-arm64", "windows-x86_64"], "klepton": ["macos-arm64"],
             "dxmt": ["macos-x86_64", "windows-x86_64"], "wine": ["macos-x86_64"],
@@ -126,6 +128,12 @@ public struct ComponentRelease: Codable, Sendable {
         ]
         guard requiredPlatforms[component] == Set(artifacts.map(\.platform)) else {
             throw ReleaseError.invalid("The release is missing required platforms for \(component).")
+        }
+        if component == "threshold-runtime" {
+            guard provides["android_host"] == "bin/quest_host", provides["linux_host"] == "bin/alyx_host",
+                  provides["apk_backed"] == "1", artifacts.contains(where: { $0.role == "native-hosts" }) else {
+                throw ReleaseError.invalid("The native runtime release must provide both hosts and APK-backed loading.")
+            }
         }
         if component == "threshold-wine-xr" {
             guard provides["integration"] == "windows-steam",

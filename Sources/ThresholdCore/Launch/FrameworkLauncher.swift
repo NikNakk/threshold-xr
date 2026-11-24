@@ -69,8 +69,15 @@ public enum FrameworkCatalogError: Error, LocalizedError, Sendable, Equatable {
 public enum FrameworkCatalog {
     /// `THRESHOLD_RUNTIME/bin/threshold-run`, default `~/Code/threshold-runtime`, as discovery uses.
     public static func runner(context: DiscoveryContext) -> URL {
-        let root = context.environment["THRESHOLD_RUNTIME"].map(context.expand) ?? context.workspace("threshold-runtime")
-        return root.appending(path: "bin/threshold-run")
+        if let root = context.environment["THRESHOLD_RUNTIME"].map(context.expand) {
+            return root.appending(path: "bin/threshold-run")
+        }
+        let selection = context.environment["THRESHOLD_LAUNCH_STACK"].map(context.expand)
+            ?? LaunchStack.selectedURL(home: context.homeDirectory)
+        if let path = FileProbe.readJSONObject(selection)?["framework_runner"] as? String {
+            return URL(fileURLWithPath: path)
+        }
+        return context.workspace("threshold-runtime").appending(path: "bin/threshold-run")
     }
 
     public static func decode(_ data: Data) throws -> [FrameworkProfile] {
@@ -85,6 +92,8 @@ public enum FrameworkCatalog {
         process.executableURL = runner
         process.arguments = ["--list", "--json"]
         var environment = context.environment
+        environment["THRESHOLD_PROFILES"] = ApplicationEditing.profileDirectory(context: context).path
+        environment["THRESHOLD_PACKAGE_MANAGER"] = environment["THRESHOLD_PACKAGE_MANAGER"] ?? LocalPackageManager.bundledHelper.path
         let selected = LaunchStack.selectedURL(home: context.homeDirectory)
         if environment["THRESHOLD_LAUNCH_STACK"] == nil, FileProbe.exists(selected) {
             environment["THRESHOLD_LAUNCH_STACK"] = selected.path

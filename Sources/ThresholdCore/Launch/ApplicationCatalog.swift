@@ -77,6 +77,8 @@ public struct ApplicationCatalog: Sendable, Equatable {
             let taken = Set(catalog.targets.map(\.id))
             catalog.targets += profiles.map { profile in
                 var target = LaunchTarget(profile: profile, runner: runner)
+                target.environment["THRESHOLD_PROFILES"] = ApplicationEditing.profileDirectory(context: context).path
+                target.environment["THRESHOLD_PACKAGE_MANAGER"] = context.environment["THRESHOLD_PACKAGE_MANAGER"] ?? LocalPackageManager.bundledHelper.path
                 let selected = context.environment["THRESHOLD_LAUNCH_STACK"].map(context.expand)
                     ?? LaunchStack.selectedURL(home: context.homeDirectory)
                 if context.environment["THRESHOLD_LAUNCH_STACK"] != nil || FileProbe.exists(selected) {

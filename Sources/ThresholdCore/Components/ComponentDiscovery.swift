@@ -18,7 +18,7 @@ public struct ComponentDiscovery: Sendable {
         let monado = monado ?? MonadoInstallation.discover(context: context)
         let profile = AlyxLaunchProfile.load(workspace: alyxRoot)
         let wineRuntimes = wineRuntimeCandidates()
-        return [
+        let detected = [
             monadoStatus(monado),
             openXRLoader(),
             xrizer(profile: profile),
@@ -30,6 +30,32 @@ public struct ComponentDiscovery: Sendable {
             questHost(),
             thresholdHome(),
         ]
+        return applyingSharedSelection(to: detected)
+    }
+
+    private func applyingSharedSelection(to detected: [ComponentStatus]) -> [ComponentStatus] {
+        let path = context.environment["THRESHOLD_LAUNCH_STACK"].map(context.expand)
+            ?? LaunchStack.selectedURL(home: context.homeDirectory)
+        guard let selection = FileProbe.readJSONObject(path),
+              let native = selection["native"] as? [String: Any] else { return detected }
+        let common = native["components"] as? [String: String] ?? [:]
+        let guests = native["guest_components"] as? [String: [String: String]] ?? [:]
+        let packages = selection["packages"] as? [String: [String: String]] ?? [:]
+        let chosen: [ComponentID: (String?, ArtifactKind, String)] = [
+            .questHost: (guests["android"]?["host"] ?? common["host"], .executable, "quest-host"),
+            .alyxHost: (guests["linux"]?["host"] ?? common["host"], .executable, "alyx-host"),
+            .xrizer: (guests["linux"]?["xrizer"] ?? common["xrizer"], .library, "xrizer"),
+            .kosmicKrisp: (common["kk_icd"], .manifest, "kosmickrisp"),
+            .openXRLoader: (common["openxr_loader"], .library, "openxr-loader"),
+        ]
+        return detected.map { old in
+            guard context.override(for: old.id) == nil, let chosen = chosen[old.id], let path = chosen.0 else { return old }
+            let kind = chosen.1, name = chosen.2
+            let artifact = DetectedArtifact(role: "Shared default", kind: kind, url: URL(fileURLWithPath: path), source: .launchProfile)
+            return ComponentStatus(id: old.id, state: artifact.exists ? .detected : .notFound,
+                version: packages[name]?["id"].map { String($0.prefix(12)) }, location: path, artifacts: [artifact],
+                notes: ["Selected by the shared build. Individual apps may use explicit exceptions. Package integrity is checked when launching."])
+        }
     }
 
     // MARK: Monado

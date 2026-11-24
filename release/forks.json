@@ -79,5 +79,16 @@
         "role": "compatibility-layer"
       }
     ]
+  },
+  "threshold-runtime": {
+    "repository": "NikNakk/threshold-runtime",
+    "base": "main",
+    "artifacts": [
+      {
+        "platform": "macos-arm64",
+        "os": "macos-26",
+        "role": "native-hosts"
+      }
+    ]
   }
 }

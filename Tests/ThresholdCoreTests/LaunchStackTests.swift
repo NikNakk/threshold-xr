@@ -47,6 +47,31 @@ final class LaunchStackTests: XCTestCase {
         XCTAssertEqual((value["native"] as? [String: Any])?["runtime_json"] as? String, selection.native.runtimeJSON)
     }
 
+    func testNativeHostReleaseExportsBothGuestsAndZink() throws {
+        let temporary = try TemporaryDirectory()
+        var installed = try installed(temporary)
+        let release = ComponentRelease(schema: "threshold-xr/release-1", component: "threshold-runtime", version: "test",
+            repository: "NikNakk/threshold-runtime", commit: String(repeating: "a", count: 40), built: "2026-11-16T10:00:00Z",
+            workflowRun: "https://github.com/NikNakk/threshold-runtime/actions/runs/1",
+            provides: ["android_host": "bin/quest_host", "linux_host": "bin/alyx_host", "apk_backed": "1"],
+            artifacts: [.init(name: "threshold-runtime-test-macos-arm64.tar.xz", platform: "macos-arm64",
+                sha256: String(repeating: "a", count: 64), size: 100, role: "native-hosts")])
+        let bytes = try JSONEncoder().encode(release)
+        try temporary.write("threshold-runtime/test/threshold-release.json", String(decoding: bytes, as: UTF8.self))
+        installed.stack.releases.append(.init(component: "threshold-runtime", repository: release.repository,
+            tag: "threshold-test", manifestSHA256: ReleaseRepository.digest(bytes)))
+        try temporary.write("threshold-runtime/test/macos-arm64/bin/quest_host", "host", executable: true)
+        let linux = try temporary.write("threshold-runtime/test/macos-arm64/bin/alyx_host", "host", executable: true)
+        try temporary.write("threshold-runtime/test/macos-arm64/bin/threshold-run", "runner", executable: true)
+        try temporary.write("kosmickrisp/test/macos-arm64/zink/src/egl/libEGL.dylib", "egl")
+        let selection = try LaunchStack.resolve(installed, root: temporary.url)
+        XCTAssertNotNil(selection.native.guestComponents["android"]?["host"])
+        XCTAssertNotNil(selection.native.guestComponents["android"]?["zink"])
+        XCTAssertEqual(selection.native.guestComponents["linux"]?["host"], linux.path)
+        try FileManager.default.removeItem(at: linux)
+        XCTAssertThrowsError(try LaunchStack.resolve(installed, root: temporary.url))
+    }
+
     func testChangedManifestIsRejectedBeforeExport() throws {
         let temporary = try TemporaryDirectory()
         let stack = try installed(temporary)

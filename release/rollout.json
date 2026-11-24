@@ -26,7 +26,7 @@
     "base": "integration/native-alyx-20261115",
     "base_commit": "0def217279c1941e6322e3d0893d628fe33bb723",
     "branch": "codex/threshold-releases",
-    "commit": "153b7087d8fae91b1eee8d0a6fa8c9e8747b1129",
+    "commit": "bf9898e86753ddd3c20c05bbf134bf3677b07052",
     "url": "https://github.com/NikNakk/mesa/tree/codex/threshold-releases",
     "dispatch": {
       "version": "preview-20261116-gf89c24a",
@@ -40,11 +40,15 @@
       "event": "push"
     },
     "ci": {
-      "id": 44048487911,
-      "status": "queued",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/mesa/actions/runs/44048487911",
+      "html_url": "https://github.com/NikNakk/mesa/actions/runs/44175057819",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 44175057819,
       "event": "push"
+    },
+    "replacement_releases": {
+      "threshold-ci-153b7087d8fa": "threshold-ci-bf9898e86753",
+      "threshold-ci-6b9c88ae908b": "threshold-ci-cc2175cf19c2"
     }
   },
   "xrizer": {
@@ -118,7 +122,7 @@
     "base": "crossover-26.3.0",
     "base_commit": "782583c1bae4e2f64748fec0d3abcf2719e8828b",
     "branch": "codex/threshold-releases",
-    "commit": "3d868404730712791d17181f3fdcbbe9e1f7b2c5",
+    "commit": "fd2cd99a8a45a7948778084a1097d2d31e274cad",
     "url": "https://github.com/NikNakk/wine-crossover/tree/codex/threshold-releases",
     "previous_ci": {
       "id": 43933162953,
@@ -128,11 +132,14 @@
       "event": "push"
     },
     "ci": {
-      "id": 44048512881,
-      "status": "queued",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/wine-crossover/actions/runs/44048512881",
+      "html_url": "https://github.com/NikNakk/wine-crossover/actions/runs/44175062988",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 44175062988,
       "event": "push"
+    },
+    "replacement_releases": {
+      "threshold-ci-3d8684047307": "threshold-ci-fd2cd99a8a45"
     }
   },
   "macos-wine-xr": {

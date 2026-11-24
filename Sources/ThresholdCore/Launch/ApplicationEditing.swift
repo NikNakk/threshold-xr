@@ -37,8 +37,31 @@ public enum ApplicationEditing {
     }
 
     public static func profileDirectory(context: DiscoveryContext) -> URL {
-        context.environment["THRESHOLD_PROFILES"].map(context.expand)
-            ?? FrameworkCatalog.runner(context: context).deletingLastPathComponent().deletingLastPathComponent().appending(path: "profiles")
+        if let explicit = context.environment["THRESHOLD_PROFILES"].map(context.expand) { return explicit }
+        let user = context.home("Library/Application Support/ThresholdXR/Profiles")
+        if FileManager.default.fileExists(atPath: user.path) { return user }
+        return FrameworkCatalog.runner(context: context).deletingLastPathComponent().deletingLastPathComponent().appending(path: "profiles")
+    }
+
+    /// Profiles are user data, never files inside an immutable runtime package.
+    /// Copy the existing catalog once before switching to a released runner.
+    public static func ensureUserProfileDirectory(context: DiscoveryContext) throws {
+        guard context.environment["THRESHOLD_PROFILES"] == nil else { return }
+        let target = context.home("Library/Application Support/ThresholdXR/Profiles")
+        guard !FileManager.default.fileExists(atPath: target.path) else { return }
+        let source = profileDirectory(context: context)
+        let staging = target.deletingLastPathComponent().appending(path: "Profiles-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        if FileManager.default.fileExists(atPath: source.path) {
+            for url in try FileManager.default.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)
+                where url.pathExtension == "json" {
+                let data = try Data(contentsOf: url)
+                _ = try validateProfile(data)
+                try data.write(to: staging.appending(path: url.lastPathComponent), options: .withoutOverwriting)
+            }
+        }
+        try FileManager.default.moveItem(at: staging, to: target)
     }
 
     public static func validateProfile(_ data: Data) throws -> [String: Any] {
@@ -47,7 +70,8 @@ public enum ApplicationEditing {
               let id = object["id"] as? String, !id.isEmpty,
               let title = object["title"] as? String, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let guest = object["guest"] as? String, ["linux", "android"].contains(guest),
-              let components = object["components"] as? [String: String], components["host"] != nil,
+              let components = object["components"] as? [String: String],
+              (components["host"] != nil || (object["shared_components"] as? [String])?.contains("host") == true),
               let section = object[guest] as? [String: Any] else {
             throw ApplicationEditingError.invalid("A runtime profile needs its schema, ID, title, guest, host component and guest settings.")
         }

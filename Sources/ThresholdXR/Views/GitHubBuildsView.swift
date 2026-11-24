@@ -68,6 +68,15 @@ struct GitHubBuildsView: View {
                             Task { await catalogue.install(build, installer: model.releaseInstaller); await model.refreshReleaseStacks() }
                         }
                         .disabled(!availability.canInstall || catalogue.installing != nil || model.isInstallingRelease || check?.error != nil)
+                        if availability == .installed,
+                           ["threshold-runtime", "monado", "kosmickrisp", "xrizer"].contains(component),
+                           let installed = catalogue.installed.first(where: { $0.release.component == component && $0.release.version == build.release.version }) {
+                            Button("Use for Apps") {
+                                Task { await model.managePackages("Updated shared \(component) package.") {
+                                    try await $0.useRelease(installed)
+                                } }
+                            }.disabled(model.isManagingPackages || model.localPackages?.selected == nil)
+                        }
                     }
                 } else {
                     Text(check == nil ? "Checking…" : (component == "macos-wine-xr" ? "Public packages held; use local Steam setup" : "No complete release published"))

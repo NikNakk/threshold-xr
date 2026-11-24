@@ -13,6 +13,30 @@ spec.loader.exec_module(package)
 
 
 class PackageTests(unittest.TestCase):
+    def test_native_release_requires_both_hosts_and_records_them(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            prefix = root / 'prefix'
+            (prefix / 'bin').mkdir(parents=True)
+            output = root / 'output'
+            for name in ('quest_host', 'alyx_host', 'threshold-run'):
+                host = prefix / 'bin' / name
+                host.write_text('#!/bin/sh\nexit 0\n')
+                host.chmod(0o755)
+            artifact = package.package('threshold-runtime', 'test', 'macos-arm64', 'native-hosts', prefix, output)
+            manifest = package.manifest('threshold-runtime', 'test', 'a' * 40,
+                'https://github.com/NikNakk/threshold-runtime/actions/runs/1',
+                [output / 'macos-arm64.json'], output)
+            value = json.loads(manifest.read_text())
+            self.assertEqual(value['provides']['android_host'], 'bin/quest_host')
+            self.assertEqual(value['provides']['linux_host'], 'bin/alyx_host')
+            with tarfile.open(output / artifact['name']) as archive:
+                self.assertIn('threshold-runtime/bin/quest_host', archive.getnames())
+                self.assertIn('threshold-runtime/bin/alyx_host', archive.getnames())
+            (prefix / 'bin/alyx_host').unlink()
+            with self.assertRaisesRegex(ValueError, 'both executable hosts'):
+                package.package('threshold-runtime', 'test', 'macos-arm64', 'native-hosts', prefix, output)
+
     def build_shared(self, path, symbol, dependency=None):
         source = path.with_suffix('.c')
         source.write_text(f'int {symbol}(void) {{ return 1; }}' if dependency is None else

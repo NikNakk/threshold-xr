@@ -58,24 +58,10 @@ public enum QuestAPKImport {
         var published = false
         defer { if !published { try? FileManager.default.removeItem(at: folder) } }
         let prepared = folder.appending(path: "prepared")
-        let overrides = folder.appending(path: "components.json")
-        var components: [String: String] = [:]
-        if let profiles = try? FrameworkCatalog.load(context: context) {
-            let android = profiles.filter { $0.guest == "android" }
-            let existing = android.first { $0.missingComponents.isEmpty } ?? android.first
-            if let existing {
-                for (name, component) in existing.components { components[name] = component.path }
-            }
-            // Offer all configured dependencies; the runtime adapter decides which ones it needs.
-            for profile in android {
-                for (name, component) in profile.components where components[name] == nil {
-                    components[name] = component.path
-                }
-            }
-        }
-        try JSONEncoder().encode(components).write(to: overrides)
+        // Inherit shared packages; copying resolved paths from another app would
+        // turn every imported app into a permanent version override.
         var arguments = ["--apk", apk.path, "--output", prepared.path, "--id", id,
-                         "--expected-sha256", inspection.sha256, "--components-json", overrides.path]
+                         "--expected-sha256", inspection.sha256]
         if let game { arguments += ["--game", game] }
         if let content { arguments += ["--content", content.path] }
         if let portalContent { arguments += ["--portal-content", portalContent.path] }

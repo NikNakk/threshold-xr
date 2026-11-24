@@ -7,6 +7,7 @@ struct ComponentsView: View {
     @State private var selection: ComponentID? = .monado
     @State private var showGitHubBuilds = false
     @State private var showSteamBridgeBuild = false
+    @State private var showLocalBuilds = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -43,6 +44,7 @@ struct ComponentsView: View {
                 .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .sheet(isPresented: $showLocalBuilds) { LocalBuildsView().environment(model) }
         .sheet(isPresented: $showGitHubBuilds) { GitHubBuildsView().environment(model) }
         .sheet(isPresented: $showSteamBridgeBuild) { WineSetupView().environment(model) }
         .task { await model.refreshReleaseStacks() }
@@ -69,6 +71,7 @@ struct ComponentsView: View {
         Button(model.buildCatalogue.updateCount > 0 ? "GitHub Builds (\(model.buildCatalogue.updateCount))…" : "GitHub Builds…",
                systemImage: "arrow.down.circle") { showGitHubBuilds = true }
             .help("Find new dependency builds on GitHub and install or update them.")
+        Button("Shared Builds…", systemImage: "shippingbox.circle") { showLocalBuilds = true }
         Button("Set Up Wine…", systemImage: "shippingbox") { showSteamBridgeBuild = true }
             .help("Use Windows Steam by default, or explicitly prepare the private native Steam integration.")
         Button {

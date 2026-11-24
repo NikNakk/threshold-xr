@@ -59,6 +59,10 @@ final class AppModel {
     var components: [ComponentStatus] = []
     var isDiscoveringComponents = false
     let releaseInstaller = ReleaseInstaller(root: ReleaseInstaller.defaultRoot())
+    let packageManager = LocalPackageManager()
+    var localPackages: LocalPackageManager.Listing?
+    var isManagingPackages = false
+    var packagePrunePlan: LocalPackageManager.PrunePlan?
     var installedReleaseStacks: [InstalledReleaseStack] = []
     var isInstallingRelease = false
     let buildCatalogue = BuildCatalogueController()
@@ -68,6 +72,7 @@ final class AppModel {
     func refreshReleaseStacks() async {
         installedReleaseStacks = await releaseInstaller.installedStacks()
         buildCatalogue.installed = await releaseInstaller.installedComponents()
+        await refreshLocalPackages()
     }
 
     func selectLaunchStack(_ installed: InstalledReleaseStack) async {
@@ -77,10 +82,17 @@ final class AppModel {
                 try LaunchStack.resolve(installed, root: root)
             }.value
             let runner = FrameworkCatalog.runner(context: context)
-            if FileProbe.isExecutableFile(runner) { selection.frameworkRunner = runner.path }
-            try selection.write(to: LaunchStack.selectedURL(home: context.homeDirectory))
+            if selection.frameworkRunner == nil, FileProbe.isExecutableFile(runner) { selection.frameworkRunner = runner.path }
+            if selection.native.guestComponents["android"]?["host"] != nil {
+                try ApplicationEditing.ensureUserProfileDirectory(context: context)
+            }
+            let temporary = FileManager.default.temporaryDirectory.appending(path: "threshold-selection-\(UUID().uuidString).json")
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            try selection.write(to: temporary)
+            try await packageManager.select(temporary)
+            await refreshLocalPackages()
             await discoverComponents()
-            record(.info, "Selected client dependencies from \(installed.id). Monado must have the matching service build tag before applications can launch.")
+            record(.info, "Selected shared dependencies from \(installed.id).")
         } catch { self.error = UserFacingError("Could not select launch stack", error) }
     }
 
@@ -89,7 +101,11 @@ final class AppModel {
             let profile = try await Task.detached {
                 try PreparedWindowsXRProfile(data: Data(contentsOf: source))
             }.value
-            try profile.write(to: LaunchStack.selectedURL(home: context.homeDirectory))
+            let temporary = FileManager.default.temporaryDirectory.appending(path: "threshold-selection-\(UUID().uuidString).json")
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            try profile.write(to: temporary)
+            try await packageManager.select(temporary)
+            await refreshLocalPackages()
             await discoverComponents()
             record(.info, "Selected \(profile.integration.displayName) profile \(profile.id). Existing runtimes and prefixes were not changed.")
         } catch { self.error = UserFacingError("Could not select Windows XR profile", error) }
@@ -97,10 +113,33 @@ final class AppModel {
 
     func clearLaunchStack() async {
         do {
-            let path = LaunchStack.selectedURL(home: context.homeDirectory)
-            if FileManager.default.fileExists(atPath: path.path) { try FileManager.default.removeItem(at: path) }
+            try await packageManager.clear()
+            await refreshLocalPackages()
             await discoverComponents()
         } catch { self.error = UserFacingError("Could not clear launch stack", error) }
+    }
+
+    func refreshLocalPackages() async {
+        do { localPackages = try await packageManager.list() }
+        catch { record(.warning, "Could not read local packages: \(error.localizedDescription)") }
+    }
+
+    func managePackages(_ message: String,
+                        operation: @Sendable (LocalPackageManager) async throws -> Void) async {
+        guard !isManagingPackages else { return }
+        isManagingPackages = true
+        defer { isManagingPackages = false }
+        do {
+            try await operation(packageManager)
+            await refreshLocalPackages()
+            await discoverComponents()
+            record(.info, message)
+        } catch { self.error = UserFacingError("Could not update shared packages", error) }
+    }
+
+    func previewPackageCleanup() async {
+        do { packagePrunePlan = try await packageManager.prune() }
+        catch { self.error = UserFacingError("Could not inspect old packages", error) }
     }
 
     func installReleaseStack(_ url: URL) async {
@@ -160,7 +199,11 @@ final class AppModel {
     func start() {
         guard refreshTask == nil else { return }
         record(.info, "Threshold XR started. Monado is managed through its existing LaunchAgent and is never stopped when this app quits.")
-        Task { await discoverComponents() }
+        Task {
+            do { try await packageManager.installCommandLineTools() }
+            catch { record(.warning, "Could not install package CLI: \(error.localizedDescription)") }
+            await discoverComponents()
+        }
         buildCatalogue.start(installer: releaseInstaller)
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
