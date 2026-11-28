@@ -1,4 +1,7 @@
-# Local Steam bridge build prototype
+# Legacy local Steam bridge build
+
+For the preferred Windows VR setup, use the [Threshold XR plugin for NotProton](../README.md#windows-vr-games-in-steam).
+This guide covers the earlier local bridge build available under **Set Up Wine…**.
 
 The prototype builds both Windows halves and the native macOS half of the bridge
 without requiring the end user to configure or build Wine. A maintainer exports a
@@ -15,7 +18,7 @@ Choose between:
 - **Packaged Wine:** import prebuilt Wine without `lsteamclient`. No compiler or
   Python is needed for the import. Use it for Windows applications or a separate
   Windows Steam setup; Rosetta is required on Apple Silicon.
-- **Wine + native Steam bridge:** start with the same packaged Wine, then compile
+- **Legacy native Steam bridge:** start with the same packaged Wine, then compile
   only `lsteamclient` locally to use native macOS Steam with compatible Windows games.
 
 Press **Open GitHub Downloads**, download the `wine-bridge-sdk-prototype` artifact

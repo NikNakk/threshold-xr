@@ -53,7 +53,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
         case .dxmt: return "Direct3D 10/11 to Metal translation, installed into a Wine runtime."
         case .kosmicKrisp: return "Mesa Vulkan driver for Metal, selected by Vulkan ICD manifest."
         case .wine: return "CrossOver-based Wine runtimes for Windows applications."
-        case .wineXR: return "Public Windows XR bridge, with a separate optional private Steam integration."
+        case .wineXR: return "Windows XR bridge for NotProton and standalone Wine setups."
         case .alyxHost: return "Native ARM64 Half-Life: Alyx host and launchers."
         case .questHost: return "Experimental Android/Quest OpenXR application host."
         case .thresholdHome: return "Immersive SwiftXR home environment (currently SwiftXR Shell)."

@@ -25,7 +25,7 @@ public struct SteamGame: Sendable, Hashable, Identifiable {
 /// Reads macOS Steam's own files, offline and without signing in:
 /// `steamapps/libraryfolders.vdf`, each library's `appmanifest_<appid>.acf`
 /// for what is installed, and `appcache/appinfo.vdf` for VR support. Games
-/// installed through Steam Play (macos-wine-xr) are ordinary installs here.
+/// installed through compatibility tools such as NotProton are ordinary installs here.
 public enum SteamLibrary {
     /// Steamworks Common Redistributables and SteamVR: installed, never games.
     static let tools: Set<UInt32> = [228_980, 250_820]

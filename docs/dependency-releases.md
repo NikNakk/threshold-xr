@@ -187,7 +187,12 @@ component installation and rollback.
 
 ### Steam Play and the Windows compatibility runtime
 
-The current production route is Steam Play's compatibility tool → game runner → WoW64
+Threshold XR's preferred route for Windows VR games is the
+[NotProton plugin](../README.md#windows-vr-games-in-steam). Users set up NotProton
+and its CrossOver runner, then import a prepared Threshold XR composition in the
+Steam section of the app.
+
+The previous private route used Steam Play's compatibility tool → game runner → WoW64
 Wine with DXMT and lsteamclient, using in-process wineopenxr for OpenXR and xrizer for
 OpenVR. The revised release recipe builds the real Steam Play launcher payload and the Windows
 OpenXR loader. The locally prepared runtime supplies the production bridge modules,

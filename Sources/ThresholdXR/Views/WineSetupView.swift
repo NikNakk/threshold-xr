@@ -27,13 +27,13 @@ struct WineSetupView: View {
     private var setupContents: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Set Up Wine").font(.title2.weight(.semibold))
-            Text("Windows Steam is the default. The private native macOS Steam integration is a separate, optional setup.")
+            Text("For the preferred Windows Steam game setup, open Applications → Steam → Set Up Windows Games. This screen prepares Wine for standalone applications and legacy Steam setups.")
                 .foregroundStyle(.secondary)
             Text("This prepares the runtime. Steam Play registration and VR components are configured in the setup guide.")
                 .font(.caption).foregroundStyle(.secondary)
             Picker("Choose a setup", selection: $addBridge) {
-                Text("Windows Steam (default)").tag(false)
-                Text("Private native Steam").tag(true)
+                Text("Packaged Wine").tag(false)
+                Text("Legacy native Steam bridge").tag(true)
             }
             .pickerStyle(.segmented)
             .disabled(busy)

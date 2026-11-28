@@ -1,5 +1,9 @@
 # Steam Play packaging and distribution boundary
 
+This page describes the legacy Steam Play packages. The
+[NotProton setup](../README.md#windows-vr-games-in-steam) uses a separate upstream
+installation and imports only the prepared Threshold XR composition.
+
 The implementation separates public launcher/dependency packages from a locally
 prepared compatibility runtime. This is a risk-reduction design, not a legal finding
 that all uses or distributions are permitted.

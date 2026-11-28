@@ -73,7 +73,7 @@ struct ComponentsView: View {
             .help("Find new dependency builds on GitHub and install or update them.")
         Button("Shared Builds…", systemImage: "shippingbox.circle") { showLocalBuilds = true }
         Button("Set Up Wine…", systemImage: "shippingbox") { showSteamBridgeBuild = true }
-            .help("Use Windows Steam by default, or explicitly prepare the private native Steam integration.")
+            .help("Prepare Wine for standalone Windows applications or a legacy Steam setup.")
         Button {
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.json]

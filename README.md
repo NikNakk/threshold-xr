@@ -167,11 +167,50 @@ The check also found a brief moment while launchd tears the job down when `launc
 
 ## Dependency release installation
 
-Components → **Set Up Wine…** offers packaged Wine without `lsteamclient` or an
-optional local Steam bridge build for native macOS Steam. The guided import selects
-the tested Wine/development-bundle pair automatically. See the
-[setup instructions](docs/steam-bridge-local-build.md) for the steps and current
-Steam Play integration boundary.
+### Windows VR games in Steam
+
+NotProton with the Threshold XR plugin is the preferred setup for Windows VR
+games from macOS Steam. Install NotProton separately and use its setup flow to
+configure Steam and a compatible CrossOver Rosetta runner. NotProton owns the Steam
+compatibility layer, runner and game prefixes. [NotProton installation](https://github.com/NotProtonNot/NotProton)
+
+In Threshold XR, open **Applications → Steam → Set Up Windows Games…** and choose
+**Install Plugin…**. Select the prepared Threshold XR composition folder containing
+`threshold-notproton.json`. TXR keeps a managed copy of the composition and installs
+its NotProton plugin and runner-variant descriptors. The composition still uses
+the x86_64 Monado client supplied when it was prepared.
+
+The plugin installer currently takes a local composition. In a Threshold Wine XR
+checkout with `tools/prepare_notproton.py`, prepare it from the selected launch stack,
+the packaged XR bridge and the Windows OpenXR loader:
+
+```sh
+python3 tools/prepare_notproton.py \
+  --stack '/path/to/selected-launch-stack.json' \
+  --bridge-build '/path/to/threshold-wine-xr/macos-x86_64' \
+  --windows-loader '/path/to/threshold-wine-xr/windows-x86_64/openxr_loader.dll' \
+  --output '/path/to/new-threshold-notproton-folder'
+```
+
+The default composition targets CrossOver 26.3 build `26.3.0.39832` and Steam's
+`notproton-26.3` tool. Follow `docs/notproton.md` in that checkout for other runner
+builds, Vulkan, OpenVR and the NotProton features each option requires. With
+NotProton 1.2.8, prepare without `--variants-field` or plugin-managed UEVR.
+OpenVR through xrizer also needs NotProton's Windows `VR_OVERRIDE` fix.
+
+After installation, restart Steam. In the game's **Properties → Compatibility**
+choose the matching NotProton tool. Under **Developer**, enable **OpenXR (Threshold
+XR)** and select any variants your plugin requires. For the standard DXMT
+composition, select **Threshold XR bridge** and **Threshold XR DXMT** and use DXMT
+graphics. If your NotProton version lacks the variant dropdowns, the matching
+Steam launch option for that composition is
+`NOTPROTON_RUNNER_VARIANT=threshold-xr-bridge+threshold-xr-dxmt %command%`.
+Start Monado before launching the game.
+
+Components → **Set Up Wine…** offers packaged Wine for standalone Windows apps
+and the legacy native Steam bridge. [Legacy Steam bridge setup](docs/steam-bridge-local-build.md)
+
+### Managed dependencies
 
 Components → **GitHub Builds…** checks our forks at startup and hourly, and offers
 **Install** or **Update** for complete published preview builds. No GitHub login or

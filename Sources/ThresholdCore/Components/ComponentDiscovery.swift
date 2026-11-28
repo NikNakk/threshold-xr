@@ -386,11 +386,11 @@ public struct ComponentDiscovery: Sendable {
         }
         let steamPlay = context.home("Library/Application Support/macos-wine-xr/steam-play")
         if FileProbe.isDirectory(steamPlay) {
-            artifacts.append(.init(role: "Steam Play tool", kind: .directory, url: steamPlay, source: .knownLocation))
+            artifacts.append(.init(role: "Legacy Steam Play tool", kind: .directory, url: steamPlay, source: .knownLocation))
         }
         let steamPlayApp = context.home("Applications/Steam Play.app")
         if FileProbe.exists(steamPlayApp) {
-            artifacts.append(.init(role: "Steam Play launcher", kind: .bundle, url: steamPlayApp, source: .knownLocation))
+            artifacts.append(.init(role: "Legacy Steam Play launcher", kind: .bundle, url: steamPlayApp, source: .knownLocation))
         }
 
         var notes: [ComponentNote] = []

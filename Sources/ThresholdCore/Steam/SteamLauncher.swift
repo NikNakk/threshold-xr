@@ -3,13 +3,11 @@ import Darwin
 import Foundation
 
 /// A Steam game started through the running macOS Steam client, as Play in
-/// Steam's library does: Steam applies Steam Play (macos-wine-xr's
-/// compatibility tool), the game's Launch Options and its first-run setup.
-/// Steam must already be running from Steam Play.app; opening a `steam://`
-/// URL otherwise starts plain Steam.app, which has Steam Play off.
+/// Steam's library does: Steam applies the game's compatibility tool,
+/// launch options and first-run setup. Steam must already be running.
 public final class SteamGameProcess: LaunchedProcess, @unchecked Sendable {
     /// The top process of the game: Steam's compatibility tool
-    /// (`mwxr-steam-play`) for a Steam Play game, or the game itself.
+    /// for a Windows game, or the game itself.
     private let root: ProcessTable.Entry
     private let exit = ExitBox()
     private var source: DispatchSourceProcess?
@@ -81,7 +79,7 @@ public final class SteamGameProcess: LaunchedProcess, @unchecked Sendable {
 
 public enum SteamLauncher {
     static let clientProcessName = "steam_osx"
-    static let notRunningMessage = "Steam is not running. Start it from Steam Play.app (~/Applications), so Steam Play is on."
+    static let notRunningMessage = "Start Steam and try again. For Windows games, check the game’s NotProton tool and Threshold XR plugin settings in Steam."
 
     /// `steam://launch/<appid>/VR` for games with a VR launch entry (Steam's
     /// "Launch in VR"), otherwise `steam://rungameid/<appid>`.

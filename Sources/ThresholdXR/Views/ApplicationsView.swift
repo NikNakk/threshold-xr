@@ -9,6 +9,7 @@ struct ApplicationsView: View {
     @State private var importSelection: QuestAPKSelection?
     @State private var importError: String?
     @State private var removal: RuntimeRemoval?
+    @State private var showSteamSetup = false
 
     private struct RuntimeRemoval {
         let target: LaunchTarget
@@ -48,6 +49,7 @@ struct ApplicationsView: View {
         }
         .sheet(item: $importSelection) { selection in QuestAPKImportView(apk: selection.url).environment(model) }
         .sheet(item: $editor) { draft in ApplicationEditorView(draft: draft).environment(model) }
+        .sheet(isPresented: $showSteamSetup) { NotProtonSetupView(context: model.context) }
         .alert("Application settings", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
             Button("OK") { importError = nil }
         } message: { Text(importError ?? "") }
@@ -133,12 +135,16 @@ struct ApplicationsView: View {
     @ViewBuilder
     private func section(_ source: ApplicationCatalog.Source) -> some View {
         let targets = model.applications.targets(from: source)
-        Text(source.title)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 8)
-            .padding(.top, source == .shellCatalog ? 4 : 16)
-            .padding(.bottom, 4)
+        HStack {
+            Text(source.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            if source == .steam {
+                Spacer()
+                Button("Set Up Windows Games…") { showSteamSetup = true }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, source == .shellCatalog ? 4 : 16)
+        .padding(.bottom, 4)
         if let error = model.applications.problem(source) {
             Label(error, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.orange)
