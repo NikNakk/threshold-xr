@@ -181,6 +181,9 @@ final class AppModel {
             pathOverrides: preferences.pathOverrides
         )
         self.context = context
+        // One data folder: move anything left under the old `ThresholdXR` name.
+        do { try SupportFolderMigration.migrate(context: context) }
+        catch { NSLog("Threshold XR: support folder migration: \(error.localizedDescription)") }
         self.controller = MonadoController(context: context, policy: Self.policy(from: preferences))
         self.launches = LaunchCoordinator(
             launcher: DirectLauncher(),

@@ -38,7 +38,7 @@ public enum ApplicationEditing {
 
     public static func profileDirectory(context: DiscoveryContext) -> URL {
         if let explicit = context.environment["THRESHOLD_PROFILES"].map(context.expand) { return explicit }
-        let user = context.home("Library/Application Support/ThresholdXR/Profiles")
+        let user = context.support("Profiles")
         if FileManager.default.fileExists(atPath: user.path) { return user }
         return FrameworkCatalog.runner(context: context).deletingLastPathComponent().deletingLastPathComponent().appending(path: "profiles")
     }
@@ -47,7 +47,7 @@ public enum ApplicationEditing {
     /// Copy the existing catalog once before switching to a released runner.
     public static func ensureUserProfileDirectory(context: DiscoveryContext) throws {
         guard context.environment["THRESHOLD_PROFILES"] == nil else { return }
-        let target = context.home("Library/Application Support/ThresholdXR/Profiles")
+        let target = context.support("Profiles")
         guard !FileManager.default.fileExists(atPath: target.path) else { return }
         let source = profileDirectory(context: context)
         let staging = target.deletingLastPathComponent().appending(path: "Profiles-\(UUID().uuidString)")

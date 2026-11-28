@@ -53,7 +53,7 @@ public enum QuestAPKImport {
             throw ApplicationEditingError.invalid(inspection.problems.joined(separator: "\n"))
         }
         let id = "quest-" + UUID().uuidString.lowercased()
-        let folder = context.home("Library/Application Support/ThresholdXR/QuestApps").appending(path: id)
+        let folder = context.support("QuestApps").appending(path: id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var published = false
         defer { if !published { try? FileManager.default.removeItem(at: folder) } }

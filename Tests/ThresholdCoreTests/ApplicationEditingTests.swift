@@ -121,7 +121,7 @@ struct ApplicationEditingTests {
             try ApplicationEditing.importAPK(home.url.appending(path: "download with spaces.apk"), context: context)
         }
         #expect(!FileManager.default.fileExists(atPath: ApplicationEditing.profileDirectory(context: context).path))
-        let staged = context.home("Library/Application Support/ThresholdXR/QuestApps")
+        let staged = context.support("QuestApps")
         #expect(try FileManager.default.contentsOfDirectory(atPath: staged.path).isEmpty)
     }
     @Test func runtimeOwnsInspectionAndUnsupportedAPKsCannotCreateProfiles() throws {
@@ -169,7 +169,7 @@ struct ApplicationEditingTests {
             try ApplicationEditing.importAPK(home.url.appending(path: "download with spaces.apk"), context: context)
         }
         #expect(!FileManager.default.fileExists(atPath: ApplicationEditing.profileDirectory(context: context).path))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: context.home("Library/Application Support/ThresholdXR/QuestApps").path).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: context.support("QuestApps").path).isEmpty)
     }
 
 }
