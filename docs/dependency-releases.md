@@ -145,7 +145,7 @@ then import it in Components → Install Stack…. The local import is the curre
 boundary: hashes pin content but are not a detached signature or a trusted catalog.
 Only import a stack obtained from a trusted maintainer.
 
-## Threshold Runtime and Steam Play integration
+## Threshold Runtime and Windows game integration
 
 Implementation update: both integrations now have code and stand-in tests on
 `codex/managed-stacks` in their respective repositories; the tested changes are also
@@ -185,57 +185,37 @@ launch/status/stop/error reporting for the Linux and Android routes. Record hard
 results separately. Prepared game trees, APKs, saves and user data remain separate from
 component installation and rollback.
 
-### Steam Play and the Windows compatibility runtime
+### Windows games through NotProton
 
-Threshold XR's preferred route for Windows VR games is the
-[NotProton plugin](../README.md#windows-vr-games-in-steam). Users set up NotProton
-and its CrossOver runner, then import a prepared Threshold XR composition in the
-Steam section of the app.
+Threshold XR's route for Windows VR games is the
+[NotProton plugin](../README.md#windows-vr-games-in-steam). NotProton owns the Steam
+compatibility layer, the CrossOver runner and game prefixes; Threshold XR supplies a
+composition (the `threshold-wine-xr` bridge, our DXMT, the Wine Vulkan variant, KosmicKrisp,
+xrizer and the matching x86_64 Monado client) as NotProton runner variants and a plugin.
 
-The previous private route used Steam Play's compatibility tool → game runner → WoW64
-Wine with DXMT and lsteamclient, using in-process wineopenxr for OpenXR and xrizer for
-OpenVR. The revised release recipe builds the real Steam Play launcher payload and the Windows
-OpenXR loader. The locally prepared runtime supplies the production bridge modules,
-with their external provenance recorded. Public binary uploads are held pending the
-licensing review; these are not yet validated production releases.
+**Retired route.** The earlier private route (macos-wine-xr's Steam Play compatibility tool,
+a patched `lsteamclient`, the compat gate and per-game mappings) is no longer developed or
+released. Its tool and launcher still show as legacy in Components for existing setups;
+nothing new depends on them, and its licensing questions no longer block a release.
 
-The integration checklist below also identifies work that still needs real-game and
-licensing validation; local composition, prebuilt installation and the threshold-run
-Alyx adapter are now implemented:
+What the NotProton route still needs before it is usable from a stack:
 
-1. Build the in-process wineopenxr modules and both supported architectures of
-   lsteamclient against the exact released Wine source/build. Preserve and verify the
-   required ntdll redirect. Keep third-party payload provenance and distribution
-   boundaries explicit; the lsteamclient build script currently fetches pinned Proton
-   sources rather than storing them in this repository.
-2. Compose a private, versioned compatibility runtime containing Wine, DXMT, those
-   bridge modules, the matching Monado x86_64 client, xrizer and required loaders.
-   Replace assumptions about `~/Code`, `build-in-process` and the rig wrapper under
-   `~/Windows` with an explicit runtime/configuration contract. An update must not
-   overlay the existing `runtime-unified` or rewrite game prefixes.
-3. Install the complete Steam Play payload: the launcher, compat gate and its helper
-   tools, compatibility-tool manifests, setup-script support and game-mapping helpers.
-   Bind its runner to the selected managed runtime. Preserve the existing in-memory
-   gate behavior and per-game mappings; do not edit Valve's application bundle or
-   automatically map every macOS title to a Windows depot.
-4. Route native Alyx's `MWXR_ALYX=native` option through the same Threshold Runtime
-   profile/stack selection used by Threshold XR. Its current Steam adapter invokes the
-   older `alyx-native/run-alyx` entry point. Preserve argument filtering, process-group
-   shutdown and Steam's running/stop tracking when migrating it to `threshold-run`.
-5. Test Steam tool registration and mappings, install-script handling, 32/64-bit Wine
-   launches and Steamworks connectivity, then OpenXR/OpenVR launches and native Alyx's
-   alternate route. Confirm stop propagation, logs, prefix/save preservation and
-   switching back to a previous compatibility runtime. Tests using stand-in games or
-   launchers must be distinguished from real Steam and headset evidence.
-
-The release work is complete only when the native application path and Steam Play
-path can consume the installed stack. Green archive-build jobs alone do not establish
-that. Prioritize auditing and completing these payloads before publishing a stack as
-ready for users.
+1. Compose the plugin from installed components rather than from build folders
+   (`tools/prepare_notproton.py` today), with a receipt naming each component version
+   and the CrossOver build the variants are pinned to.
+2. Activate a composition with the stack: the x86_64 Monado client must carry the
+   service's build tag, so activation installs both together or not at all.
+3. Check the installed NotProton for the features a composition needs (plugin
+   `variants`, the Windows `VR_OVERRIDE` fix for OpenVR, companions for UEVR) and say
+   which are missing.
+4. Present per-game choices (graphics API, OpenVR, foveation) in the Steam section
+   instead of launch-option strings.
+5. Validate real games on hardware: D3D11 (OpenXR and OpenVR), Vulkan, OpenGL through
+   Zink; record evidence separately from stand-in tests.
 
 ## Remaining stages
 
-1. Complete the Threshold Runtime and production Steam Play payload audit above,
+1. Complete the Threshold Runtime audit and the NotProton composition work above,
    update the recipes to cover the actual launch paths, and finish green review-branch
    builds in all seven forks. Fix any runner/build or
    relocation issues they reveal. No production release has been validated yet.
@@ -249,8 +229,8 @@ ready for users.
    manifest, not a full installed-file inventory.
 4. Add explicit activation and rollback: stop only with user intent, install Monado
    using its own environment-preserving helper, select matching runtime/client
-   manifests, compose DXMT into a private versioned Wine runtime, and configure the
-   bridge/Steam Play runners for that runtime. Move one selected-stack pointer only
+   manifests, and compose and install the NotProton plugin from the same
+   components. Move one selected-stack pointer only
    after preparation succeeds; restore the previous selection on failure. Do not
    rewrite existing Wine runtimes or developer launch profiles.
 5. Validate hardware and application compatibility, record evidence, and then promote

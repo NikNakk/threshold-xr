@@ -216,7 +216,7 @@ installs. Workflows also record build provenance with GitHub artifact attestatio
 | `klepton` | NikNakk/Klepton | guest loader (`macos-arm64`) |
 | `dxmt` | NikNakk/dxmt | DLLs (`windows-x86_64`) and `winemetal.so` (`macos-x86_64`), installed into a Wine runtime |
 | `wine` | NikNakk/wine-crossover | CrossOver Wine runtime with WoW64 (`macos-x86_64`) |
-| `macos-wine-xr` | NikNakk/macos-wine-xr | Steam Play tool, Wine XR bridge and runners |
+| `threshold-wine-xr` | NikNakk/threshold-wine-xr | Wine XR bridge (`macos-x86_64`, `windows-x86_64`) for NotProton compositions; macos-wine-xr's Steam Play tool is retired |
 
 threshold-runtime and alyx-native stay private and are not released; their applications keep
 coming from the local workspace (§6).
