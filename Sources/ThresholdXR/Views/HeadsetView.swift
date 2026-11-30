@@ -7,6 +7,7 @@ struct HeadsetView: View {
 
     var body: some View {
         Form {
+            HeadsetAudioSection()
             if let status = model.monado {
                 Section("PS VR2") {
                     LabeledContent("Headset") {

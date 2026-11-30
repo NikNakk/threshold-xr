@@ -1,0 +1,279 @@
+import SwiftUI
+import ThresholdCore
+
+struct NotProtonCompositionView: View {
+    private typealias Role = NotProtonComponentStore.Role
+
+    @Environment(\.dismiss) private var dismiss
+    private let store: NotProtonComponentStore
+    private let installer: NotProtonPluginInstaller
+    private let releases: ReleaseInstaller
+
+    @State private var versions: [NotProtonComponentStore.Version] = []
+    @State private var runnerID = ""
+    @State private var selection: [Role: String] = [:]
+    @State private var variants = false
+    @State private var uevr: URL?
+    @State private var built: URL?
+    @State private var building = false
+    @State private var showRegistration = false
+    @State private var message: String?
+    @State private var failed = false
+
+    init(context: DiscoveryContext) {
+        store = NotProtonComponentStore(context: context)
+        installer = NotProtonPluginInstaller(context: context)
+        releases = ReleaseInstaller(root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
+    }
+
+    private var runner: NotProtonPluginInstaller.Runner? { installer.runners.first { $0.id == runnerID } }
+    private var monado: NotProtonComponentStore.Version? {
+        versions.first { $0.role == .monado && $0.id == selection[.monado] }
+    }
+    private var canCompose: Bool {
+        runner != nil && Role.allCases.filter(\.required).allSatisfy { selection[$0] != nil } &&
+            ((selection[.vulkanWine] == nil) == (selection[.kosmickrisp] == nil)) &&
+            (selection[.zink] == nil || selection[.vulkanWine] != nil) &&
+            (selection[.uevr] == nil || uevr != nil)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Compose NotProton Plugin").font(.title2.bold())
+                Spacer()
+                Button("Register Version…") { showRegistration = true }.disabled(building)
+            }
+            Form {
+                Section("Runner") {
+                    if installer.runners.isEmpty { Text("Set up a NotProton Rosetta tool first.") }
+                    Picker("NotProton tool", selection: $runnerID) {
+                        Text("Choose a tool").tag("")
+                        ForEach(installer.runners) { tool in
+                            Text("\(tool.id) (\(tool.build))").tag(tool.id)
+                        }
+                    }
+                    Toggle("Let the plugin select runner variants", isOn: $variants)
+                        .help("Enable this when your NotProton build supports the plugin variants field.")
+                }
+                Section("Component versions") {
+                    ForEach(Role.allCases.filter(\.required)) { role in versionPicker(role) }
+                }
+                Section("Optional components") {
+                    ForEach(Role.allCases.filter { !$0.required }) { role in versionPicker(role) }
+                    if selection[.uevr] != nil {
+                        LabeledContent("UEVR release") {
+                            Button(uevr?.lastPathComponent ?? "Choose Folder…") {
+                                uevr = chooseFolder("Choose the UEVR release with UEVRBackend.dll.")
+                            }
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .disabled(building)
+            if let message {
+                Text(message).font(.callout).foregroundStyle(failed ? .red : .secondary).textSelection(.enabled)
+            }
+            HStack {
+                if building { ProgressView().controlSize(.small) }
+                if let built {
+                    Button("Show Composition") { NSWorkspace.shared.activateFileViewerSelecting([built]) }
+                }
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Build") { compose(install: false) }.disabled(!canCompose)
+                Button("Build and Install") { compose(install: true) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canCompose || !installer.isNotProtonConfigured || monado?.buildTag != store.activeMonadoTag)
+            }
+            .disabled(building)
+        }
+        .padding(20)
+        .frame(width: 640, height: 575)
+        .interactiveDismissDisabled(building)
+        .task {
+            runnerID = installer.runners.first?.id ?? ""
+            await refresh()
+        }
+        .onChange(of: runnerID) { _, _ in chooseCompatibleDefaults() }
+        .sheet(isPresented: $showRegistration) {
+            NotProtonRegistrationView(store: store, releases: releases, defaultBuild: runner?.build) { version in
+                await refresh()
+                if choices(version.role).contains(where: { $0.id == version.id }) { selection[version.role] = version.id }
+            }
+        }
+    }
+
+    private func choices(_ role: Role) -> [NotProtonComponentStore.Version] {
+        versions.filter { $0.role == role && (!role.runnerBound || $0.runnerBuild == runner?.build) }
+    }
+
+    private func versionPicker(_ role: Role) -> some View {
+        Picker(role.title, selection: Binding(
+            get: { selection[role] ?? "" },
+            set: { selection[role] = $0.isEmpty ? nil : $0 }
+        )) {
+            Text(role.required ? "Choose a version" : "None").tag("")
+            ForEach(choices(role)) { version in
+                Text("\(version.label) (\(version.id.prefix(8)))").tag(version.id)
+            }
+        }
+    }
+
+    private func refresh() async {
+        do {
+            versions = try await store.versions()
+            chooseCompatibleDefaults()
+        } catch {
+            message = error.localizedDescription
+            failed = true
+        }
+    }
+
+    private func chooseCompatibleDefaults() {
+        for role in Role.allCases {
+            let applicable = choices(role)
+            if let selected = selection[role], applicable.contains(where: { $0.id == selected }) { continue }
+            if role == .monado {
+                let compatible = applicable.filter { $0.buildTag == store.activeMonadoTag }
+                selection[role] = compatible.count == 1 ? compatible.first?.id : nil
+            } else {
+                selection[role] = role.required && applicable.count == 1 ? applicable.first?.id : nil
+            }
+        }
+    }
+
+    private func compose(install: Bool) {
+        guard let runner, let tag = monado?.buildTag else { return }
+        building = true
+        message = nil
+        let selection = selection, variants = variants, uevr = selection[.uevr] == nil ? nil : uevr
+        Task {
+            defer { building = false }
+            do {
+                let output = try await store.compose(selection, runner: runner, monadoTag: tag, variants: variants, uevr: uevr)
+                built = output
+                if install {
+                    let tools = try await Task.detached { [store, installer] in
+                        guard store.activeMonadoTag == tag else {
+                            throw ReleaseError.invalid("The registered Monado service changed. Choose a matching client to install.")
+                        }
+                        return try installer.install(from: output, matchingMonadoTag: tag)
+                    }.value
+                    message = "Installed for \(tools.joined(separator: ", ")). Restart Steam to load the plugin."
+                } else {
+                    message = "Built a composition for \(tag)."
+                }
+                failed = false
+            } catch {
+                message = error.localizedDescription
+                failed = true
+            }
+        }
+    }
+}
+
+private struct NotProtonRegistrationView: View {
+    private typealias Role = NotProtonComponentStore.Role
+    @Environment(\.dismiss) private var dismiss
+    let store: NotProtonComponentStore
+    let releases: ReleaseInstaller
+    let defaultBuild: String?
+    let registered: (NotProtonComponentStore.Version) async -> Void
+
+    @State private var role: Role = .monado
+    @State private var installed: [InstalledComponentRelease] = []
+    @State private var releaseID = ""
+    @State private var directory: URL?
+    @State private var label = ""
+    @State private var build = ""
+    @State private var isRegistering = false
+    @State private var error: String?
+
+    private var matchingReleases: [InstalledComponentRelease] {
+        installed.filter { $0.release.component == role.releaseComponent }
+    }
+    private var installedRelease: InstalledComponentRelease? {
+        matchingReleases.first { $0.manifestSHA256 == releaseID }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Register a Component Version").font(.title2.bold())
+            Form {
+                Picker("Component", selection: $role) {
+                    ForEach(Role.allCases) { Text($0.title).tag($0) }
+                }
+                if !matchingReleases.isEmpty {
+                    Picker("Source", selection: $releaseID) {
+                        Text("External folder").tag("")
+                        ForEach(matchingReleases, id: \.manifestSHA256) { release in
+                            Text(release.release.version).tag(release.manifestSHA256)
+                        }
+                    }
+                }
+                if installedRelease == nil {
+                    LabeledContent("External folder") {
+                        Button(directory?.lastPathComponent ?? "Choose Folder…") {
+                            directory = chooseFolder("Choose the packaged folder for \(role.title).")
+                        }
+                    }
+                    TextField("Version name", text: $label)
+                }
+                if role.runnerBound { TextField("CrossOver build", text: $build) }
+            }
+            .disabled(isRegistering)
+            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            HStack {
+                if isRegistering { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Register", action: register)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled((installedRelease == nil && (directory == nil || label.trimmingCharacters(in: .whitespaces).isEmpty))
+                              || (role.runnerBound && build.isEmpty))
+            }
+            .disabled(isRegistering)
+        }
+        .padding(20)
+        .frame(width: 510)
+        .interactiveDismissDisabled(isRegistering)
+        .task {
+            build = defaultBuild ?? ""
+            installed = await releases.installedComponents()
+        }
+        .onChange(of: role) { _, _ in
+            releaseID = ""
+            directory = nil
+            label = ""
+            error = nil
+        }
+    }
+
+    private func register() {
+        let release = installedRelease
+        guard let source = release?.directory ?? directory else { return }
+        isRegistering = true
+        error = nil
+        Task {
+            defer { isRegistering = false }
+            do {
+                let version = try await store.register(role, directory: source, label: release?.release.version ?? label,
+                                                       runnerBuild: role.runnerBound ? build : nil, release: release)
+                await registered(version)
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+@MainActor private func chooseFolder(_ message: String) -> URL? {
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.message = message
+    return panel.runModal() == .OK ? panel.url : nil
+}

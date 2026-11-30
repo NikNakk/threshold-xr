@@ -145,17 +145,30 @@ public actor ReleaseInstaller {
             releases.append((pin, release, bytes))
         }
         for (pin, release, manifest) in releases {
+            try Task.checkCancellation()
             let destination = root.appending(path: "\(release.component)/\(release.version)")
-            if fm.fileExists(atPath: destination.path) {
-                // Never overwrite a previous installation or a manual directory.
-                guard (try? Data(contentsOf: destination.appending(path: "threshold-release.json"))) == manifest,
-                      release.artifacts.allSatisfy({ artifact in
-                          var directory: ObjCBool = false
-                          return fm.fileExists(atPath: destination.appending(path: artifact.platform).path, isDirectory: &directory) && directory.boolValue
-                      }) else {
+            let inventoryURL = destination.appending(path: Self.inventoryFilename)
+            let alreadyInstalled = fm.fileExists(atPath: destination.path) || FileProbe.symlinkDestination(destination) != nil
+            let changedPayload = ReleaseError.invalid(
+                "\(release.component) \(release.version) has modified or missing installed files. Move the installed version aside, then retry."
+            )
+            if alreadyInstalled {
+                let savedManifest = destination.appending(path: "threshold-release.json")
+                guard Self.fileType(destination) == .typeDirectory,
+                      Self.fileType(savedManifest) == .typeRegular,
+                      (try? Data(contentsOf: savedManifest)) == manifest else {
                     throw ReleaseError.invalid("\(release.component) \(release.version) already exists with different or missing provenance.")
                 }
-                continue
+                if let inventoryType = Self.fileType(inventoryURL) {
+                    guard inventoryType == .typeRegular,
+                          let data = try? Data(contentsOf: inventoryURL),
+                          let expected = try? JSONDecoder().decode(InstalledInventory.self, from: data),
+                          expected.manifestSHA256 == pin.manifestSHA256 else { throw changedPayload }
+                    try verifyInstalledPayload(destination, release: release, expected: expected, error: changedPayload)
+                    continue
+                }
+                // Older installs have no inventory. Re-extract the pinned archives to
+                // compare with trusted content before adding an inventory.
             }
             let componentStage = staging.appending(path: release.component)
             try fm.createDirectory(at: componentStage, withIntermediateDirectories: true)
@@ -184,6 +197,14 @@ public actor ReleaseInstaller {
                     }
                 }
             }
+            let inventory = try installedInventory(componentStage, release: release, manifestSHA256: pin.manifestSHA256)
+            let inventoryData = try JSONEncoder().encode(inventory)
+            if alreadyInstalled {
+                try verifyInstalledPayload(destination, release: release, expected: inventory, error: changedPayload)
+                try inventoryData.write(to: inventoryURL, options: .atomic)
+                continue
+            }
+            try inventoryData.write(to: componentStage.appending(path: Self.inventoryFilename), options: .atomic)
             try manifest.write(to: componentStage.appending(path: "threshold-release.json"), options: .atomic)
             try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.moveItem(at: componentStage, to: destination)
@@ -195,6 +216,69 @@ public actor ReleaseInstaller {
         try fm.createDirectory(at: stackDirectory.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.moveItem(at: receipt, to: stackDirectory)
         return InstalledReleaseStack(stack: stack, directory: stackDirectory)
+    }
+
+    private static let inventoryFilename = "threshold-installed-files.json"
+
+    private struct InstalledInventory: Codable, Equatable {
+        enum Entry: Codable, Equatable {
+            case directory
+            case file(sha256: String, executable: Bool)
+            case symlink(target: String)
+        }
+
+        let manifestSHA256: String
+        let entries: [String: Entry]
+    }
+
+    private static func fileType(_ url: URL) -> FileAttributeType? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
+    }
+
+    private func verifyInstalledPayload(
+        _ directory: URL, release: ComponentRelease, expected: InstalledInventory, error: ReleaseError
+    ) throws {
+        let actual: InstalledInventory
+        do {
+            actual = try installedInventory(directory, release: release, manifestSHA256: expected.manifestSHA256)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw error
+        }
+        guard actual == expected else { throw error }
+    }
+
+    private func installedInventory(
+        _ directory: URL, release: ComponentRelease, manifestSHA256: String
+    ) throws -> InstalledInventory {
+        var entries: [String: InstalledInventory.Entry] = [:]
+        func record(_ path: URL, relative: String) throws {
+            try Task.checkCancellation()
+            let attributes = try fm.attributesOfItem(atPath: path.path)
+            switch attributes[.type] as? FileAttributeType {
+            case .typeDirectory:
+                entries[relative] = .directory
+                for child in try fm.contentsOfDirectory(at: path, includingPropertiesForKeys: nil) {
+                    try record(child, relative: relative + "/" + child.lastPathComponent)
+                }
+            case .typeRegular:
+                let mode = (attributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
+                entries[relative] = .file(sha256: try Self.fileDigest(path), executable: mode & 0o111 != 0)
+            case .typeSymbolicLink:
+                entries[relative] = .symlink(target: try fm.destinationOfSymbolicLink(atPath: path.path))
+            default:
+                throw ReleaseError.invalid("Unsupported installed release entry at \(relative).")
+            }
+        }
+        for artifact in release.artifacts {
+            let platform = directory.appending(path: artifact.platform)
+            guard Self.fileType(platform) == .typeDirectory else {
+                throw ReleaseError.invalid("Missing installed release directory for \(artifact.platform).")
+            }
+            try record(platform, relative: artifact.platform)
+        }
+        return InstalledInventory(manifestSHA256: manifestSHA256, entries: entries)
     }
 
     public static func fileDigest(_ url: URL) throws -> String {

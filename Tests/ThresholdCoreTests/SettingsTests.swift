@@ -156,6 +156,48 @@ struct AppPreferencesTests {
         #expect(prefs.pathOverrides.isEmpty)
     }
 
+    @Test func savesExternalComponentReferencesWithoutChangingTheBuild() throws {
+        let home = try TemporaryDirectory()
+        let binary = try home.write("dev/libxrizer.dylib", "developer build")
+        let alias = home.url.appending(path: "xrizer.dylib")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: binary)
+        let detected = ComponentStatus(id: .xrizer, state: .detected, version: "dev-42", location: alias.path)
+        let registration = try #require(ExternalComponentRegistration(detected: detected, context: home.context()))
+        let defaults = makeDefaults()
+        let prefs = AppPreferences(defaults: defaults)
+        #expect(prefs.externalComponentRegistrations.isEmpty)
+        try prefs.setExternalComponentRegistrations([registration])
+
+        let restored = try #require(AppPreferences(defaults: defaults).externalComponentRegistrations.first)
+        #expect(restored.version == "dev-42")
+        #expect(restored.path == binary.resolvingSymlinksInPath().path)
+        #expect(restored.isAvailable)
+        try prefs.setExternalComponentRegistrations([])
+        #expect(prefs.externalComponentRegistrations.isEmpty)
+        #expect(try String(contentsOf: binary, encoding: .utf8) == "developer build")
+        try FileManager.default.removeItem(at: binary)
+        #expect(!restored.isAvailable)
+    }
+
+    @Test func managedComponentsCannotBeRegisteredThroughAnAlias() throws {
+        let home = try TemporaryDirectory()
+        let binary = try home.write("Library/Application Support/Threshold XR/Components/xrizer/test/libxrizer.dylib", "managed")
+        let alias = home.url.appending(path: "xrizer.dylib")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: binary)
+        let detected = ComponentStatus(id: .xrizer, state: .detected, version: "test", location: alias.path)
+        #expect(ExternalComponentRegistration(detected: detected, context: home.context()) == nil)
+    }
+
+    @Test func canRegisterMonadoBeforeItsLaunchAgentIsConfigured() throws {
+        let home = try TemporaryDirectory()
+        let service = try home.write("dev/monado/bin/monado-service", "build", executable: true)
+        let prefix = home.url.appending(path: "dev/monado")
+        var detected = ComponentStatus(id: .monado, state: .partial, version: "dev", location: prefix.path)
+        #expect(ExternalComponentRegistration(detected: detected, context: home.context()) == nil)
+        detected.artifacts = [.init(role: "Service", kind: .executable, url: service, source: .workspace)]
+        #expect(ExternalComponentRegistration(detected: detected, context: home.context())?.path == prefix.resolvingSymlinksInPath().path)
+    }
+
     @Test func monadoSettingsAreNotStoredInAppPreferences() {
         let prefs = AppPreferences(defaults: makeDefaults())
         #expect(throws: SettingsError.self) {

@@ -24,7 +24,7 @@ It is an ordinary desktop app. It opens and works with no headset connected. It 
 - **Components**: detects each component and shows its version, location, the files it found, its source checkout (branch and commit) and how each path was found. You can override the detection path for any component.
 - **Settings**: 11 real Monado options and 4 app preferences. Each setting records its type, valid values, default, owner, whether it applies live or needs a service reload, and whether it is advanced or developer-only.
 - **Monado's last run**: Home shows problems from the latest run in Monado's service log (for example a compositor that could not set the display's refresh rate, or a USB interface it could not claim), and a launch notes any problem Monado logged while it ran.
-- **Headset**: PS VR2 USB presence, plus devices and clients reported by Monado when it is safe to ask.
+- **Headset**: PS VR2 USB presence, Monado devices and clients, and [headset audio routing, volume, and mute](docs/headset-audio.md).
 - **Diagnostics**: the service's log, the app's activity log, the full OpenXR runtime search order, the client-environment variables, the environment of the loaded service, and a copyable report.
 - **Applications (direct launch)**: starts apps from the shared application list (Threshold Home's `apps.json`, threshold-runtime's applications and macOS Steam's installed VR games, the same list Home shows) straight into the headset, without Threshold Home.
   - `.app` bundles open through Launch Services; executables and scripts run with their output logged to `~/Library/Logs/Threshold XR/Launches/<app>/`.
@@ -124,7 +124,7 @@ ThresholdCore has no UI code and no link-time XR dependencies, so Threshold Home
    - Reload: `bootout` then `bootstrap`
 
    Starting asks for confirmation, because a manually started service keeps the headset until it is stopped.
-4. **The OpenXR registration is never changed.** It is shown with its symlink target, the session `XR_RUNTIME_JSON` and the loader's search order.
+4. **System OpenXR registration is read-only.** An explicit stack activation switches the per-user client-environment agent and its session `XR_RUNTIME_JSON`. Diagnostics shows both registrations and the loader's search order.
 5. **The installed binaries define what is real.** The Monado build tag is read from `monado-service`. Each setting's variable is checked against the binary's strings. Wine's x86_64 Monado client is compared with the service's build tag, because a mismatch makes Windows XR applications fail to connect.
 6. **Development builds come from their own records.** KosmicKrisp, the native xrizer library and the Alyx host are taken from `alyx-native/run-alyx-profile`'s `CURRENT_PLAY` list, not guessed from the many builds in the workspace.
 
@@ -159,6 +159,14 @@ With your approval, Start, Restart and Stop were run through `MonadoController` 
 
 The check also found a brief moment while launchd tears the job down when `launchctl print` gives no `state` line. That is now reported as idle, and a test covers it.
 
+## PS VR2 hardware check (30 November 2026)
+
+With the PS VR2 attached, Monado `v25.1.0-2746-g4bdc82e50` detected the 4000 × 2040 headset display. The IPC socket appeared after 0.33 s on Start and 10.85 s on Restart. Stop returned the service to idle, and the LaunchAgent checksum matched before and after the check.
+
+Open Brush started Monado on demand. Monado reported the PS VR2 HMD and an active, visible Open Brush session after 7.45 s. The app exited and Monado was idle 12.51 s after the stop request.
+
+Threshold's Steam launcher found and started Google Earth VR and The Talos Principle VR from the external Steam library. Both game processes were detected and stopped, while Monado remained idle throughout the launch attempts. Steam VR presentation remains open for both titles.
+
 ## Limitations
 
 - There is no CI yet. Both apps now build from a clean checkout using SwiftXR's `swiftxr-video-player-poc` branch on GitHub (checked with `SWIFTXR_PATH` pointing elsewhere). SwiftXR is private, so CI will need a token that can read it.
@@ -178,23 +186,12 @@ games from macOS Steam. Install NotProton separately and use its setup flow to
 configure Steam and a compatible CrossOver Rosetta runner. NotProton owns the Steam
 compatibility layer, runner and game prefixes. [NotProton installation](https://github.com/NotProtonNot/NotProton)
 
-In Threshold XR, open **Applications → Steam → Set Up Windows Games…** and choose
-**Install Plugin…**. Select the prepared Threshold XR composition folder containing
-`threshold-notproton.json`. TXR keeps a managed copy of the composition and installs
-its NotProton plugin and runner-variant descriptors. The composition still uses
-the x86_64 Monado client supplied when it was prepared.
-
-The plugin installer currently takes a local composition. In a Threshold Wine XR
-checkout with `tools/prepare_notproton.py`, prepare it from the selected launch stack,
-the packaged XR bridge and the Windows OpenXR loader:
-
-```sh
-python3 tools/prepare_notproton.py \
-  --stack '/path/to/selected-launch-stack.json' \
-  --bridge-build '/path/to/threshold-wine-xr/macos-x86_64' \
-  --windows-loader '/path/to/threshold-wine-xr/windows-x86_64/openxr_loader.dll' \
-  --output '/path/to/new-threshold-notproton-folder'
-```
+In Threshold XR, open **Applications → Steam → Set Up Windows Games… → Compose Plugin…**.
+Register each component from an installed release or an external component folder,
+select the versions and a NotProton Rosetta tool, then choose **Build and Install**.
+Use **Build** to prepare a composition for **Launch Stack → Activate or Roll Back…**.
+The app still accepts an existing composition through **Import Composition…**.
+See [Windows component layouts](docs/notproton-components.md) for external builds.
 
 The default composition targets CrossOver 26.3 build `26.3.0.39832` and Steam's
 `notproton-26.3` tool. Follow `docs/notproton.md` in that checkout for other runner
@@ -222,3 +219,29 @@ stack JSON is needed. Downloads are checked and installed alongside older versio
 activation remains separate. **Install Stack…** remains available for pinned stacks. See the
 [implementation and rollout plan](docs/dependency-releases.md) for the release format,
 workflow branches, maintainer commands, validation and remaining stages.
+
+
+### Activate or restore a stack
+
+Open **Components → Launch Stack → Activate or Roll Back…**. Choose an installed
+shared build or release stack and a prepared NotProton composition. Threshold XR
+checks the service, native client and x86_64 client build tags and verifies the
+composition before asking launchd to switch. Confirming activation can interrupt
+XR sessions. Restart Steam so it picks up the new plugin descriptors.
+
+**Roll Back…** restores the two LaunchAgents, the session runtime, the shared
+selection and the prior NotProton descriptors. **Recover Interrupted Switch…**
+uses the same backup after an interrupted operation. The activation receipt
+and backup are stored in `Threshold XR/Backups/StackActivation/receipt.json`
+under Application Support.
+
+### Monado presets and recording
+
+**Settings → Monado Service Preset** switches between Headset, Headset 120 Hz,
+Simulator and Developer. Presets use the same LaunchAgent backup folder as
+individual settings. The bundled `threshold-xr-service` helper provides the same
+actions for scripts. Steam applications have a **Windows XR → Record a Session…**
+action for Monado session marks and KosmicKrisp diagnostics.
+
+See [desktop releases and Windows setup](docs/distribution.md) for independent
+desktop builds, CI, and the Developer ID release procedure.

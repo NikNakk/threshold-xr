@@ -8,6 +8,7 @@ struct ComponentsView: View {
     @State private var showGitHubBuilds = false
     @State private var showSteamBridgeBuild = false
     @State private var showLocalBuilds = false
+    @State private var showStackActivation = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +45,7 @@ struct ComponentsView: View {
                 .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .sheet(isPresented: $showStackActivation) { StackActivationView().environment(model) }
         .sheet(isPresented: $showLocalBuilds) { LocalBuildsView().environment(model) }
         .sheet(isPresented: $showGitHubBuilds) { GitHubBuildsView().environment(model) }
         .sheet(isPresented: $showSteamBridgeBuild) { WineSetupView().environment(model) }
@@ -92,6 +94,10 @@ struct ComponentsView: View {
 
     @ViewBuilder private var secondaryActions: some View {
         Menu("Launch Stack", systemImage: "square.stack.3d.up") {
+            Button("Activate or Roll Back…", systemImage: "arrow.trianglehead.clockwise.rotate.90") {
+                showStackActivation = true
+            }
+            Divider()
             Button("Select Windows XR Profile…", systemImage: "person.crop.rectangle") {
                 let panel = NSOpenPanel()
                 panel.allowedContentTypes = [.json]
@@ -109,7 +115,7 @@ struct ComponentsView: View {
         }
         .disabled(model.isInstallingRelease || model.buildCatalogue.installing != nil)
         .fixedSize()
-        .help("Select client dependencies for Threshold Runtime; this does not switch the Monado service.")
+        .help("Activate a complete stack, restore a previous configuration, or select client dependencies.")
         Button("Installed Releases", systemImage: "folder") {
             NSWorkspace.shared.open(ReleaseInstaller.defaultRoot())
         }
@@ -156,6 +162,8 @@ private struct ComponentDetail: View {
                 }
                 .padding(.bottom, 4)
             }
+
+            installedVersions
 
             if !component.notes.isEmpty {
                 Section("Notes") {
@@ -224,6 +232,45 @@ private struct ComponentDetail: View {
         }
         .formStyle(.grouped)
         .onAppear { overrideText = currentOverride }
+    }
+
+    @ViewBuilder private var installedVersions: some View {
+        let external = model.externalComponentRegistrations.filter { $0.component == component.id }
+        let managed = model.buildCatalogue.installed.filter { $0.release.component == component.id.releaseComponent }
+        let candidate = ExternalComponentRegistration(detected: component, context: model.context)
+        if candidate != nil || !external.isEmpty || !managed.isEmpty {
+            Section {
+                ForEach(external) { registration in
+                    let available = registration.isAvailable
+                    VStack(alignment: .leading, spacing: 3) {
+                        LabeledContent("External", value: registration.version ?? "Version unknown")
+                        PathText(path: registration.path, exists: available)
+                        if !available {
+                            Text("Path unavailable").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Button("Forget Registration") { model.forgetExternalComponent(registration) }
+                    }
+                }
+                ForEach(managed, id: \.directory) { release in
+                    VStack(alignment: .leading, spacing: 3) {
+                        LabeledContent("Managed", value: release.release.version)
+                        PathText(path: release.directory.path)
+                    }
+                }
+                if let candidate {
+                    let previous = external.first { $0.id == candidate.id }
+                    Button(previous == nil ? "Register Detected Install" : "Update Registration") {
+                        model.registerExternalComponent(component.id)
+                    }
+                    .disabled(previous == candidate || model.isDiscoveringComponents)
+                }
+            } header: {
+                Text("Installed Versions")
+            } footer: {
+                Text("External registrations remember the detected version and path for comparison.")
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var currentOverride: String {

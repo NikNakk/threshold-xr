@@ -26,7 +26,7 @@ public struct ApplicationCatalog: Sendable, Equatable {
         targets.filter { $0.source == source }
     }
 
-    /// A source that could not be read; the other source's apps are still listed.
+    /// A source whose applications could only be read partially or are unavailable.
     public struct Problem: Sendable, Equatable {
         public var source: Source
         public var message: String
@@ -44,12 +44,12 @@ public struct ApplicationCatalog: Sendable, Equatable {
         problems.first { $0.source == source }?.message
     }
 
-    /// Reads both sources. Running threshold-run reads files only; call it off the main thread.
+    /// Reads the application sources off the main thread.
     public static func load(context: DiscoveryContext) -> ApplicationCatalog {
         merge(
             shell: Result { try ShellAppCatalog.load(context: context) },
             framework: Result { try FrameworkCatalog.load(context: context) },
-            steam: Result { try SteamLibrary.installedVRGames(context: context) },
+            steam: Result { try SteamLibrary.scan(context: context) },
             context: context
         )
     }
@@ -61,7 +61,7 @@ public struct ApplicationCatalog: Sendable, Equatable {
     static func merge(
         shell: Result<[ShellAppEntry], Error>,
         framework: Result<[FrameworkProfile], Error>,
-        steam: Result<[SteamGame], Error> = .success([]),
+        steam: Result<SteamLibrary.Scan, Error> = .success(.init()),
         context: DiscoveryContext
     ) -> ApplicationCatalog {
         var catalog = ApplicationCatalog()
@@ -90,9 +90,12 @@ public struct ApplicationCatalog: Sendable, Equatable {
             catalog.problems.append(Problem(source: .framework, message: error.localizedDescription))
         }
         switch steam {
-        case let .success(games):
+        case let .success(scan):
             let taken = Set(catalog.targets.map(\.id))
-            catalog.targets += games.map(LaunchTarget.init(steamGame:)).filter { !taken.contains($0.id) }
+            catalog.targets += scan.games.map(LaunchTarget.init(steamGame:)).filter { !taken.contains($0.id) }
+            if let warning = scan.warning {
+                catalog.problems.append(Problem(source: .steam, message: warning))
+            }
         case let .failure(error):
             catalog.problems.append(Problem(source: .steam, message: "macOS Steam's library could not be read: \(error.localizedDescription)"))
         }

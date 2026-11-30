@@ -223,8 +223,7 @@ struct SteamLibraryTests {
         """
     }
 
-    /// appinfo.vdf format 29: header, app records, then the string table.
-    private func appInfo(_ apps: [(UInt32, [(String, Any)])]) -> Data {
+    private func appInfo(_ apps: [(UInt32, [(String, Any)])], shard: UInt32? = nil) -> Data {
         var strings: [String] = []
         func index(_ s: String) -> Int32 {
             if let i = strings.firstIndex(of: s) { return Int32(i) }
@@ -241,20 +240,46 @@ struct SteamLibraryTests {
             return out + [0x08]
         }
         var body: [UInt8] = []
+        var shardIndex: [UInt8] = []
         for (appID, info) in apps {
-            let kv = object([("appinfo", info)])
-            let record = [UInt8](repeating: 0, count: 4 + 4 + 8 + 20 + 4 + 20) + kv
-            body += le(appID) + le(UInt32(record.count)) + record
+            // An empty fixture record has an unterminated binary object.
+            let kv = info.isEmpty ? [0x00] : object([("appinfo", info)])
+            if shard != nil {
+                let record = [UInt8](repeating: 0, count: 20) + kv
+                shardIndex += le(appID) + le(UInt32(body.count)) + le(UInt32(record.count))
+                shardIndex += le(UInt32(64)) + [UInt8](repeating: 0, count: 64)
+                body += record
+            } else {
+                let record = [UInt8](repeating: 0, count: 60) + kv
+                body += le(appID) + le(UInt32(record.count)) + record
+            }
+        }
+        var table = Data()
+        for string in strings {
+            table.append(contentsOf: string.utf8)
+            table.append(0)
+        }
+        if let shard {
+            let header: [UInt32] = [
+                0x0756_442A, 1, shard, 256, UInt32(apps.count), UInt32(shardIndex.count),
+                UInt32(strings.count), UInt32(table.count), UInt32(body.count), 0, 0,
+            ]
+            var data = Data(header.flatMap { le($0) })
+            data.append(contentsOf: shardIndex)
+            data.append(table)
+            data.append(contentsOf: body)
+            return data
         }
         body += le(UInt32(0))
-        let table = 16 + body.count
-        var data = le(UInt32(0x0756_4429)) + le(UInt32(1)) + le(Int64(table)) + body
-        data += le(UInt32(strings.count))
-        for s in strings { data += Array(s.utf8) + [0] }
-        return Data(data)
+        let tableOffset = 16 + body.count
+        let header = le(UInt32(0x0756_4429)) + le(UInt32(1)) + le(Int64(tableOffset))
+        var data = Data(header + body + le(UInt32(strings.count)))
+        data.append(table)
+        return data
     }
 
-    @Test func listsInstalledVRGamesFromEveryLibrary() throws {
+    @Test(arguments: [false, true])
+    func listsInstalledVRGamesFromEveryLibrary(sharded: Bool) throws {
         let home = try TemporaryDirectory()
         let steam = "Library/Application Support/Steam"
         let other = home.url.appending(path: "SSD/SteamLibrary")
@@ -276,7 +301,7 @@ struct SteamLibraryTests {
         try home.write("SSD/SteamLibrary/steamapps/appmanifest_826540.acf", manifest(826540, "Audio Trip", "AudioTrip", flags: 1028))
         try home.write("SSD/SteamLibrary/steamapps/appmanifest_9.acf", manifest(9, "Not installed", "Gone", flags: 2))
         try home.write("SSD/SteamLibrary/steamapps/common/AudioTrip/AT.exe", "")
-        let data = appInfo([
+        let apps: [(UInt32, [(String, Any)])] = [
             (220, [("common", [("type", "Game"), ("name", "Half-Life 2")] as [(String, Any)])]),
             (250820, [("common", [("type", "Tool"), ("openvrsupport", "1")] as [(String, Any)])]),
             (348250, [("common", [("type", "Application"), ("name", "Google Earth VR"), ("openvrsupport", Int32(1))] as [(String, Any)])]),
@@ -288,9 +313,18 @@ struct SteamLibraryTests {
                     ("1", [("executable", "Hyperbolica.exe"), ("arguments", "startXR"), ("type", "vr")] as [(String, Any)]),
                 ] as [(String, Any)])] as [(String, Any)]),
             ]),
-        ])
-        try FileManager.default.createDirectory(at: home.url.appending(path: "\(steam)/appcache"), withIntermediateDirectories: true)
-        try data.write(to: home.url.appending(path: "\(steam)/appcache/appinfo.vdf"))
+        ]
+        let cache = home.url.appending(path: "\(steam)/appcache")
+        let shards = cache.appending(path: "appinfo")
+        try FileManager.default.createDirectory(at: shards, withIntermediateDirectories: true)
+        if sharded {
+            for (appID, shard): (UInt32, UInt32) in [(220, 0xdf), (348250, 0xb7), (826540, 0x1f), (1256230, 0xff)] {
+                let data = appInfo(apps.filter { $0.0 == appID }, shard: shard)
+                try data.write(to: shards.appending(path: String(format: "appinfo_%02x.vdf", shard)))
+            }
+        } else {
+            try appInfo(apps).write(to: cache.appending(path: "appinfo.vdf"))
+        }
 
         let games = try SteamLibrary.installedVRGames(context: home.context())
         try #require(games.count == 3)
@@ -304,6 +338,29 @@ struct SteamLibraryTests {
         #expect(target.id == "steam.1256230")
         #expect(target.kind == .steamGame)
         #expect(target.stopGracePeriod == 20)
+    }
+
+    @Test func recoversReadableSteamGamesWhenMetadataIsDamaged() throws {
+        let home = try TemporaryDirectory()
+        let steam = "Library/Application Support/Steam"
+        let cache = home.url.appending(path: "\(steam)/appcache")
+        let shards = cache.appending(path: "appinfo")
+        try FileManager.default.createDirectory(at: shards, withIntermediateDirectories: true)
+        for (appID, folder): (UInt32, String) in [(348250, "Earth"), (1353, "Broken"), (826540, "Audio"), (1256230, "Hyperbolica")] {
+            try home.write("\(steam)/steamapps/appmanifest_\(appID).acf", manifest(appID, folder, folder))
+            try home.write("\(steam)/steamapps/common/\(folder)/game.exe", "")
+        }
+        let vr: [(String, Any)] = [("common", [("type", "Game"), ("onlyvrsupport", "1")] as [(String, Any)])]
+        // Both apps hash to b7. The first record is broken, but the second still loads.
+        try appInfo([(1353, []), (348250, vr)], shard: 0xb7).write(to: shards.appending(path: "appinfo_b7.vdf"))
+        try Data([0x2a, 0x44, 0x56, 0x07]).write(to: shards.appending(path: "appinfo_1f.vdf"))
+        // Audio falls back to the old cache. Its stale Earth entry is ignored.
+        let nonVR: [(String, Any)] = [("common", [("type", "Game")] as [(String, Any)])]
+        try appInfo([(826540, vr), (348250, nonVR)]).write(to: cache.appending(path: "appinfo.vdf"))
+
+        let catalog = ApplicationCatalog.load(context: home.context())
+        #expect(catalog.targets(from: .steam).map(\.id) == ["steam.826540", "steam.348250"])
+        #expect(catalog.problem(.steam)?.contains("2 installed apps") == true)
     }
 
     @Test func noSteamIsAnEmptyLibrary() throws {

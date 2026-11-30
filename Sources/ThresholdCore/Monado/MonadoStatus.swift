@@ -98,6 +98,18 @@ public struct MonadoStatus: Sendable, Equatable {
         return isServiceRunning ? sockets?.connectedCount : nil
     }
 
+    /// An IPC connection alone does not indicate an immersive session. Use
+    /// the runtime's session flags and distinguish a failed probe from exit.
+    public var immersiveAudioSessionActive: Bool? {
+        switch serviceState {
+        case .notRegistered, .notLoaded, .idle: return false
+        case .unknown: return nil
+        case .running:
+            if sockets?.connectedCount == 0 { return false }
+            return runtimeQuery.snapshot?.clients.contains { $0.flags.contains(.sessionActive) }
+        }
+    }
+
     // MARK: Headset
 
     public enum HeadsetState: Sendable, Equatable {

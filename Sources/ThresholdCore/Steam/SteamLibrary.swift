@@ -24,7 +24,7 @@ public struct SteamGame: Sendable, Hashable, Identifiable {
 
 /// Reads macOS Steam's own files, offline and without signing in:
 /// `steamapps/libraryfolders.vdf`, each library's `appmanifest_<appid>.acf`
-/// for what is installed, and `appcache/appinfo.vdf` for VR support. Games
+/// for what is installed, and the app info cache for VR support. Games
 /// installed through compatibility tools such as NotProton are ordinary installs here.
 public enum SteamLibrary {
     /// Steamworks Common Redistributables and SteamVR: installed, never games.
@@ -36,14 +36,26 @@ public enum SteamLibrary {
 
     /// Installed VR games, by name.
     public static func installedVRGames(context: DiscoveryContext) throws -> [SteamGame] {
+        try scan(context: context).games
+    }
+
+    struct Scan {
+        var games: [SteamGame] = []
+        var missingMetadataCount = 0
+
+        var warning: String? {
+            guard missingMetadataCount > 0 else { return nil }
+            let apps = missingMetadataCount == 1 ? "1 installed app" : "\(missingMetadataCount) installed apps"
+            return "Steam VR metadata is unavailable for \(apps). Open Steam to refresh its library, then reload Applications."
+        }
+    }
+
+    static func scan(context: DiscoveryContext) throws -> Scan {
         let steam = root(context: context)
         let installed = installedApps(steam: steam)
-        guard !installed.isEmpty else { return [] }
-        let appInfo = try KeyValues.appInfo(
-            Data(contentsOf: steam.appending(path: "appcache/appinfo.vdf"), options: .mappedIfSafe),
-            apps: Set(installed.keys)
-        )
-        return installed.compactMap { appID, app -> SteamGame? in
+        guard !installed.isEmpty else { return Scan() }
+        let appInfo = metadata(for: Set(installed.keys), in: steam.appending(path: "appcache"))
+        let games = installed.compactMap { appID, app -> SteamGame? in
             guard let info = appInfo[appID], isGame(info), isVR(info) else { return nil }
             let cover = steam.appending(path: "appcache/librarycache/\(appID)/library_600x900.jpg")
             return SteamGame(
@@ -55,6 +67,43 @@ public enum SteamLibrary {
             )
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let scan = Scan(games: games, missingMetadataCount: installed.count - appInfo.count)
+        if appInfo.isEmpty, let warning = scan.warning {
+            throw MetadataUnavailable(errorDescription: warning)
+        }
+        return scan
+    }
+
+    private struct MetadataUnavailable: LocalizedError {
+        let errorDescription: String?
+    }
+
+    private static func metadata(for apps: Set<UInt32>, in cache: URL) -> [UInt32: KeyValue] {
+        func read(_ file: URL, apps: Set<UInt32>) -> [UInt32: KeyValue] {
+            (try? KeyValues.appInfo(Data(contentsOf: file), apps: apps)) ?? [:]
+        }
+
+        var metadata: [UInt32: KeyValue] = [:]
+        let shards = cache.appending(path: "appinfo")
+        if FileProbe.isDirectory(shards) {
+            for (shard, ids) in Dictionary(grouping: apps, by: appInfoShard) {
+                let filename = String(format: "appinfo_%02x.vdf", shard)
+                metadata.merge(read(shards.appending(path: filename), apps: Set(ids))) { current, _ in current }
+            }
+        }
+        let remaining = apps.subtracting(metadata.keys)
+        if !remaining.isEmpty {
+            metadata.merge(read(cache.appending(path: "appinfo.vdf"), apps: remaining)) { current, _ in current }
+        }
+        return metadata
+    }
+
+    // Steam uses the low byte of the MurmurHash3 finalizer of the App ID.
+    private static func appInfoShard(_ appID: UInt32) -> UInt32 {
+        var hash = appID
+        hash = (hash ^ (hash >> 16)) &* 0x85eb_ca6b
+        hash = (hash ^ (hash >> 13)) &* 0xc2b2_ae35
+        return (hash ^ (hash >> 16)) & 0xff
     }
 
     /// Fully installed apps (StateFlags has bit 4) whose folder exists, from every library.

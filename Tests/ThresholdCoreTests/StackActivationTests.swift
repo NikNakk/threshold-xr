@@ -1,0 +1,199 @@
+import Foundation
+import MachO
+import Testing
+@testable import ThresholdCore
+
+struct StackActivationTests {
+    @Test func activatesAndRestoresOriginalFiles() async throws {
+        let fixture = try Fixture()
+        let receipt = try await fixture.activate()
+        #expect(receipt.buildTag == fixture.tag)
+        #expect(try fixture.activation.status().canRollBack)
+        #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).program == fixture.executable.path)
+        #expect(MonadoInstallation.discover(context: fixture.home.context()).clientSessionVariables == [
+            "XR_RUNTIME_JSON": fixture.runtime.path, "XRT_MACOS_CLIENT_COMPOSITOR": "0",
+        ])
+        #expect(FileProbe.exists(fixture.plugin))
+        #expect(await fixture.runner.runtime == fixture.runtime.path)
+        #expect(try await fixture.activation.rollback() == nil)
+        try await fixture.expectRestored()
+        #expect(try !fixture.activation.status().canRollBack)
+    }
+
+    @Test func failedSessionUpdateRestoresOriginalFilesAndLoadedService() async throws {
+        let fixture = try Fixture()
+        await fixture.runner.failSettingRuntime()
+        await #expect(throws: ReleaseError.self) { try await fixture.activate() }
+        try await fixture.expectRestored()
+        #expect(try !fixture.activation.status().needsRecovery)
+        #expect(try fixture.activation.status().active == nil)
+    }
+
+    @Test func failedRestorationLeavesAnInterruptedSwitchThatCanBeRecovered() async throws {
+        let fixture = try Fixture()
+        await fixture.runner.failSettingRuntime(times: 2)
+        await #expect(throws: ReleaseError.self) { try await fixture.activate() }
+        #expect(try fixture.activation.status().needsRecovery)
+        try await fixture.activation.rollback()
+        try await fixture.expectRestored()
+        #expect(try !fixture.activation.status().needsRecovery)
+    }
+
+    @Test func rejectsDifferentWindowsTagBeforeChangingAgents() async throws {
+        let fixture = try Fixture(windowsTag: "v25.1.0-10-gb123456")
+        await #expect(throws: ReleaseError.self) { try await fixture.activate() }
+        try await fixture.expectRestored()
+        #expect(await fixture.runner.installCalls == 0)
+    }
+
+    private struct Fixture {
+        let home: TemporaryDirectory
+        let release: InstalledReleaseStack
+        let executable: URL
+        let runtime: URL
+        let composition: URL
+        let serviceAgent: URL
+        let clientAgent: URL
+        let selection: URL
+        let plugin: URL
+        let oldService: String
+        let oldClient: String
+        let runner: Runner
+        let activation: StackActivation
+        let tag = "v25.1.0-1-gabcdef1"
+
+        init(windowsTag: String? = nil) throws {
+            home = try TemporaryDirectory()
+            let rootURL = ReleaseInstaller.defaultRoot(home: home.url)
+            try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
+            let releaseFixture = try TemporaryDirectory()
+            release = try LaunchStackTests.installed(releaseFixture)
+            for name in ["monado", "xrizer", "kosmickrisp"] {
+                try FileManager.default.moveItem(at: releaseFixture.url.appending(path: name), to: rootURL.appending(path: name))
+            }
+            let monadoURL = rootURL.appending(path: "monado/test/macos-arm64")
+            // Use the installer’s root rather than assuming the release layout below Application Support.
+            executable = monadoURL.appending(path: "bin/monado-service")
+            let bin = executable.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+            try Self.binary(tag: tag, cpu: CPU_TYPE_ARM64, type: MH_EXECUTE).write(to: executable)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+            let helper = bin.appending(path: "monado-service-xpc-control")
+            try Data().write(to: helper)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+            runtime = monadoURL.appending(path: "share/openxr/1/openxr_monado.json")
+            try Self.binary(tag: tag, cpu: CPU_TYPE_ARM64, type: MH_DYLIB)
+                .write(to: monadoURL.appending(path: "lib/libopenxr_monado.dylib"))
+            let pluginFixture = NotProtonPluginInstallerTests()
+            try pluginFixture.configureNotProton(home)
+            composition = try pluginFixture.makeComposition(home)
+            try Self.binary(tag: windowsTag ?? tag, cpu: CPU_TYPE_X86_64, type: MH_DYLIB)
+                .write(to: home.url.appending(path: "monado/libmonado.dylib"))
+            let agentPrefix = "Library/LaunchAgents/"
+            oldService = """
+                <plist version="1.0"><dict><key>Label</key><string>org.freedesktop.monado.service</string>
+                <key>Program</key><string>/old/monado-service</string>
+                <key>EnvironmentVariables</key><dict><key>SETTING</key><string>preserved</string></dict></dict></plist>
+                """
+            oldClient = """
+                <plist version="1.0"><dict><key>Label</key><string>org.freedesktop.monado.client-environment</string>
+                <key>RunAtLoad</key><true/><key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string>
+                <string>/bin/launchctl setenv XR_RUNTIME_JSON /old/runtime.json &amp;&amp; /bin/launchctl setenv XRT_MACOS_CLIENT_COMPOSITOR 0</string>
+                </array></dict></plist>
+                """
+            serviceAgent = try home.write(agentPrefix + "org.freedesktop.monado.service.plist", oldService)
+            clientAgent = try home.write(agentPrefix + "org.freedesktop.monado.client-environment.plist", oldClient)
+            selection = try home.write("Library/Application Support/Threshold XR/selected-launch-stack.json", "previous")
+            plugin = home.url.appending(path: "Library/Application Support/notproton/plugins/threshold-xr.conf")
+            runner = Runner(serviceAgent: serviceAgent, clientAgent: clientAgent, executable: executable)
+            activation = StackActivation(context: home.context(), runner: runner)
+        }
+
+        private static func binary(tag: String, cpu: cpu_type_t, type: Int32) -> Data {
+            var header = mach_header_64(magic: MH_MAGIC_64, cputype: cpu, cpusubtype: 0,
+                                        filetype: UInt32(type), ncmds: 0, sizeofcmds: 0, flags: 0, reserved: 0)
+            var data = withUnsafeBytes(of: &header) { Data($0) }
+            data.append(contentsOf: tag.utf8)
+            data.append(0)
+            return data
+        }
+
+        func activate() async throws -> StackActivation.Receipt {
+            try await activation.activate(release: release, composition: composition)
+        }
+
+        func expectRestored() async throws {
+            #expect(try String(contentsOf: serviceAgent, encoding: .utf8) == oldService)
+            #expect(try String(contentsOf: clientAgent, encoding: .utf8) == oldClient)
+            #expect(try String(contentsOf: selection, encoding: .utf8) == "previous")
+            #expect(!FileProbe.exists(plugin))
+            #expect(await runner.runtime == "/prior/session-override.json")
+            #expect(await runner.serviceLoaded)
+            #expect(await runner.clientLoaded)
+        }
+    }
+
+    private actor Runner: CommandRunning {
+        let serviceAgent: URL
+        let clientAgent: URL
+        let executable: URL
+        var runtime = "/prior/session-override.json"
+        var installCalls = 0
+        var serviceLoaded = true
+        var clientLoaded = true
+        private var setenvFailures = 0
+
+        init(serviceAgent: URL, clientAgent: URL, executable: URL) {
+            self.serviceAgent = serviceAgent
+            self.clientAgent = clientAgent
+            self.executable = executable
+        }
+
+        func failSettingRuntime(times: Int = 1) { setenvFailures = times }
+
+        func run(_ command: String, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
+            if arguments == ["install"] {
+                installCalls += 1
+                var plist = try LaunchAgentDefinition.load(from: serviceAgent)
+                plist.raw["Program"] = .string(executable.path)
+                try plist.serialized().write(to: serviceAgent)
+                serviceLoaded = true
+                return .init(exitCode: 0)
+            }
+            let service = arguments[1].hasSuffix(MonadoInstallation.serviceLabel)
+            let client = arguments[1].hasSuffix(MonadoInstallation.clientEnvironmentLabel)
+            switch arguments[0] {
+            case "print":
+                guard (service && serviceLoaded) || (client && clientLoaded) else { return .init(exitCode: 113) }
+                let path = service ? serviceAgent : clientAgent
+                let program = try LaunchAgentDefinition.load(from: path).program ?? ""
+                return .init(exitCode: 0, standardOutput: """
+                    \(arguments[1]) = {
+                        path = \(path.path)
+                        program = \(program)
+                        state = not running
+                        runs = 1
+                        last exit code = 0
+                    }
+                    """)
+            case "getenv":
+                return .init(exitCode: 0, standardOutput: arguments[1] == "XR_RUNTIME_JSON" ? runtime + "\n" : "0\n")
+            case "setenv":
+                guard arguments[1] == "XR_RUNTIME_JSON" else { return .init(exitCode: 0) }
+                if setenvFailures > 0 {
+                    setenvFailures -= 1
+                    return .init(exitCode: 1, standardError: "Injected failure")
+                }
+                runtime = arguments[2]
+            case "bootout":
+                if service { serviceLoaded = false }
+                if client { clientLoaded = false }
+            case "bootstrap":
+                if arguments[2] == serviceAgent.path { serviceLoaded = true }
+                if arguments[2] == clientAgent.path { clientLoaded = true }
+            default: return .init(exitCode: 1)
+            }
+            return .init(exitCode: 0)
+        }
+    }
+}

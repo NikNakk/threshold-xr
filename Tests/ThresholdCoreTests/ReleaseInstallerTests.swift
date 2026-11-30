@@ -82,6 +82,53 @@ final class ReleaseInstallerTests: XCTestCase {
         XCTAssertTrue(damaged.isEmpty)
     }
 
+    func testReuseChecksInstalledPayloadWithoutDownloadingArchivesAgain() async throws {
+        let temporary = try TemporaryDirectory()
+        let (stack, downloader) = try fixture(archive: tar(name: "xrizer/libxrizer.dylib"))
+        try await ReleaseInstaller(root: temporary.url, downloader: downloader).install(stack.releases[0])
+
+        let manifestOnly = FixtureDownloader(assets: downloader.assets.filter { $0.key == "threshold-release.json" })
+        let installer = ReleaseInstaller(root: temporary.url, downloader: manifestOnly)
+        try await installer.install(stack.releases[0])
+
+        let library = temporary.url.appending(path: "xrizer/test/windows-x86_64/libxrizer.dylib")
+        let modified = Data("changed".utf8)
+        try modified.write(to: library)
+        do {
+            try await installer.install(stack)
+            XCTFail("Reused a modified library")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("modified or missing installed files"))
+        }
+        XCTAssertEqual(try Data(contentsOf: library), modified)
+        let receipts = await installer.installedStacks()
+        XCTAssertTrue(receipts.isEmpty)
+    }
+
+    func testLegacyReuseChecksPinnedArchivesBeforeRecordingInventory() async throws {
+        let temporary = try TemporaryDirectory()
+        let (stack, downloader) = try fixture(archive: tar(name: "xrizer/libxrizer.dylib"))
+        let installer = ReleaseInstaller(root: temporary.url, downloader: downloader)
+        try await installer.install(stack.releases[0])
+
+        let installed = temporary.url.appending(path: "xrizer/test")
+        let inventory = installed.appending(path: "threshold-installed-files.json")
+        let library = installed.appending(path: "macos-arm64/libxrizer.dylib")
+        try FileManager.default.removeItem(at: inventory)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: library.path)
+        do {
+            try await installer.install(stack.releases[0])
+            XCTFail("Recorded an inventory for a modified legacy installation")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("modified or missing installed files"))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: inventory.path))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: library.path)
+        try await installer.install(stack)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: inventory.path))
+    }
+
     func testManifestTamperingDoesNotInstall() async throws {
         let temporary = try TemporaryDirectory()
         var (stack, downloader) = try fixture(archive: tar(name: "xrizer/libxrizer.dylib"))

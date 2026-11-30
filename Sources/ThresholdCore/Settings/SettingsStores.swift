@@ -10,6 +10,7 @@ public final class AppPreferences: @unchecked Sendable {
         public static let windowsRigRoot = "windowsRigRoot"
         public static let pathOverrides = "componentPathOverrides"
         public static let showAdvancedSettings = "showAdvancedSettings"
+        static let externalComponentRegistrations = "externalComponentRegistrations"
     }
 
     private let defaults: UserDefaults
@@ -86,6 +87,16 @@ public final class AppPreferences: @unchecked Sendable {
         var overrides = pathOverrides
         overrides[id.rawValue] = path
         pathOverrides = overrides
+    }
+
+    public var externalComponentRegistrations: [ExternalComponentRegistration] {
+        guard let data = defaults.data(forKey: Key.externalComponentRegistrations) else { return [] }
+        return (try? PropertyListDecoder().decode([ExternalComponentRegistration].self, from: data)) ?? []
+    }
+
+    public func setExternalComponentRegistrations(_ registrations: [ExternalComponentRegistration]) throws {
+        let data = try PropertyListEncoder().encode(registrations)
+        defaults.set(data, forKey: Key.externalComponentRegistrations)
     }
 
     private func descriptor(_ id: String) -> SettingDescriptor {

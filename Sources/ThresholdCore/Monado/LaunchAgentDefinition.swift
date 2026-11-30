@@ -13,7 +13,10 @@ public struct LaunchAgentDefinition: Sendable, Equatable {
     }
 
     public static func load(from url: URL) throws -> LaunchAgentDefinition {
-        let data = try Data(contentsOf: url)
+        try decode(Data(contentsOf: url), url: url)
+    }
+
+    static func decode(_ data: Data, url: URL) throws -> LaunchAgentDefinition {
         var format = PropertyListSerialization.PropertyListFormat.xml
         let object = try PropertyListSerialization.propertyList(from: data, options: [], format: &format)
         guard let dictionary = object as? [String: Any] else {
@@ -68,26 +71,27 @@ public struct LaunchAgentWriter: Sendable {
     /// Returns the backup's location.
     @discardableResult
     public func write(_ definition: LaunchAgentDefinition, now: Date = Date()) throws -> URL {
+        try write(definition.serialized(), to: definition.url, now: now)
+    }
+
+    @discardableResult
+    func write(_ data: Data, to url: URL, now: Date = Date()) throws -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let folder = backupDirectory.appending(path: formatter.string(from: now))
-        let backup = folder.appending(path: definition.url.lastPathComponent)
+        formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"
+        let folder = backupDirectory.appending(path: formatter.string(from: now) + "-" + UUID().uuidString.prefix(8))
+        let backup = folder.appending(path: url.lastPathComponent)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            if FileManager.default.fileExists(atPath: backup.path) {
-                try FileManager.default.removeItem(at: backup)
-            }
-            try FileManager.default.copyItem(at: definition.url, to: backup)
+            try FileManager.default.copyItem(at: url, to: backup)
         } catch {
             throw LaunchAgentError.backupFailed(error.localizedDescription)
         }
 
         do {
-            let data = try definition.serialized()
             // Validate before replacing the user's file.
             _ = try PropertyListSerialization.propertyList(from: data, options: [], format: nil)
-            try data.write(to: definition.url, options: .atomic)
+            try data.write(to: url, options: .atomic)
         } catch {
             throw LaunchAgentError.writeFailed(error.localizedDescription)
         }

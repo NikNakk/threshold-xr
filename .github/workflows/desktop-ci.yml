@@ -1,0 +1,38 @@
+name: Threshold XR Desktop CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      THRESHOLD_DESKTOP_ONLY: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test desktop app and service helper
+        run: swift test
+      - name: Test package manager and plugin composer
+        run: /usr/bin/python3 -B -m unittest discover -s Sources/ThresholdCore/Resources/PackageManager
+      - name: Test archive policy
+        run: /usr/bin/python3 -B -m unittest discover -s release/tests
+      - name: Assemble and verify a desktop bundle
+        env:
+          SKIP_HOME: "1"
+          SIGN_IDENTITY: "-"
+        run: scripts/make-app.zsh "$RUNNER_TEMP/threshold-xr-desktop"
+      - name: Audit the desktop archive
+        run: |
+          app="$RUNNER_TEMP/threshold-xr-desktop/Threshold XR.app"
+          zip="$RUNNER_TEMP/Threshold-XR.zip"
+          /usr/bin/ditto -c -k --norsrc --keepParent "$app" "$zip"
+          /usr/bin/python3 -B release/audit-desktop.py "$app" "$zip"
+          /usr/bin/ditto -x -k "$zip" "$RUNNER_TEMP/threshold-xr-unpacked"
+          /usr/bin/codesign --verify --deep --strict "$RUNNER_TEMP/threshold-xr-unpacked/Threshold XR.app"

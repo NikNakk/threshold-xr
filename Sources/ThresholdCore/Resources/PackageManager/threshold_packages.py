@@ -67,7 +67,8 @@ def main(argv=None):
             tools = root.parent / 'Tools'
             destination = tools / 'PackageManager'
             destination.mkdir(parents=True, exist_ok=True)
-            for name in ('package_store.py', 'threshold_packages.py', 'test_package_store.py'):
+            for name in ('package_store.py', 'threshold_packages.py', 'test_package_store.py',
+                         'notproton_components.py', 'prepare_notproton.py', 'NOTPROTON-LICENSE'):
                 content = (source / name).read_bytes()
                 target = destination / name
                 if target.exists() and target.read_bytes() == content:

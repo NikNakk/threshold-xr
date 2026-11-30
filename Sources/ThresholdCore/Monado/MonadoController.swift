@@ -91,7 +91,7 @@ public actor MonadoController {
     private let querier: any RuntimeQuerying
     public var policy: RuntimeQueryPolicy
 
-    private var lastQuery: (date: Date, result: MonadoStatus.RuntimeQuery)?
+    private var lastQuery: (pid: Int32?, date: Date, result: MonadoStatus.RuntimeQuery)?
     private var cachedInstallation: (key: String, value: MonadoInstallation)?
     private var cachedRunReport: (modified: Date, report: MonadoRunReport?)?
 
@@ -116,7 +116,7 @@ public actor MonadoController {
     /// Gathers the current status. `explicitQuery` asks for a libmonado
     /// query even when no other client is connected (the user accepted that
     /// it may start the idle-exit timer).
-    public func refresh(explicitQuery: Bool = false) async -> MonadoStatus {
+    public func refresh(explicitQuery: Bool = false, trackImmersiveSessions: Bool = false) async -> MonadoStatus {
         let installation = discoverInstallation()
         let sessionRuntime = await service.sessionEnvironmentValue("XR_RUNTIME_JSON")
         let registration = OpenXRRegistration.discover(context: context, sessionOverride: sessionRuntime)
@@ -139,9 +139,11 @@ public actor MonadoController {
         switch decision {
         case let .skip(reason):
             query = .notAttempted(reason)
-            if job?.isRunning != true { lastQuery = nil }
+            if job?.isRunning != true || socketSummary?.connectedCount == 0 { lastQuery = nil }
         case .query:
-            if !explicitQuery, let last = lastQuery, Date().timeIntervalSince(last.date) < policy.minimumInterval {
+            let interval = trackImmersiveSessions ? min(2, policy.minimumInterval) : policy.minimumInterval
+            if !explicitQuery, let last = lastQuery, last.pid == job?.pid,
+               Date().timeIntervalSince(last.date) < interval {
                 query = last.result
             } else if let libmonado = installation.libmonadoURL {
                 do {
@@ -149,7 +151,7 @@ public actor MonadoController {
                 } catch {
                     query = .failed(error.localizedDescription)
                 }
-                lastQuery = (Date(), query)
+                lastQuery = (job?.pid, Date(), query)
             } else {
                 query = .notAttempted("libmonado was not found in the Monado installation.")
             }

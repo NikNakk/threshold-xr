@@ -4,14 +4,18 @@ import ThresholdCore
 
 struct NotProtonSetupView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var showRequirements = false
+    @State private var showComposer = false
     @State private var isConfigured = false
     @State private var isInstalled = false
     @State private var isInstalling = false
     @State private var message: String?
     @State private var failed = false
+    private let context: DiscoveryContext
     private let installer: NotProtonPluginInstaller
 
     init(context: DiscoveryContext) {
+        self.context = context
         installer = NotProtonPluginInstaller(context: context)
     }
 
@@ -28,6 +32,7 @@ struct NotProtonSetupView: View {
                     HStack {
                         Link("Open NotProton Releases", destination: URL(string: "https://github.com/NotProtonNot/NotProton/releases")!)
                         Spacer()
+                        Button("Requirements…") { showRequirements = true }
                         Button("Check Setup", action: refresh)
                     }
                 }
@@ -40,12 +45,13 @@ struct NotProtonSetupView: View {
                     if isInstalled {
                         Label("Plugin descriptors installed", systemImage: "checkmark.circle")
                     }
-                    Text("Choose a composition folder prepared with threshold-wine-xr’s prepare_notproton.py. Threshold XR installs the plugin and its runner variants.")
+                    Text("Build a plugin from installed component versions, or import a prepared composition.")
                     HStack {
-                        Link("Open Threshold Wine XR", destination: URL(string: "https://github.com/NikNakk/threshold-wine-xr")!)
+                        Button("Compose Plugin…") { showComposer = true }
+                            .disabled(isInstalling)
                         Spacer()
                         if isInstalling { ProgressView().controlSize(.small) }
-                        Button(isInstalled ? "Update Plugin…" : "Install Plugin…", action: chooseComposition)
+                        Button("Import Composition…", action: chooseComposition)
                             .disabled(!isConfigured || isInstalling)
                     }
                     if let message {
@@ -70,6 +76,8 @@ struct NotProtonSetupView: View {
         .fixedSize(horizontal: false, vertical: true)
         .interactiveDismissDisabled(isInstalling)
         .task { refresh() }
+        .sheet(isPresented: $showRequirements, onDismiss: refresh) { WindowsRequirementsView(context: context) }
+        .sheet(isPresented: $showComposer, onDismiss: refresh) { NotProtonCompositionView(context: context) }
     }
 
     private func refresh() {

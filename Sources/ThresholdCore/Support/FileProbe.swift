@@ -73,9 +73,14 @@ public enum FileProbe {
     /// binary, like `strings | grep`. Used to read embedded build tags without
     /// executing the binary.
     public static func firstEmbeddedString(in url: URL, matching pattern: String, maxBytes: Int = 64 * 1024 * 1024) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
-        let limit = min(data.count, maxBytes)
+        return data.withUnsafeBytes { bytes in
+            firstEmbeddedString(in: UnsafeRawBufferPointer(rebasing: bytes.prefix(maxBytes)), matching: pattern)
+        }
+    }
+
+    static func firstEmbeddedString(in bytes: UnsafeRawBufferPointer, matching pattern: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         var current = [UInt8]()
         current.reserveCapacity(128)
 
@@ -89,17 +94,14 @@ public enum FileProbe {
             return String(string[swiftRange])
         }
 
-        return data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> String? in
-            for index in 0..<limit {
-                let byte = raw[index]
-                if byte >= 0x20 && byte < 0x7f {
-                    current.append(byte)
-                } else if let found = check() {
-                    return found
-                }
+        for byte in bytes {
+            if byte >= 0x20 && byte < 0x7f {
+                current.append(byte)
+            } else if let found = check() {
+                return found
             }
-            return check()
         }
+        return check()
     }
 
     /// Whether a binary contains an exact printable string (for example an

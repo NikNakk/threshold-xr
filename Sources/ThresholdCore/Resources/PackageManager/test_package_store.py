@@ -116,6 +116,14 @@ class PackageStoreTests(unittest.TestCase):
         self.assertTrue((self.root / 'records/quest-host' / (versions[2]['packages']['quest-host']['id'] + '.json')).is_file())
         self.assertTrue((self.root / 'stacks' / (versions[2]['id'] + '.json')).is_file())
 
+    def test_prune_retains_payloads_needed_by_stack_activation_receipt(self):
+        previous, unrelated, active, _ = [self.snapshot(i) for i in range(4)]
+        ps.atomic_json(self.selection, active)
+        receipt = self.root.parent / 'Backups/StackActivation/receipt.json'
+        ps.atomic_json(receipt, {'retainedPackages': [previous['packages'], active['packages']]})
+        candidates = ps.prune(self.root, keep_recent=1, selection=self.selection)['packages']
+        self.assertEqual({p['id'] for p in candidates}, {unrelated['packages']['quest-host']['id']})
+
     def test_prune_refuses_while_launcher_holds_usage_lock(self):
         self.snapshot()
         with ps.store_lock(self.root, usage=True):

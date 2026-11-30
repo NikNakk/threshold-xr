@@ -223,10 +223,12 @@ What the NotProton route still needs before it is usable from a stack:
    root, and test relocated libraries and executable entry points. Keep build, runtime
    and physical-headset evidence separate.
 3. Complete component version comparison around the implemented native launch-stack
-   selection, including registration of
-   existing installs as external versions. Verify existing installed bytes before
-   treating reused component directories as intact; currently reuse checks the saved
-   manifest, not a full installed-file inventory.
+   selection. In Components, **Register Detected Install** saves an external version
+   and its location alongside managed versions. Use **Detect Again** and **Update
+   Registration** after rebuilding in place. Release installation records the files,
+   hashes, executable bits and symlink targets for each platform, and verifies them
+   before reusing a version. The first reuse of an older install compares it against
+   freshly verified release archives before recording its inventory.
 4. Add explicit activation and rollback: stop only with user intent, install Monado
    using its own environment-preserving helper, select matching runtime/client
    manifests, and compose and install the NotProton plugin from the same

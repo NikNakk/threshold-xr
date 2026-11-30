@@ -189,6 +189,28 @@ enum DiagnosticReport {
             lines.append("  Pending reload: \(status.pendingEnvironmentChanges.joined(separator: ", "))")
             lines.append("")
         }
+        let audio = model.headsetAudioState
+        lines.append("Headset audio")
+        lines.append("  Route: \(audio.routingStatus) (automatic: \(audio.automaticRouting))")
+        lines.append("  Selected UID: \(audio.selectedUID ?? "none")")
+        lines.append("  Default output UID: \(audio.defaultOutputUID ?? "none")")
+        lines.append("  Headset level: \(audio.level.volume.formatted(.percent)) (muted: \(audio.level.muted))")
+        lines.append("  Software tap: \(audio.tapStatus.rawValue)")
+        if let metrics = audio.tapMetrics {
+            let latency = metrics.estimatedLatencyMS.map { String(format: "%.2f ms", $0) } ?? "unavailable"
+            lines.append("  Last tap counters: \(metrics.callbacks) callbacks, \(metrics.underruns) buffer underruns, \(metrics.discontinuities) discontinuities")
+            lines.append("  HAL input-to-output timestamp estimate: \(latency)")
+        }
+        if let error = audio.error { lines.append("  Error: \(error)") }
+        for device in audio.devices {
+            let rate = device.sampleRate.formatted(.number.precision(.fractionLength(0)))
+            let buffer = device.bufferFrames.map(String.init) ?? "unknown"
+            lines.append("  \(device.name) [\(device.uid)] \(device.manufacturer) \(device.transport), \(rate) Hz, \(buffer) buffer frames")
+            lines.append("    \(device.outputChannels) out / \(device.inputChannels < 0 ? "unknown" : String(device.inputChannels)) in, \(device.outputStreams) output streams")
+            lines.append("    Native volume: \(device.nativeVolume) · native mute: \(device.nativeMute) · software eligible: \(device.softwareAvailable)")
+            for format in device.streamFormats { lines.append("    \(format)") }
+        }
+        lines.append("")
         lines.append("Components")
         for component in model.components {
             lines.append("  \(component.id.displayName): \(component.state.rawValue) \(component.version ?? "") \(component.location ?? "")")

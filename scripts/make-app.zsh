@@ -47,17 +47,36 @@ else
   print "No single Apple Development identity found; signing ad hoc (set SIGN_IDENTITY to choose)"
 fi
 
+typeset -a sign_options
+sign_options=(--force --sign "$identity")
+if [[ ${DISTRIBUTION_SIGNING:-0} == 1 ]]; then
+  [[ "$identity" == "Developer ID Application:"* ]] || {
+    print -u2 'Distribution signing requires a Developer ID Application identity.'
+    exit 1
+  }
+  sign_options+=(--options runtime --timestamp)
+fi
+if [[ -n ${SKIP_HOME:-} ]]; then
+  export THRESHOLD_DESKTOP_ONLY=1
+fi
+
 cd "$repo"
 mkdir -p "$destination"
 
 swift build -c release --product "$executable"
+swift build -c release --product threshold-xr-service
 bin_path=$(swift build -c release --show-bin-path)
 binary=$bin_path/$executable
 if [[ -z ${SKIP_HOME:-} ]]; then
   swift build -c release --product "$home_executable"
 fi
 
-version=$(git describe --tags --always --dirty 2>/dev/null || print 0.1.0)
+revision=$(git rev-parse --short HEAD 2>/dev/null || print unknown)
+version=${APP_VERSION:-0.1.0}
+[[ "$version" =~ '^[0-9]+[.][0-9]+[.][0-9]+$' ]] || {
+  print -u2 'APP_VERSION must have three numeric components.'
+  exit 1
+}
 build=$(git rev-list --count HEAD 2>/dev/null || print 1)
 
 # Assemble beside the destination and swap in, so a failed build never
@@ -67,6 +86,9 @@ trap 'rm -rf "$staging"' EXIT
 app="$staging/$name.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/$executable"
+mkdir -p "$app/Contents/Helpers"
+cp "$bin_path/threshold-xr-service" "$app/Contents/Helpers/"
+codesign "${sign_options[@]}" "$app/Contents/Helpers/threshold-xr-service"
 cp -R "$bin_path/ThresholdXR_ThresholdCore.bundle" "$app/Contents/Resources/"
 
 # Every standard macOS icon size from 1024px artwork
@@ -101,6 +123,7 @@ if [[ -z ${SKIP_HOME:-} ]]; then
   <key>CFBundleIconFile</key><string>AppIcon.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>ThresholdXRSourceRevision</key><string>$revision</string>
   <key>CFBundleVersion</key><string>$build</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
@@ -111,7 +134,7 @@ if [[ -z ${SKIP_HOME:-} ]]; then
 HOMEPLIST
   plutil -lint -s "$home_app/Contents/Info.plist"
   # Sign the helper before the app that contains it.
-  codesign --force --sign "$identity" --identifier "$home_bundle_id" "$home_app"
+  codesign "${sign_options[@]}" --identifier "$home_bundle_id" "$home_app"
 fi
 
 cat > "$app/Contents/Info.plist" <<EOF
@@ -126,9 +149,11 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundleIconFile</key><string>AppIcon.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>ThresholdXRSourceRevision</key><string>$revision</string>
   <key>CFBundleVersion</key><string>$build</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Threshold XR processes audio sent to your headset to provide software volume and mute.</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticTermination</key><false/>
@@ -137,8 +162,8 @@ cat > "$app/Contents/Info.plist" <<EOF
 EOF
 plutil -lint -s "$app/Contents/Info.plist"
 
-codesign --force --sign "$identity" --identifier "$bundle_id" "$app"
-codesign --verify --strict "$app"
+codesign "${sign_options[@]}" --identifier "$bundle_id" "$app"
+codesign --verify --deep --strict "$app"
 
 target="$destination/$name.app"
 rm -rf "$target"

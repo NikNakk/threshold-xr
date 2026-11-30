@@ -20,7 +20,7 @@ Status: proposal after Milestone 1. Everything below is grounded in the infrastr
 - **Monado owns its settings.** Threshold XR edits the agent's environment in place (with a backup), shows when saved values differ from the loaded job, and asks for an explicit reload. It never mirrors those values into its own preferences.
 - **Readiness checks don't disturb the service.** They use the launchd PID plus `libproc` socket inspection. libmonado is used only when another client is connected, because a connect when Monado is idle starts it over XPC, and a disconnect that leaves no clients arms idle exit.
 - **No new persistent process.** Everything that must outlive the app already does: launchd keeps Monado alive, and Threshold Home is an ordinary app.
-- **The app only reads the system OpenXR registration.** Changing it later will be a separate, explicit, privileged action (see §5.6).
+- **The app reads the system OpenXR registration.** Explicit stack activation updates the per-user client-environment LaunchAgent and its session runtime (see §5.6).
 
 ## 3. Threshold Agent
 

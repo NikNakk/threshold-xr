@@ -74,13 +74,14 @@ select another manifest. Threshold XR's native launcher uses this same contract.
 No selected stack falls back to central workspace paths in
 `launch/default_components.json`; a broken selected stack fails explicitly.
 
-Monado client and service changes must be coordinated. Activation checks the
-installed LaunchAgent executable's build tag and exact service artifact hash
-against the snapshot. It does not install/restart Monado. A mismatched service
-blocks activation and launch. The store retains the service/helper and dependency
-closure for recovery, but installing that service remains an explicit operation.
-The LaunchAgent's driver/configuration is recorded separately in each run; selecting
-a client stack does not update the running compositor's driver or settings.
+Monado client and service changes must be coordinated. The CLI's
+`threshold-packages activate` command selects client files and checks the installed
+service's tag and service artifact hash. **Components → Launch Stack → Activate or
+Roll Back…** switches the installed service, native selection and NotProton
+composition together after explicit confirmation. It uses the packaged service
+helper to register Monado and updates the user-session runtime. The receipt also
+backs up the prior agent files and descriptors, which the same screen can restore.
+The LaunchAgent's driver and settings are recorded separately in each run.
 
 Downloaded native release stacks are validated by the release installer, then promoted into this same store. The GitHub Builds “Use for Apps” action promotes an individual installed native component while retaining the rest of the shared stack. Partial component selections retain other current native packages; a complete native release includes the `threshold-runtime` artifact with both hosts, launcher and APK-preparation tools, Monado with the OpenXR/Vulkan loaders, KosmicKrisp with Zink, and xrizer. No build directories or app content are part of those artifacts.
 
@@ -94,6 +95,7 @@ Activation automatically prunes unused runtime payloads, retaining:
 
 - The current stack and three recent other stacks by default.
 - Named stack pins and components used by app overrides.
+- Packages referenced by the active, previous or interrupted stack activation.
 - All packages while a launch holds the store usage lock (pruning is deferred).
 
 ```sh

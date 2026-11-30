@@ -158,16 +158,26 @@ def relative_manifests(root):
             path.write_text(json.dumps(value, indent=2) + '\n')
 
 
+def public_distribution_policy():
+    policy = json.loads(Path(__file__).with_name('distribution-policy.json').read_text())
+    if policy.get('schema') != 'threshold-xr/distribution-policy-1':
+        raise ValueError('Unsupported public distribution policy')
+    return policy
+
+
+def excluded_from_distribution(path, policy):
+    parts = [part.lower() for part in path.parts]
+    names = {name.lower() for name in policy['excluded_names']}
+    directories = tuple(name.lower() for name in policy['excluded_directories'])
+    return parts[-1] in names or any(part.startswith(directories) for part in parts)
+
+
 def public_distribution_check(root):
-    policy_path = Path(__file__).with_name('distribution-policy.json')
-    if not policy_path.is_file():
-        raise ValueError('Missing public distribution policy')
-    policy = json.loads(policy_path.read_text())
-    denied = {name.lower() for name in policy['excluded_names']}
+    policy = public_distribution_policy()
     for path in Path(root).rglob('*'):
-        parts = [part.lower() for part in path.relative_to(root).parts]
-        if path.name.lower() in denied or any(any(part.startswith(name.lower()) for name in policy['excluded_directories']) for part in parts):
-            raise ValueError(f'Excluded from public release pending distribution review: {path.relative_to(root)}')
+        relative = path.relative_to(root)
+        if excluded_from_distribution(relative, policy):
+            raise ValueError(f'Excluded from public release pending distribution review: {relative}')
 
 
 def package(component, version, platform, role, prefix, output):

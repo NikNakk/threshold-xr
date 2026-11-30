@@ -13,9 +13,13 @@ struct SettingsView: View {
     @State private var showAdvanced = false
     @State private var confirmReload = false
     @State private var saving = false
+    @State private var servicePreset: MonadoServicePresets.Preset = .headset
+    @State private var simulation = MonadoServicePresets.Simulation()
+    @State private var confirmPreset = false
 
     var body: some View {
         Form {
+            presetSection
             monadoSection
             appSection
         }
@@ -27,12 +31,39 @@ struct SettingsView: View {
                     .help("Show advanced and developer settings")
             }
         }
-        .onAppear { showAdvanced = model.preferences.showAdvancedSettings }
+        .onAppear {
+            showAdvanced = model.preferences.showAdvancedSettings
+            servicePreset = (try? MonadoServicePresets(context: model.context).current()) ?? .headset
+        }
+        .confirmationDialog("Apply the \(servicePreset.title) preset?", isPresented: $confirmPreset) {
+            Button("Apply Preset", role: .destructive) {
+                Task { await model.applyMonadoPreset(servicePreset, simulation: simulation) }
+            }
+        } message: {
+            Text("Applying a preset reloads the service. Any running XR sessions will be interrupted.")
+        }
         .onChange(of: showAdvanced) { _, value in model.preferences.showAdvancedSettings = value }
         .confirmationDialog("Reload Monado's LaunchAgent?", isPresented: $confirmReload) {
             Button("Reload Service", role: .destructive) { model.perform(.reload) }
         } message: {
             Text(reloadMessage)
+        }
+    }
+
+    private var presetSection: some View {
+        Section("Monado Service Preset") {
+            Picker("Preset", selection: $servicePreset) {
+                ForEach(MonadoServicePresets.Preset.allCases) { Text($0.title).tag($0) }
+            }
+            if servicePreset == .simulator {
+                Toggle("Rotate view", isOn: $simulation.rotate)
+                TextField("Pitch (degrees)", value: $simulation.pitch, format: .number)
+                TextField("Yaw (degrees)", value: $simulation.yaw, format: .number)
+                TextField("Width (pixels)", value: $simulation.width, format: .number)
+                TextField("Height (pixels)", value: $simulation.height, format: .number)
+            }
+            Button("Apply Preset…") { confirmPreset = true }
+                .disabled(model.busyAction != nil || !drafts.isEmpty || model.monado?.installation.isInstalled != true)
         }
     }
 

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// The UI and developer CLI use the same bundled package backend. No package
@@ -42,6 +43,22 @@ public actor LocalPackageManager {
     public static func defaultRoot(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
         home.appending(path: "Library/Application Support/Threshold XR/LocalPackages")
     }
+    static func acquireMutationLock(root: URL) throws -> Int32 {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let lock = open(root.appending(path: ".mutation.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard lock >= 0 else { throw ReleaseError.invalid("Could not open the shared package lock.") }
+        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
+            close(lock)
+            throw ReleaseError.invalid("Another operation is updating the shared packages.")
+        }
+        return lock
+    }
+
+    static func releaseMutationLock(_ lock: Int32) {
+        flock(lock, LOCK_UN)
+        close(lock)
+    }
+
     public let root: URL
     public let helper: URL
     public let selection: URL

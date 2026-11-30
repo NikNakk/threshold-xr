@@ -13,6 +13,10 @@ enum DebugSnapshot {
         return URL(fileURLWithPath: args[index + 1])
     }
 
+    static var onlyWindowsRequirements: Bool {
+        outputDirectory != nil && CommandLine.arguments.contains("--snapshot-windows-requirements")
+    }
+
     static var appearanceName: NSAppearance.Name {
         let args = CommandLine.arguments
         if let index = args.firstIndex(of: "--appearance"), index + 1 < args.count, args[index + 1] == "dark" {
@@ -23,11 +27,31 @@ enum DebugSnapshot {
 
     static func run(model: AppModel, to directory: URL) async {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let suffix = appearanceName == .darkAqua ? "-dark" : ""
+        if onlyWindowsRequirements {
+            let host = NSHostingView(rootView: WindowsRequirementsView(context: model.context))
+            host.frame = NSRect(origin: .zero, size: WindowsRequirementsView.panelSize)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: appearanceName)
+            window.contentView = host
+            window.orderBack(nil)
+            window.alphaValue = 0.01
+            try? await Task.sleep(for: .milliseconds(700))
+            host.layoutSubtreeIfNeeded()
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                if let data = rep.representation(using: .png, properties: [:]) {
+                    try? data.write(to: directory.appending(path: "windows-requirements\(suffix).png"))
+                }
+            }
+            window.orderOut(nil)
+            NSApp.terminate(nil)
+            return
+        }
         // Wait for status and component discovery.
         for _ in 0..<100 where model.monado == nil || model.components.isEmpty {
             try? await Task.sleep(for: .milliseconds(100))
         }
-        let suffix = appearanceName == .darkAqua ? "-dark" : ""
         if CommandLine.arguments.contains("--snapshot-github-builds") {
             await model.buildCatalogue.refresh(installer: model.releaseInstaller)
             let host = NSHostingView(rootView: GitHubBuildsView().environment(model))

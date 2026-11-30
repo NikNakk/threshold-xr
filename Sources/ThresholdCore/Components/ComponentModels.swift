@@ -16,6 +16,16 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// The release catalogue key for this component, when one exists.
+    public var releaseComponent: String? {
+        switch self {
+        case .monado, .xrizer, .dxmt, .kosmicKrisp, .wine: return rawValue
+        case .wineXR: return "threshold-wine-xr"
+        case .alyxHost, .questHost: return "threshold-runtime"
+        case .openXRLoader, .thresholdHome: return nil
+        }
+    }
+
     public var displayName: String {
         switch self {
         case .monado: return "Monado"
@@ -185,5 +195,37 @@ public struct ComponentStatus: Sendable, Equatable, Identifiable {
         self.artifacts = artifacts
         self.notes = notes
         self.source = source
+    }
+}
+
+/// A reference to a component that the user maintains outside Threshold XR's stores.
+public struct ExternalComponentRegistration: Codable, Sendable, Equatable, Identifiable {
+    public let component: ComponentID
+    public let path: String
+    public let version: String?
+
+    public var id: String { "\(component.rawValue):\(path)" }
+    public var isAvailable: Bool { FileProbe.exists(URL(fileURLWithPath: path)) }
+
+    /// Records the detected version and canonical location. It does not copy the build.
+    public init?(detected: ComponentStatus, context: DiscoveryContext) {
+        guard detected.state != .notFound, let path = detected.location, path.hasPrefix("/") else { return nil }
+        let hasBuild = detected.artifacts.contains { artifact in
+            artifact.exists && [.executable, .library, .bundle, .launcher].contains(artifact.kind)
+        }
+        guard detected.state == .detected || hasBuild else { return nil }
+        let detectedURL = URL(fileURLWithPath: path).standardizedFileURL
+        let location = FileProbe.resolved(detectedURL)
+        let storeRoots = [
+            ReleaseInstaller.defaultRoot(home: context.homeDirectory),
+            LocalPackageManager.defaultRoot(home: context.homeDirectory),
+        ]
+        let managedPaths = storeRoots.flatMap { [$0.standardizedFileURL.path, FileProbe.resolved($0).path] }
+        guard FileProbe.exists(location), !managedPaths.contains(where: { root in
+            [detectedURL.path, location.path].contains { $0 == root || $0.hasPrefix(root + "/") }
+        }) else { return nil }
+        self.component = detected.id
+        self.path = location.path
+        self.version = detected.version
     }
 }

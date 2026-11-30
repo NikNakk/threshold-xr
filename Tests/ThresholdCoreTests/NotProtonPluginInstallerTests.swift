@@ -56,13 +56,13 @@ struct NotProtonPluginInstallerTests {
         #expect(!FileProbe.exists(home.url.appending(path: support + "/variants/threshold-xr.conf")))
     }
 
-    private func configureNotProton(_ home: TemporaryDirectory, build: String = "26.3.0.39832") throws {
+    func configureNotProton(_ home: TemporaryDirectory, build: String = "26.3.0.39832") throws {
         try home.write(support + "/plugin-host.dylib", "host")
         try home.write(support + "/tools", "notproton-26.3\t\(build)\trosetta\tCrossOver 26.3\n")
         try home.write("Library/Application Support/Steam/compatibilitytools.d/notproton-26.3/run", "", executable: true)
     }
 
-    private func makeComposition(_ home: TemporaryDirectory) throws -> URL {
+    func makeComposition(_ home: TemporaryDirectory) throws -> URL {
         let folder = "moved composition"
         let runtime = try home.write("monado/openxr_monado.json", #"{"runtime":{"library_path":"libmonado.dylib"}}"#)
         try home.write("monado/libmonado.dylib", "")
@@ -82,6 +82,7 @@ struct NotProtonPluginInstallerTests {
         \(marker)
         [NOTPROTON_THRESHOLD_XR]
         stage = \(old)/stage
+        env = MWXR_NATIVE_RUNTIME_JSON=\(runtime.path)
         env = VR_OVERRIDE=Z:\\original\\threshold-xr\\openvr
         companion = \(old)/uevr/inject.exe
         """

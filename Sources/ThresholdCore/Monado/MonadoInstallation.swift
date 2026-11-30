@@ -1,4 +1,6 @@
 import Foundation
+import MachO
+import MachO.dyld.utils
 
 /// Where Monado is installed and how it is registered with launchd.
 ///
@@ -57,14 +59,50 @@ public struct MonadoInstallation: Sendable, Equatable {
         guard let arguments = clientEnvironmentAgent?.programArguments else { return [:] }
         let script = arguments.joined(separator: " ")
         var result: [String: String] = [:]
-        let pattern = #"launchctl\s+setenv\s+(\S+)\s+(\S+)"#
+        let pattern = #"(?<!\S)(?:/bin/)?launchctl[ \t]+setenv[ \t]+([A-Z_][A-Z0-9_]*)[ \t]+("#
+            + Self.shellWord + #")(?=$|[\s;&|])"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [:] }
         for match in regex.matches(in: script, range: NSRange(script.startIndex..., in: script)) {
             guard let key = Range(match.range(at: 1), in: script),
                   let value = Range(match.range(at: 2), in: script) else { continue }
-            result[String(script[key])] = String(script[value])
+            let word = String(script[value])
+            if word.hasPrefix("'"), word.hasSuffix("'") {
+                result[String(script[key])] = word.dropFirst().dropLast().replacingOccurrences(of: "'\\''", with: "'")
+            } else if word.hasPrefix("\""), word.hasSuffix("\"") {
+                result[String(script[key])] = String(word.dropFirst().dropLast())
+            } else {
+                result[String(script[key])] = word
+            }
         }
         return result
+    }
+
+    // Matches the plain and quoted forms used by the client-environment agent.
+    private static let shellWord = #"'[^']*'(?:\\''[^']*')*|"[^"\r\n]*"|[^\s;&|'"`]+"#
+    static let buildTagPattern = #"^v\d+\.\d+\.\d+(-\d+-g[0-9a-f]+)?(-dirty)?$"#
+
+    static func requireBuildTag(_ expected: String, binary: URL, cpu: cpu_type_t, role: String) throws {
+        var actual: String?
+        let result = macho_for_each_slice(binary.path) { header, _, size, stop in
+            guard size >= MemoryLayout<mach_header_64>.size,
+                  header.pointee.magic == MH_MAGIC_64, header.pointee.cputype == cpu else { return }
+            let bytes = UnsafeRawBufferPointer(start: header, count: min(size, 64 * 1024 * 1024))
+            actual = FileProbe.firstEmbeddedString(in: bytes, matching: buildTagPattern)
+            stop.pointee = true
+        }
+        guard result == 0 else { throw ReleaseError.invalid("Could not read the \(role) binary at \(binary.path).") }
+        guard actual == expected else {
+            throw ReleaseError.invalid("\(role) embeds \(actual ?? "no Monado build tag"). This stack requires \(expected).")
+        }
+    }
+
+    static func runtimeAssignment(in script: String) -> Range<String.Index>? {
+        let pattern = #"(?:^|&&|;)[ \t]*(?:/bin/)?launchctl[ \t]+setenv[ \t]+XR_RUNTIME_JSON[ \t]+("#
+            + shellWord + #")(?=[ \t]*(?:$|&&|;))"#
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let matches = expression.matches(in: script, range: NSRange(script.startIndex..., in: script))
+        guard matches.count == 1, let match = matches.first else { return nil }
+        return Range(match.range(at: 1), in: script)
     }
 
     public static func discover(context: DiscoveryContext) -> MonadoInstallation {
@@ -128,7 +166,7 @@ public struct MonadoInstallation: Sendable, Equatable {
         }
 
         let tag = executable.flatMap {
-            FileProbe.firstEmbeddedString(in: $0, matching: #"^v\d+\.\d+\.\d+(-\d+-g[0-9a-f]+)?(-dirty)?$"#)
+            FileProbe.firstEmbeddedString(in: $0, matching: buildTagPattern)
         }
 
         return MonadoInstallation(

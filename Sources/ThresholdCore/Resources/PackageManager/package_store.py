@@ -161,7 +161,20 @@ def shared_libraries(root, references):
     return shared
 
 
-def relocate(payload, originals, shared=None):
+def thin_macho(path, architecture):
+    if architecture and platform.system() == 'Darwin' and macho(path):
+        architectures = command('lipo', '-archs', str(path)).split()
+        if architecture not in architectures:
+            raise ValueError(f'{path.name} has no {architecture} slice.')
+        if len(architectures) > 1:
+            with tempfile.TemporaryDirectory(dir=path.parent) as temporary:
+                single = Path(temporary) / path.name
+                command('lipo', '-thin', architecture, str(path), '-output', str(single))
+                single.chmod(path.stat().st_mode & 0o777)
+                os.replace(single, path)
+
+
+def relocate(payload, originals, shared=None, architecture=None):
     """Freeze transitive non-system dylibs; resolve against original load commands.
 
     A dependency on a shared library links the stack's package copy instead. Staging and final
@@ -178,12 +191,13 @@ def relocate(payload, originals, shared=None):
     processed = []
     while queue:
         binary, original = queue.pop(0)
-        lines = command('otool', '-l', str(original)).splitlines()
+        otool = ['otool'] + (['-arch', architecture] if architecture else [])
+        lines = command(*otool, '-l', str(original)).splitlines()
         rpaths = [lines[i + 2].strip().split('path ', 1)[1].rsplit(' (offset', 1)[0]
                   for i, line in enumerate(lines) if line.strip() == 'cmd LC_RPATH']
-        ids = command('otool', '-D', str(original)).splitlines()[1:]
+        ids = command(*otool, '-D', str(original)).splitlines()[1:]
         deps = [line.strip().split(' (compatibility', 1)[0]
-                for line in command('otool', '-L', str(original)).splitlines()[1:]]
+                for line in command(*otool, '-L', str(original)).splitlines()[1:]]
         for dependency in deps:
             if dependency in ids or dependency.startswith(('/usr/lib/', '/System/Library/')):
                 continue
@@ -210,6 +224,7 @@ def relocate(payload, originals, shared=None):
                 if not target.exists():
                     immutable_copy(source, target)
                     target.chmod(0o755)
+                    thin_macho(target, architecture)
                     originals[target] = source
                     queue.append((target, source))
                 resolved[str(source)] = target
@@ -271,7 +286,7 @@ def package_manifest(root, name, ref, *, verify=True):
     return value
 
 
-def snapshot_package(root, spec, shared=None):
+def snapshot_package(root, spec, shared=None, *, relocate_macho=True, architecture=None):
     name = spec['name']
     if not TOKEN.fullmatch(name):
         raise ValueError('Invalid package name')
@@ -291,13 +306,14 @@ def snapshot_package(root, spec, shared=None):
             if digest_file(target) != before or digest_file(source) != before:
                 raise ValueError(f'Build artifact changed while snapshotting: {source}')
             target.chmod(0o755 if source.stat().st_mode & 0o111 else 0o644)
+            thin_macho(target, architecture)
             originals[target] = source
             inputs[destination] = {'path': str(source), 'sha256': before}
         for destination, value in spec.get('generated_json', {}).items():
             target = payload / relative(destination)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n')
-        links = relocate(payload, originals, shared)
+        links = relocate(payload, originals, shared, architecture) if relocate_macho else {}
         files = inventory(payload)
         if not files:
             raise ValueError('Empty package')
@@ -583,6 +599,10 @@ def prune(root, *, keep_recent=3, apply=False, selection=None):
                      for name, ref in s['packages'].items()}
         protected.update((name, ref['id']) for name, ref in active_packages.items())
         protected.update((name, o['reference']['id']) for app in saved['app_overrides'].values() for name, o in app.items())
+        receipt = root.parent / 'Backups/StackActivation/receipt.json'
+        if receipt.is_file():
+            for references in read_json(receipt).get('retainedPackages', []):
+                protected.update((name, ref['id']) for name, ref in references.items())
         candidates = []
         for path in (root / 'packages').glob('*/*'):
             if path.name.startswith('.') or not DIGEST.fullmatch(path.name):

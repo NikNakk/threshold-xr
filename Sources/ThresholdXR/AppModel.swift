@@ -43,6 +43,9 @@ enum ServiceAction: String, Sendable {
     case load = "Loading"
     case reload = "Reloading"
     case query = "Querying"
+    case activateStack = "Activating Stack"
+    case rollBackStack = "Restoring Stack"
+    case applyMonadoPreset = "Applying Preset"
 }
 
 /// UI state for the app. Business logic lives in ThresholdCore; this type
@@ -51,6 +54,19 @@ enum ServiceAction: String, Sendable {
 @Observable
 final class AppModel {
     let preferences = AppPreferences()
+    private(set) var headsetAudioState = HeadsetAudioState()
+    @ObservationIgnored private(set) lazy var headsetMediaKeys: HeadsetMediaKeys = HeadsetMediaKeys { [weak self] key, uid in
+        self?.headsetAudio.handleMediaKey(key, outputUID: uid)
+    }
+    @ObservationIgnored private(set) lazy var headsetAudio = HeadsetAudioController(
+        directory: context.support("Headset Audio")
+    ) { [weak self] state in
+        Task { @MainActor in
+            guard let self else { return }
+            self.headsetAudioState = state
+            self.headsetMediaKeys.update(state)
+        }
+    }
 
     private(set) var context: DiscoveryContext
     private(set) var controller: MonadoController
@@ -58,6 +74,7 @@ final class AppModel {
     var monado: MonadoStatus?
     var components: [ComponentStatus] = []
     var isDiscoveringComponents = false
+    private(set) var externalComponentRegistrations: [ExternalComponentRegistration] = []
     let releaseInstaller = ReleaseInstaller(root: ReleaseInstaller.defaultRoot())
     let packageManager = LocalPackageManager()
     var localPackages: LocalPackageManager.Listing?
@@ -65,6 +82,9 @@ final class AppModel {
     var packagePrunePlan: LocalPackageManager.PrunePlan?
     var installedReleaseStacks: [InstalledReleaseStack] = []
     var isInstallingRelease = false
+    var stackActivationStatus: StackActivation.Status?
+    var stackActivationError: UserFacingError?
+    var isSwitchingStack: Bool { busyAction == .activateStack || busyAction == .rollBackStack }
     let buildCatalogue = BuildCatalogueController()
     let steamBridgeBuild = SteamBridgeBuildController()
     var wineSetup = WineSetupController()
@@ -73,6 +93,45 @@ final class AppModel {
         installedReleaseStacks = await releaseInstaller.installedStacks()
         buildCatalogue.installed = await releaseInstaller.installedComponents()
         await refreshLocalPackages()
+    }
+
+    func refreshStackActivation() {
+        do { stackActivationStatus = try StackActivation(context: context).status() }
+        catch { stackActivationError = UserFacingError("Could not read the stack receipt", error) }
+    }
+
+    func activateStack(localID: String?, release: InstalledReleaseStack?, composition: URL) async {
+        await switchStack(.activateStack) { activation in
+            let receipt: StackActivation.Receipt
+            if let localID { receipt = try await activation.activate(localStackID: localID, composition: composition) }
+            else if let release { receipt = try await activation.activate(release: release, composition: composition) }
+            else { throw ReleaseError.invalid("Choose an installed stack.") }
+            return "Activated Monado \(receipt.buildTag) and its NotProton plugin."
+        }
+    }
+
+    func rollBackStack() async {
+        await switchStack(.rollBackStack) { activation in
+            _ = try await activation.rollback()
+            return "Restored the previous Monado and NotProton configuration."
+        }
+    }
+
+    private func switchStack(_ action: ServiceAction,
+                             operation: @escaping @Sendable (StackActivation) async throws -> String) async {
+        guard busyAction == nil, !isManagingPackages, !isInstallingRelease, buildCatalogue.installing == nil else { return }
+        busyAction = action
+        defer { busyAction = nil }
+        let activation = StackActivation(context: context)
+        do { record(.info, try await Task.detached { try await operation(activation) }.value) }
+        catch {
+            record(.error, error.localizedDescription)
+            stackActivationError = UserFacingError(action == .activateStack ? "Could not activate stack" : "Could not restore stack", error)
+        }
+        refreshStackActivation()
+        await refreshStatus()
+        await refreshLocalPackages()
+        await discoverComponents()
     }
 
     func selectLaunchStack(_ installed: InstalledReleaseStack) async {
@@ -126,7 +185,7 @@ final class AppModel {
 
     func managePackages(_ message: String,
                         operation: @Sendable (LocalPackageManager) async throws -> Void) async {
-        guard !isManagingPackages else { return }
+        guard !isManagingPackages, !isSwitchingStack else { return }
         isManagingPackages = true
         defer { isManagingPackages = false }
         do {
@@ -185,6 +244,7 @@ final class AppModel {
         do { try SupportFolderMigration.migrate(context: context) }
         catch { NSLog("Threshold XR: support folder migration: \(error.localizedDescription)") }
         self.controller = MonadoController(context: context, policy: Self.policy(from: preferences))
+        self.externalComponentRegistrations = preferences.externalComponentRegistrations
         self.launches = LaunchCoordinator(
             launcher: DirectLauncher(),
             crashFinder: CrashReportFinder(home: context.homeDirectory),
@@ -201,6 +261,8 @@ final class AppModel {
 
     func start() {
         guard refreshTask == nil else { return }
+        headsetAudio.start()
+        headsetMediaKeys.refreshPermission()
         record(.info, "Threshold XR started. Monado is managed through its existing LaunchAgent and is never stopped when this app quits.")
         Task {
             do { try await packageManager.installCommandLineTools() }
@@ -211,7 +273,7 @@ final class AppModel {
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.refreshStatus()
+                if !self.isSwitchingStack { await self.refreshStatus() }
                 // Follow launches closely while one is starting or running.
                 let active = self.launches.records.contains { $0.phase.isActive }
                 let interval = active ? min(1, self.preferences.refreshInterval) : self.preferences.refreshInterval
@@ -237,7 +299,9 @@ final class AppModel {
     // MARK: Status
 
     func refreshStatus(explicitQuery: Bool = false) async {
-        let status = await controller.refresh(explicitQuery: explicitQuery)
+        let trackAudio = headsetAudioState.automaticRouting && preferences.automaticRuntimeQueries
+        let status = await controller.refresh(explicitQuery: explicitQuery, trackImmersiveSessions: trackAudio)
+        headsetAudio.observeSession(active: trackAudio ? status.immersiveAudioSessionActive : false)
         noteTransitions(to: status)
         if !status.isServiceRunning { offerForceStop = false }
         monado = status
@@ -285,7 +349,7 @@ final class AppModel {
     // MARK: Service control
 
     func perform(_ action: ServiceAction) {
-        guard busyAction == nil else { return }
+        guard busyAction == nil, action != .activateStack, action != .rollBackStack, action != .applyMonadoPreset else { return }
         busyAction = action
         Task {
             defer { busyAction = nil }
@@ -297,7 +361,7 @@ final class AppModel {
                 case .restart: try await controller.restart()
                 case .load: try await controller.load()
                 case .reload: try await controller.reload()
-                case .query: break
+                case .query, .activateStack, .rollBackStack, .applyMonadoPreset: break
                 }
                 if action == .stop || action == .forceStop { offerForceStop = false }
                 if action != .query { record(.info, "\(action.rawValue) Monado succeeded.") }
@@ -309,6 +373,18 @@ final class AppModel {
                 await refreshStatus()
             }
         }
+    }
+
+    func applyMonadoPreset(_ preset: MonadoServicePresets.Preset, simulation: MonadoServicePresets.Simulation) async {
+        guard busyAction == nil else { return }
+        busyAction = .applyMonadoPreset
+        defer { busyAction = nil }
+        let presets = MonadoServicePresets(context: context)
+        do {
+            lastBackup = try await presets.apply(preset, simulation: simulation)
+            record(.info, "Applied the \(preset.title) Monado service preset.")
+        } catch { self.error = UserFacingError("Could not apply the Monado preset", error) }
+        await refreshStatus()
     }
 
     // MARK: Monado settings
@@ -336,7 +412,7 @@ final class AppModel {
 
     /// Writes staged Monado setting changes to the LaunchAgent (with a backup).
     func saveMonadoSettings(_ changes: [String: SettingValue?]) async -> Bool {
-        guard let store = monadoSettingsStore, !changes.isEmpty else { return false }
+        guard let store = monadoSettingsStore, !changes.isEmpty, !isSwitchingStack else { return false }
         do {
             let backup = try store.write(changes)
             lastBackup = backup
@@ -402,6 +478,29 @@ final class AppModel {
         preferences.setPathOverride(path, for: id)
         record(.info, path.map { "Detection path for \(id.displayName) set to \($0)." } ?? "Detection path override for \(id.displayName) cleared.")
         preferencesChanged()
+    }
+
+    func registerExternalComponent(_ id: ComponentID) {
+        guard let detected = components.first(where: { $0.id == id }),
+              let registration = ExternalComponentRegistration(detected: detected, context: context) else {
+            error = UserFacingError("Could not register component", message: "Detect the component again and check its location.")
+            return
+        }
+        let others = externalComponentRegistrations.filter { $0.id != registration.id }
+        saveExternalComponentRegistrations(others + [registration])
+    }
+
+    func forgetExternalComponent(_ registration: ExternalComponentRegistration) {
+        saveExternalComponentRegistrations(externalComponentRegistrations.filter { $0.id != registration.id })
+    }
+
+    private func saveExternalComponentRegistrations(_ registrations: [ExternalComponentRegistration]) {
+        do {
+            try preferences.setExternalComponentRegistrations(registrations)
+            externalComponentRegistrations = registrations
+        } catch {
+            self.error = UserFacingError("Could not save external component registrations", error)
+        }
     }
 
     func reveal(_ path: String) {

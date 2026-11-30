@@ -211,6 +211,8 @@ struct ApplicationsView: View {
 
 private struct ApplicationRow: View {
     @Environment(AppModel.self) private var model
+    @State private var showWindowsPreset = false
+    @State private var showSessionRecording = false
     let target: LaunchTarget
     let duplicateTitle: Bool
     var edit: () -> Void
@@ -278,6 +280,13 @@ private struct ApplicationRow: View {
             }
         }
         .padding(10)
+        .sheet(isPresented: $showSessionRecording) { SessionRecordingView(target: target, context: model.context) }
+        .sheet(isPresented: $showWindowsPreset) {
+            if let appID = target.steamAppID {
+                NotProtonPresetView(title: target.title, appID: appID,
+                                    settings: NotProtonGameSettings(context: model.context))
+            }
+        }
     }
 
     @ViewBuilder
@@ -289,6 +298,12 @@ private struct ApplicationRow: View {
                     Button("Remove…", action: remove).disabled(active != nil)
                 }
             } else {
+                if target.steamAppID != nil {
+                    Menu("Windows XR") {
+                        Button("Edit Preset…") { showWindowsPreset = true }
+                        Button("Record a Session…") { showSessionRecording = true }
+                    }
+                }
                 Button("Manage in Steam") {
                     if let id = target.steamAppID, let url = URL(string: "steam://nav/games/details/\(id)") {
                         NSWorkspace.shared.open(url)

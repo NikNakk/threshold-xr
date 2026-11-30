@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import MachO
 
 /// Imports the composition emitted by threshold-wine-xr's prepare_notproton.py.
 public struct NotProtonPluginInstaller: Sendable {
@@ -17,7 +18,7 @@ public struct NotProtonPluginInstaller: Sendable {
     }
 
     public var isNotProtonConfigured: Bool {
-        FileProbe.exists(support.appending(path: "plugin-host.dylib")) && !runnerTools.isEmpty
+        FileProbe.exists(support.appending(path: "plugin-host.dylib")) && !runners.isEmpty
     }
 
     public var isPluginInstalled: Bool {
@@ -42,18 +43,77 @@ public struct NotProtonPluginInstaller: Sendable {
         }
     }
 
-    private var runnerTools: [[Substring]] {
+    public struct Runner: Identifiable, Hashable, Sendable {
+        public let id: String
+        public let build: String
+    }
+
+    public var runners: [Runner] {
         let listing = try? String(contentsOf: support.appending(path: "tools"), encoding: .utf8)
         return (listing ?? "").split(separator: "\n").map { $0.split(separator: "\t") }
-            .filter {
-                $0.count >= 3 && ReleaseRepository.token(String($0[0])) &&
-                $0[2] == "rosetta" &&
-                FileProbe.isExecutableFile(steamTools.appending(path: "\($0[0])/run"))
+            .compactMap { row in
+                guard row.count >= 3, ReleaseRepository.token(String(row[0])),
+                      row[2] == "rosetta",
+                      FileProbe.isExecutableFile(steamTools.appending(path: "\(row[0])/run")) else { return nil }
+                return Runner(id: String(row[0]), build: String(row[1]))
             }
     }
 
+    struct PreparedPlugin {
+        let directory: URL
+        let tools: [String]
+        let descriptors: [Data]
+    }
+
     /// Returns the names of matching compatibility tools to select in Steam.
-    public func install(from folder: URL) throws -> [String] {
+    public func install(from folder: URL, matchingMonadoTag tag: String? = nil) throws -> [String] {
+        let lock = try acquireLock()
+        defer { releaseLock(lock) }
+        let originals = try descriptorSnapshot()
+        let prepared = try prepare(from: folder, checkRuntimeDescriptor: tag != nil) { library in
+            if let tag {
+                try MonadoInstallation.requireBuildTag(tag, binary: library, cpu: CPU_TYPE_X86_64,
+                                                       role: "NotProton x86_64 Monado client")
+            }
+        }
+        try publish(prepared, originals: originals)
+        return prepared.tools
+    }
+
+    func acquireLock() throws -> Int32 {
+        try FileManager.default.createDirectory(at: store, withIntermediateDirectories: true)
+        let lock = open(store.appending(path: ".install.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard lock >= 0 else { throw ReleaseError.invalid("Could not open the NotProton plugin install lock.") }
+        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
+            close(lock)
+            throw ReleaseError.invalid("Another Threshold XR NotProton plugin install is running.")
+        }
+        return lock
+    }
+
+    func releaseLock(_ lock: Int32) {
+        flock(lock, LOCK_UN)
+        close(lock)
+    }
+
+    var descriptorURLs: [URL] { Self.files.map { support.appending(path: $0) } }
+
+    func descriptorSnapshot() throws -> [Data?] {
+        try descriptorURLs.map { target in
+            let parent = target.deletingLastPathComponent()
+            guard FileProbe.symlinkDestination(parent) == nil, FileProbe.symlinkDestination(target) == nil else {
+                throw ReleaseError.invalid("The NotProton descriptor path is a symbolic link: \(target.path)")
+            }
+            guard FileProbe.exists(target) else { return nil }
+            let data = try Data(contentsOf: target)
+            guard String(decoding: data, as: UTF8.self).hasPrefix(Self.marker) else {
+                throw ReleaseError.invalid("The existing descriptor is managed outside Threshold XR: \(target.path)")
+            }
+            return data
+        }
+    }
+
+    func prepare(from folder: URL, checkRuntimeDescriptor: Bool = false, validateRuntime: (URL) throws -> Void = { _ in }) throws -> PreparedPlugin {
         guard isNotProtonConfigured else {
             throw ReleaseError.invalid("Finish setting up NotProton and a Rosetta runner before installing the plugin.")
         }
@@ -71,11 +131,11 @@ public struct NotProtonPluginInstaller: Sendable {
               required.allSatisfy({ manifest.fileHashes[$0] != nil }) else {
             throw ReleaseError.invalid("Choose a complete Threshold XR NotProton composition.")
         }
-        let tools = runnerTools.filter { row in
-            row[1] == manifest.crossoverBuild && manifest.tools.contains { scope in
-                scope.hasSuffix("*") ? row[0].hasPrefix(scope.dropLast()) : row[0] == scope
+        let tools = runners.filter { runner in
+            runner.build == manifest.crossoverBuild && manifest.tools.contains { scope in
+                scope.hasSuffix("*") ? runner.id.hasPrefix(scope.dropLast()) : runner.id == scope
             }
-        }.map { String($0[0]) }
+        }.map(\.id)
         guard !tools.isEmpty else {
             throw ReleaseError.invalid("This plugin needs a matching NotProton Rosetta tool for CrossOver \(manifest.crossoverBuild) (\(manifest.tools.joined(separator: ", "))).")
         }
@@ -85,28 +145,8 @@ public struct NotProtonPluginInstaller: Sendable {
             throw ReleaseError.invalid("The composition’s native OpenXR runtime is missing. Prepare it with your installed x86_64 Monado client.")
         }
 
+        try validateRuntime(library)
         let fm = FileManager.default
-        try fm.createDirectory(at: store, withIntermediateDirectories: true)
-        let lock = open(store.appending(path: ".install.lock").path, O_CREAT | O_RDWR | O_NOFOLLOW, 0o600)
-        guard lock >= 0 else { throw ReleaseError.invalid("Could not open the NotProton plugin install lock.") }
-        defer { close(lock) }
-        guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
-            throw ReleaseError.invalid("Another Threshold XR NotProton plugin install is running.")
-        }
-
-        let targets = Self.files.map { support.appending(path: $0) }
-        let originals: [Data?] = try targets.map { target in
-            let parent = target.deletingLastPathComponent()
-            guard FileProbe.symlinkDestination(parent) == nil, FileProbe.symlinkDestination(target) == nil else {
-                throw ReleaseError.invalid("The NotProton descriptor path is a symbolic link: \(target.path)")
-            }
-            guard FileProbe.exists(target) else { return nil }
-            let data = try Data(contentsOf: target)
-            guard String(decoding: data, as: UTF8.self).hasPrefix(Self.marker) else {
-                throw ReleaseError.invalid("The existing descriptor is managed outside Threshold XR: \(target.path)")
-            }
-            return data
-        }
 
         let destination = store.appending(path: ReleaseRepository.digest(bytes))
         let exists = FileProbe.exists(destination)
@@ -137,6 +177,13 @@ public struct NotProtonPluginInstaller: Sendable {
 
         let descriptors = try Self.files.map {
             try String(contentsOf: staging.appending(path: "notproton/" + $0), encoding: .utf8)
+        }
+        if checkRuntimeDescriptor {
+            let key = "env = MWXR_NATIVE_RUNTIME_JSON="
+            let paths = descriptors[1].split(separator: "\n").filter { $0.hasPrefix(key) }
+            guard paths.count == 1, paths.first.map({ String($0.dropFirst(key.count)) }) == manifest.nativeRuntimeJSON else {
+                throw ReleaseError.invalid("The NotProton descriptor does not select the composition’s native Monado runtime.")
+            }
         }
         let prefix = "src = "
         let suffix = "/variants/bridge"
@@ -171,22 +218,26 @@ public struct NotProtonPluginInstaller: Sendable {
             try bytes.write(to: staging.appending(path: Self.manifestName))
             try fm.moveItem(at: staging, to: destination)
         }
-        for target in targets {
-            try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        return PreparedPlugin(directory: destination, tools: tools, descriptors: updated)
+    }
+
+    func publish(_ plugin: PreparedPlugin, originals: [Data?]) throws {
+        for target in descriptorURLs {
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         // Publish the variants first. If the plugin write fails, restore the previous variants.
-        try updated[0].write(to: targets[0], options: .atomic)
+        let targets = descriptorURLs
+        try plugin.descriptors[0].write(to: targets[0], options: .atomic)
         do {
-            try updated[1].write(to: targets[1], options: .atomic)
+            try plugin.descriptors[1].write(to: targets[1], options: .atomic)
         } catch {
             do {
                 if let previous = originals[0] { try previous.write(to: targets[0], options: .atomic) }
-                else { try fm.removeItem(at: targets[0]) }
+                else { try FileManager.default.removeItem(at: targets[0]) }
             } catch let restoreError {
                 throw ReleaseError.invalid("Plugin installation failed: \(error.localizedDescription). Restoring the previous variants also failed: \(restoreError.localizedDescription).")
             }
             throw error
         }
-        return tools
     }
 }

@@ -3,7 +3,7 @@ import XCTest
 @testable import ThresholdCore
 
 final class LaunchStackTests: XCTestCase {
-    private func installed(_ temporary: TemporaryDirectory) throws -> InstalledReleaseStack {
+    static func installed(_ temporary: TemporaryDirectory) throws -> InstalledReleaseStack {
         var pins: [ReleaseStack.Pin] = []
         for component in ["monado", "xrizer", "kosmickrisp"] {
             let platforms = component == "monado" ? ["macos-arm64", "macos-x86_64"] :
@@ -33,7 +33,7 @@ final class LaunchStackTests: XCTestCase {
 
     func testExportsManagedPathsAndPinnedProvenance() throws {
         let temporary = try TemporaryDirectory()
-        let selection = try LaunchStack.resolve(installed(temporary), root: temporary.url)
+        let selection = try LaunchStack.resolve(Self.installed(temporary), root: temporary.url)
         XCTAssertEqual(selection.monadoBuildTag, "v25.1.0-1-gabcdef1")
         XCTAssertEqual(selection.provenance.count, 3)
         XCTAssertTrue(selection.native.components["xrizer"]!.hasSuffix("xrizer/test/macos-arm64/libxrizer.dylib"))
@@ -49,7 +49,7 @@ final class LaunchStackTests: XCTestCase {
 
     func testNativeHostReleaseExportsBothGuestsAndZink() throws {
         let temporary = try TemporaryDirectory()
-        var installed = try installed(temporary)
+        var installed = try Self.installed(temporary)
         let release = ComponentRelease(schema: "threshold-xr/release-1", component: "threshold-runtime", version: "test",
             repository: "NikNakk/threshold-runtime", commit: String(repeating: "a", count: 40), built: "2026-11-16T10:00:00Z",
             workflowRun: "https://github.com/NikNakk/threshold-runtime/actions/runs/1",
@@ -74,14 +74,14 @@ final class LaunchStackTests: XCTestCase {
 
     func testChangedManifestIsRejectedBeforeExport() throws {
         let temporary = try TemporaryDirectory()
-        let stack = try installed(temporary)
+        let stack = try Self.installed(temporary)
         try temporary.write("xrizer/test/threshold-release.json", "{}")
         XCTAssertThrowsError(try LaunchStack.resolve(stack, root: temporary.url))
     }
 
     func testMissingManagedFileDoesNotFallBackToDeveloperWorkspace() throws {
         let temporary = try TemporaryDirectory()
-        let stack = try installed(temporary)
+        let stack = try Self.installed(temporary)
         try FileManager.default.removeItem(at: temporary.url.appending(path: "xrizer/test/macos-arm64/libxrizer.dylib"))
         XCTAssertThrowsError(try LaunchStack.resolve(stack, root: temporary.url))
     }

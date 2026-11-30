@@ -117,50 +117,107 @@ public enum KeyValues {
 
     // MARK: appinfo.vdf
 
-    /// The app info of the given apps from `appinfo.vdf` (formats 28 and 29), skipping the rest.
+    /// Reads only the requested apps from a legacy cache or a current cache shard.
     public static func appInfo(_ data: Data, apps wanted: Set<UInt32>) throws -> [UInt32: KeyValue] {
-        let bytes = [UInt8](data)
-        var reader = ByteReader(bytes: bytes)
+        var reader = ByteReader(bytes: [UInt8](data))
         let magic = try reader.u32()
         _ = try reader.u32() // universe
-        var strings: [String]?
-        var end = bytes.count
         switch magic {
-        case 0x0756_4429:
-            let table = Int(try reader.i64())
-            guard table > 0, table < bytes.count else { throw KeyValueError.malformedAppInfo }
-            var tableReader = ByteReader(bytes: bytes, position: table)
-            let count = Int(try tableReader.u32())
-            var list: [String] = []
-            list.reserveCapacity(count)
-            for _ in 0 ..< count { list.append(try tableReader.cString()) }
-            strings = list
-            end = table
         case 0x0756_4428:
-            break
+            return try legacyAppInfo(reader, strings: nil, apps: wanted)
+        case 0x0756_4429:
+            let table = try reader.u64()
+            guard table >= reader.position, table <= reader.limit else { throw KeyValueError.malformedAppInfo }
+            var tableReader = reader
+            tableReader.position = Int(table)
+            let count = Int(try tableReader.u32())
+            let strings = try stringTable(&tableReader, count: count)
+            reader.limit = Int(table)
+            return try legacyAppInfo(reader, strings: strings, apps: wanted)
+        case 0x0756_442A:
+            return try shardedAppInfo(reader, apps: wanted)
         default:
             throw KeyValueError.unsupportedAppInfo(magic)
         }
+    }
 
+    private static func legacyAppInfo(
+        _ reader: ByteReader, strings: [String]?, apps wanted: Set<UInt32>
+    ) throws -> [UInt32: KeyValue] {
+        var reader = reader
         var apps: [UInt32: KeyValue] = [:]
-        while reader.position + 8 <= end {
+        while apps.count < wanted.count {
             let appID = try reader.u32()
             if appID == 0 { break }
             let size = Int(try reader.u32())
-            let next = reader.position + size
-            guard next <= end else { throw KeyValueError.malformedAppInfo }
+            var record = try reader.section(size)
             if wanted.contains(appID) {
-                // infostate, last updated, PICS token, SHA-1, change number, binary SHA-1
-                var body = ByteReader(bytes: bytes, position: reader.position + 4 + 4 + 8 + 20 + 4 + 20)
-                let info = try binaryObject(&body, strings: strings)
-                apps[appID] = info["appinfo"] ?? info
+                // Info state, timestamp, token, text hash, change number, binary hash.
+                apps[appID] = decodeAppInfo(&record, headerSize: 60, strings: strings)
             }
-            reader.position = next
         }
         return apps
     }
 
-    private static func binaryObject(_ reader: inout ByteReader, strings: [String]?) throws -> KeyValue {
+    // Layout documented by https://github.com/xPaw/SteamAppInfo#shard-files-version-42.
+    private static func shardedAppInfo(
+        _ reader: ByteReader, apps wanted: Set<UInt32>
+    ) throws -> [UInt32: KeyValue] {
+        var reader = reader
+        try reader.skip(8) // shard index and shard count
+        let count = Int(try reader.u32())
+        let indexSize = Int(try reader.u32())
+        let stringCount = Int(try reader.u32())
+        let stringSize = Int(try reader.u32())
+        let dataSize = Int(try reader.u32())
+        try reader.skip(8) // index and header checksums
+        var index = try reader.section(indexSize)
+        var table = try reader.section(stringSize)
+        let entries = try reader.section(dataSize)
+        guard count <= index.remaining / 16 else { throw KeyValueError.malformedAppInfo }
+        let strings = try stringTable(&table, count: stringCount)
+
+        var apps: [UInt32: KeyValue] = [:]
+        for _ in 0 ..< count {
+            let appID = try index.u32()
+            let offset = Int(try index.u32())
+            let size = Int(try index.u32())
+            let summarySize = Int(try index.u32())
+            try index.skip(summarySize)
+            guard wanted.contains(appID), offset <= entries.remaining,
+                  size <= entries.remaining - offset else { continue }
+            var record = ByteReader(bytes: entries.bytes, position: entries.position + offset,
+                                    limit: entries.position + offset + size)
+            apps[appID] = decodeAppInfo(&record, headerSize: 20, strings: strings)
+            if apps.count == wanted.count { break }
+        }
+        return apps
+    }
+
+    private static func stringTable(_ reader: inout ByteReader, count: Int) throws -> [String] {
+        guard count <= reader.remaining else { throw KeyValueError.malformedAppInfo }
+        var strings: [String] = []
+        for _ in 0 ..< count { strings.append(try reader.cString()) }
+        return strings
+    }
+
+    private static func decodeAppInfo(
+        _ reader: inout ByteReader, headerSize: Int, strings: [String]?
+    ) -> KeyValue? {
+        do {
+            try reader.skip(headerSize)
+            let info = try binaryObject(&reader, strings: strings)
+            return info["appinfo"] ?? info
+        } catch {
+            // A bad record cannot consume bytes from its neighbor.
+            return nil
+        }
+    }
+
+    private static func binaryObject(
+        _ reader: inout ByteReader, strings: [String]?, depth: Int = 0
+    ) throws -> KeyValue {
+        guard depth < 128 else { throw KeyValueError.malformedAppInfo }
         var values: [String: KeyValue] = [:]
         while true {
             let kind = try reader.u8()
@@ -174,7 +231,7 @@ public enum KeyValues {
                 key = try reader.cString()
             }
             switch kind {
-            case 0x00: values[key] = try binaryObject(&reader, strings: strings)
+            case 0x00: values[key] = try binaryObject(&reader, strings: strings, depth: depth + 1)
             case 0x01: values[key] = .string(try reader.cString())
             case 0x02: values[key] = .string(String(try reader.i32()))
             case 0x03: values[key] = .string(String(Float(bitPattern: try reader.u32())))
@@ -186,22 +243,41 @@ public enum KeyValues {
 
     private struct ByteReader {
         let bytes: [UInt8]
-        var position = 0
+        var position: Int
+        var limit: Int
+
+        init(bytes: [UInt8], position: Int = 0, limit: Int? = nil) {
+            self.bytes = bytes
+            self.position = position
+            self.limit = limit ?? bytes.count
+        }
+
+        var remaining: Int { limit - position }
+
+        mutating func skip(_ count: Int) throws {
+            guard count <= remaining else { throw KeyValueError.unexpectedEnd }
+            position += count
+        }
+
+        mutating func section(_ count: Int) throws -> ByteReader {
+            let start = position
+            try skip(count)
+            return ByteReader(bytes: bytes, position: start, limit: position)
+        }
 
         mutating func take(_ count: Int) throws -> ArraySlice<UInt8> {
-            guard position + count <= bytes.count else { throw KeyValueError.unexpectedEnd }
-            defer { position += count }
-            return bytes[position ..< position + count]
+            let start = position
+            try skip(count)
+            return bytes[start ..< position]
         }
 
         mutating func u8() throws -> UInt8 { try take(1).first! }
         mutating func u32() throws -> UInt32 { try take(4).reversed().reduce(0) { $0 << 8 | UInt32($1) } }
         mutating func u64() throws -> UInt64 { try take(8).reversed().reduce(0) { $0 << 8 | UInt64($1) } }
         mutating func i32() throws -> Int32 { Int32(bitPattern: try u32()) }
-        mutating func i64() throws -> Int64 { Int64(bitPattern: try u64()) }
 
         mutating func cString() throws -> String {
-            guard let end = bytes[position...].firstIndex(of: 0) else { throw KeyValueError.unexpectedEnd }
+            guard let end = bytes[position ..< limit].firstIndex(of: 0) else { throw KeyValueError.unexpectedEnd }
             defer { position = end + 1 }
             return String(decoding: bytes[position ..< end], as: UTF8.self)
         }
