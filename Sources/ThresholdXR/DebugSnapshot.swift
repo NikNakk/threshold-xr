@@ -17,6 +17,13 @@ enum DebugSnapshot {
         outputDirectory != nil && CommandLine.arguments.contains("--snapshot-windows-requirements")
     }
 
+    static var onlyNativeGames: Bool {
+        outputDirectory != nil && CommandLine.arguments.contains("--snapshot-native-games")
+    }
+
+    /// These read files only, so the app's services are not started for them.
+    static var withoutServices: Bool { onlyWindowsRequirements || onlyNativeGames }
+
     static var appearanceName: NSAppearance.Name {
         let args = CommandLine.arguments
         if let index = args.firstIndex(of: "--appearance"), index + 1 < args.count, args[index + 1] == "dark" {
@@ -45,6 +52,31 @@ enum DebugSnapshot {
                 }
             }
             window.orderOut(nil)
+            NSApp.terminate(nil)
+            return
+        }
+        if onlyNativeGames {
+            await model.discoverComponents()
+            func save(_ view: some View, _ size: NSSize, _ name: String) async {
+                let host = NSHostingView(rootView: view.environment(model))
+                host.frame = NSRect(origin: .zero, size: size)
+                let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: appearanceName)
+                window.contentView = host
+                window.orderBack(nil)
+                window.alphaValue = 0.01
+                try? await Task.sleep(for: .milliseconds(900))
+                host.layoutSubtreeIfNeeded()
+                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: directory.appending(path: "\(name)\(suffix).png"))
+                }
+                window.orderOut(nil)
+            }
+            await save(ApplicationsView(), NSSize(width: 1000, height: 1800), "native-applications")
+            for game in model.launchTargets.compactMap(\.nativeGame) {
+                await save(NativeGameSettingsView(game: game), NSSize(width: 520, height: 900), "native-settings-\(game.id)")
+            }
             NSApp.terminate(nil)
             return
         }

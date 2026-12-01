@@ -35,7 +35,7 @@ struct ApplicationsView: View {
                     Button("Import Quest APK…", systemImage: "square.and.arrow.down") { importAPK() }
                     Button("Add Application…", systemImage: "plus") { editManual() }
                 }
-                Text("Import a Quest APK to inspect its engine and preparation requirements. Runtime and manual apps can be edited here; manage Steam applications in Steam.")
+                Text("Import a Quest APK to inspect its engine and preparation requirements. Runtime and manual apps can be edited here, and Mac games have their own settings; manage Steam applications in Steam.")
                     .font(.callout).foregroundStyle(.secondary)
                 catalog
                 history
@@ -167,15 +167,21 @@ struct ApplicationsView: View {
         switch source {
         case .shellCatalog: return "No manually configured applications. Choose Add Application to create one."
         case .framework: return "threshold-runtime provides no applications."
+        case .native: return "None of the games the native games package supports are installed."
         case .steam: return "Steam has no VR games installed."
         }
+    }
+
+    private var hasNativeGames: Bool {
+        model.components.contains { $0.id == .nativeXR && $0.state != .notFound }
     }
 
     private var catalog: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach([ApplicationCatalog.Source.shellCatalog, .framework, .steam], id: \.self) { source in
-                    section(source)
+                ForEach(ApplicationCatalog.Source.allCases, id: \.self) { source in
+                    // Optional, so not mentioned without the package.
+                    if source != .native || hasNativeGames { section(source) }
                 }
             }
         } label: {
@@ -213,6 +219,7 @@ private struct ApplicationRow: View {
     @Environment(AppModel.self) private var model
     @State private var showWindowsPreset = false
     @State private var showSessionRecording = false
+    @State private var showNativeSettings = false
     let target: LaunchTarget
     let duplicateTitle: Bool
     var edit: () -> Void
@@ -246,14 +253,14 @@ private struct ApplicationRow: View {
                     if let folder = target.steamInstallFolder {
                         // The target's URL is steam://..., not a file: show where Steam installed it.
                         PathText(path: folder.path, exists: FileManager.default.fileExists(atPath: folder.path))
-                        if let appID = target.steamAppID {
+                        if target.source == .steam, let appID = target.steamAppID {
                             Text("Steam app \(String(appID)) · \(target.url.absoluteString)")
                                 .font(.caption.monospaced()).foregroundStyle(.secondary)
                         }
                     } else {
                         PathText(path: target.url.path, exists: FileManager.default.fileExists(atPath: target.url.path))
                     }
-                    if !target.arguments.isEmpty {
+                    if !target.arguments.isEmpty, target.source != .native {
                         Text("Arguments: \(target.arguments.joined(separator: " "))")
                             .font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
@@ -280,6 +287,9 @@ private struct ApplicationRow: View {
             }
         }
         .padding(10)
+        .sheet(isPresented: $showNativeSettings) {
+            if let game = target.nativeGame { NativeGameSettingsView(game: game).environment(model) }
+        }
         .sheet(isPresented: $showSessionRecording) { SessionRecordingView(target: target, context: model.context) }
         .sheet(isPresented: $showWindowsPreset) {
             if let appID = target.steamAppID {
@@ -292,7 +302,10 @@ private struct ApplicationRow: View {
     @ViewBuilder
     private func controls(active: LaunchRecord?, latest: LaunchRecord?, issues: [LaunchIssue]) -> some View {
         HStack(spacing: 8) {
-            if target.source != .steam {
+            if target.source == .native {
+                Button("Settings…") { showNativeSettings = true }
+                    .help("The same settings as the game's headset menu")
+            } else if target.source != .steam {
                 Button("Edit…", action: edit).disabled(active != nil)
                 if let remove {
                     Button("Remove…", action: remove).disabled(active != nil)

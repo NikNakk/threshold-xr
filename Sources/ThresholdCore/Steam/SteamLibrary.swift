@@ -106,8 +106,8 @@ public enum SteamLibrary {
         return (hash ^ (hash >> 16)) & 0xff
     }
 
-    /// Fully installed apps (StateFlags has bit 4) whose folder exists, from every library.
-    static func installedApps(steam: URL) -> [UInt32: (name: String, folder: URL)] {
+    /// Steam's own library and the others it lists, each once.
+    static func libraries(steam: URL) -> [URL] {
         var libraries = [steam]
         if let text = try? String(contentsOf: steam.appending(path: "steamapps/libraryfolders.vdf"), encoding: .utf8),
            let folders = try? KeyValues.parse(text)["libraryfolders"] {
@@ -115,9 +115,14 @@ public enum SteamLibrary {
                 if let path = library["path"]?.string { libraries.append(URL(fileURLWithPath: path)) }
             }
         }
-        var apps: [UInt32: (name: String, folder: URL)] = [:]
         var seen = Set<String>()
-        for library in libraries where seen.insert(library.standardizedFileURL.path).inserted {
+        return libraries.filter { seen.insert($0.standardizedFileURL.path).inserted }
+    }
+
+    /// Fully installed apps (StateFlags has bit 4) whose folder exists, from every library.
+    static func installedApps(steam: URL) -> [UInt32: (name: String, folder: URL)] {
+        var apps: [UInt32: (name: String, folder: URL)] = [:]
+        for library in libraries(steam: steam) {
             let steamapps = library.appending(path: "steamapps")
             for manifest in FileProbe.directoryContents(steamapps)
             where manifest.lastPathComponent.hasPrefix("appmanifest_") && manifest.pathExtension == "acf" {

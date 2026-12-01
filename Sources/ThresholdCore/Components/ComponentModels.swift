@@ -12,6 +12,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
     case wineXR = "wine-xr"
     case alyxHost = "alyx-host"
     case questHost = "quest-host"
+    case nativeXR = "native-xr"
     case thresholdHome = "threshold-home"
 
     public var id: String { rawValue }
@@ -22,7 +23,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
         case .monado, .xrizer, .dxmt, .kosmicKrisp, .wine: return rawValue
         case .wineXR: return "threshold-wine-xr"
         case .alyxHost, .questHost: return "threshold-runtime"
-        case .openXRLoader, .thresholdHome: return nil
+        case .openXRLoader, .nativeXR, .thresholdHome: return nil
         }
     }
 
@@ -37,6 +38,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
         case .wineXR: return "Wine XR Integration"
         case .alyxHost: return "Native Alyx Host"
         case .questHost: return "Quest Host"
+        case .nativeXR: return "Native Games"
         case .thresholdHome: return "Threshold Home"
         }
     }
@@ -50,7 +52,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
         case .kosmicKrisp: return .vulkanDriver
         case .wine: return .compatibilityLayer
         case .wineXR: return .integration
-        case .alyxHost, .questHost: return .applicationHost
+        case .alyxHost, .questHost, .nativeXR: return .applicationHost
         case .thresholdHome: return .immersiveShell
         }
     }
@@ -66,6 +68,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
         case .wineXR: return "Windows XR bridge for NotProton and standalone Wine setups."
         case .alyxHost: return "Native ARM64 Half-Life: Alyx host and launchers."
         case .questHost: return "Experimental Android/Quest OpenXR application host."
+        case .nativeXR: return "Experimental: plays Mac versions of some Unreal Engine games in the headset."
         case .thresholdHome: return "Immersive SwiftXR home environment (currently SwiftXR Shell)."
         }
     }
@@ -82,6 +85,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
         case .wineXR: return "Threshold Wine XR checkout"
         case .alyxHost: return "alyx-native workspace"
         case .questHost: return "threshold-runtime android directory"
+        case .nativeXR: return "Native games package (a folder with native-xr.json)"
         case .thresholdHome: return "SwiftXR Shell.app or swiftxr-shell executable"
         }
     }

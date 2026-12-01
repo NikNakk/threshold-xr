@@ -26,10 +26,10 @@ struct ThresholdXRApp: App {
                     Task { await model.refreshStatus() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                    if !DebugSnapshot.onlyWindowsRequirements { model.headsetMediaKeys.refreshPermission() }
+                    if !DebugSnapshot.withoutServices { model.headsetMediaKeys.refreshPermission() }
                 }
                 .task {
-                    if !DebugSnapshot.onlyWindowsRequirements {
+                    if !DebugSnapshot.withoutServices {
                         appDelegate.onTerminate = { [model] in
                             model.headsetMediaKeys.stop()
                             model.headsetAudio.shutdown()

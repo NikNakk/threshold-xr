@@ -76,6 +76,8 @@ public struct DirectLauncher: ApplicationLaunching {
             return try await BundleProcess.open(target, environment: merged)
         case .frameworkProfile:
             return try FrameworkLauncher.start(target, environment: merged, logDirectory: logDirectory)
+        case .nativeGame:
+            return try await BundleProcess.openNativeGame(target, logDirectory: logDirectory)
         case .steamGame:
             // Steam starts it, with Steam's environment and the game's Launch Options.
             return try await SteamGameProcess.start(target)
@@ -152,11 +154,12 @@ public final class BundleProcess: LaunchedProcess, @unchecked Sendable {
     private let application: NSRunningApplication
     private let exit = ExitBox()
     private var source: DispatchSourceProcess?
-    public let logURL: URL? = nil
+    public let logURL: URL?
 
     public var pid: Int32 { application.processIdentifier }
 
-    private init(application: NSRunningApplication) {
+    private init(application: NSRunningApplication, logURL: URL? = nil) {
+        self.logURL = logURL
         self.application = application
         let source = DispatchSource.makeProcessSource(identifier: application.processIdentifier, eventMask: .exit, queue: .global())
         source.setEventHandler { [exit] in exit.finish(.unknown) }
@@ -170,7 +173,18 @@ public final class BundleProcess: LaunchedProcess, @unchecked Sendable {
 
     deinit { source?.cancel() }
 
-    static func open(_ target: LaunchTarget, environment: [String: String]) async throws -> BundleProcess {
+    /// A game with the native games package loaded into it. It gets only its own
+    /// environment, not Threshold XR's, and writes its output to the log itself.
+    static func openNativeGame(_ target: LaunchTarget, logDirectory: URL) async throws -> BundleProcess {
+        guard let game = target.nativeGame else { throw LaunchError.failedToStart("\(target.title) has no game definition.") }
+        do { try game.package.verify(game: game.id) } catch { throw LaunchError.failedToStart(error.localizedDescription) }
+        let log = try LaunchLog.create(in: logDirectory, target: target, environment: target.environment)
+        var environment = target.environment
+        environment["THRESHOLD_NATIVE_LOG"] = log.path
+        return try await open(target, environment: environment, logURL: log)
+    }
+
+    static func open(_ target: LaunchTarget, environment: [String: String], logURL: URL? = nil) async throws -> BundleProcess {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.arguments = target.arguments
         configuration.environment = environment
@@ -179,7 +193,7 @@ public final class BundleProcess: LaunchedProcess, @unchecked Sendable {
         configuration.createsNewApplicationInstance = true
         do {
             let application = try await NSWorkspace.shared.openApplication(at: target.url, configuration: configuration)
-            return BundleProcess(application: application)
+            return BundleProcess(application: application, logURL: logURL)
         } catch {
             throw LaunchError.failedToStart("Could not open \(target.title): \(error.localizedDescription)")
         }

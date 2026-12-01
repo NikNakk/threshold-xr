@@ -11,6 +11,8 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         case frameworkProfile
         /// A game installed in macOS Steam, started by the running Steam client (`url` is a `steam://` URL).
         case steamGame
+        /// A Mac game opened with the native games package (`NativeXRPackage`) loaded into it.
+        case nativeGame
     }
 
     public var id: String
@@ -39,6 +41,8 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
     /// The Steam game this target starts (kind `.steamGame`).
     public var steamAppID: UInt32?
     public var steamInstallFolder: URL?
+    /// The game this target starts (kind `.nativeGame`).
+    public var nativeGame: NativeGame?
 
     public init(
         id: String,
@@ -122,6 +126,7 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         switch kind {
         case .frameworkProfile: return .framework
         case .steamGame: return .steam
+        case .nativeGame: return .native
         case .appBundle, .executable: return .shellCatalog
         }
     }
@@ -129,7 +134,7 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
     /// The executable name macOS uses in crash reports.
     public var processName: String {
         if let hostProcessName { return hostProcessName }
-        if kind == .appBundle,
+        if kind == .appBundle || kind == .nativeGame,
            let info = FileProbe.readPlist(url.appending(path: "Contents/Info.plist")),
            let executable = info["CFBundleExecutable"] as? String {
             return executable
@@ -184,6 +189,19 @@ public enum LaunchPreflight {
             if !ProcessTable.isRunning(named: SteamLauncher.clientProcessName) {
                 issues.append(.init(.blocking, SteamLauncher.notRunningMessage))
             }
+        case .nativeGame:
+            if !FileProbe.isDirectory(target.url) {
+                issues.append(.init(.blocking, "\(target.title) is no longer installed in Steam."))
+            }
+            if target.nativeGame?.isListedBySteam == false {
+                issues.append(.init(.info, "Steam does not list \(target.title) as installed, though its files are there. Installing it again in Steam, in the same library, repairs that."))
+            }
+            if !ProcessTable.isRunning(named: SteamLauncher.clientProcessName) {
+                issues.append(.init(.blocking, "Start Steam and try again."))
+            }
+            if !alreadyRunning, ProcessTable.isRunning(named: target.processName) {
+                issues.append(.init(.blocking, "\(target.title) is already running. Quit it first."))
+            }
         case .executable, .frameworkProfile:
             if !FileProbe.exists(target.url) {
                 issues.append(.init(.blocking, "The executable was not found at \(path)."))
@@ -196,7 +214,8 @@ public enum LaunchPreflight {
             issues.append(.init(.blocking, "\(target.title) cannot start: \(reason)."))
         }
 
-        if target.environment["XR_RUNTIME_JSON"] != nil {
+        let choosesRuntime = target.environment["XR_RUNTIME_JSON"] != nil
+        if choosesRuntime, target.kind != .nativeGame {
             issues.append(.init(.info, "This app selects its own OpenXR runtime manifest (XR_RUNTIME_JSON)."))
         } else if let monado {
             switch monado.serviceState {
@@ -209,7 +228,7 @@ public enum LaunchPreflight {
             }
             if monado.installState != .installed {
                 issues.append(.init(.warning, "Monado is not installed."))
-            } else if !monado.isSessionRuntime {
+            } else if !monado.isSessionRuntime, !choosesRuntime {
                 issues.append(.init(.warning, "Monado is not the OpenXR runtime for apps started from this login session."))
             }
             if monado.headsetState == .notDetected {
