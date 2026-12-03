@@ -41,6 +41,8 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
     /// The Steam game this target starts (kind `.steamGame`).
     public var steamAppID: UInt32?
     public var steamInstallFolder: URL?
+    /// The VR mod a Steam game runs with, when Steam does not list it as VR.
+    public var steamVRMod: SteamVRMod?
     /// The game this target starts (kind `.nativeGame`).
     public var nativeGame: NativeGame?
 
@@ -115,6 +117,7 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         )
         steamAppID = game.appID
         steamInstallFolder = game.installFolder
+        steamVRMod = game.vrMod
         // Wine and the game's first-run setup can come before its OpenXR client.
         clientTimeout = 180
         // The rig's runner closes the game and its Wine server on SIGTERM.

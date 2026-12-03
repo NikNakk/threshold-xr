@@ -4,6 +4,8 @@ import SwiftUI
 import ThresholdCore
 
 struct ApplicationsView: View {
+    /// Shows only this source's applications; nil shows every source.
+    var source: ApplicationCatalog.Source?
     @Environment(AppModel.self) private var model
     @State private var editor: ApplicationEditorDraft?
     @State private var importSelection: QuestAPKSelection?
@@ -31,11 +33,17 @@ struct ApplicationsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack {
-                    Button("Import Quest APK…", systemImage: "square.and.arrow.down") { importAPK() }
-                    Button("Add Application…", systemImage: "plus") { editManual() }
+                if showsImport || showsAdd {
+                    HStack {
+                        if showsImport {
+                            Button("Import Quest APK…", systemImage: "square.and.arrow.down") { importAPK() }
+                        }
+                        if showsAdd {
+                            Button("Add Application…", systemImage: "plus") { editManual() }
+                        }
+                    }
                 }
-                Text("Import a Quest APK to inspect its engine and preparation requirements. Runtime and manual apps can be edited here, and Mac games have their own settings; manage Steam applications in Steam.")
+                Text(guidance)
                     .font(.callout).foregroundStyle(.secondary)
                 catalog
                 history
@@ -71,6 +79,20 @@ struct ApplicationsView: View {
                 }
                 .help("Read Threshold Home's application catalog again")
             }
+        }
+    }
+
+    /// Quest APKs become threshold-runtime profiles; Add Application writes a manual entry.
+    private var showsImport: Bool { source == nil || source == .framework }
+    private var showsAdd: Bool { source == nil || source == .shellCatalog }
+
+    private var guidance: String {
+        switch source {
+        case .framework: "Import a Quest APK to inspect its engine and preparation requirements. Runtime apps can be edited or removed here."
+        case .shellCatalog: "Add any OpenXR app or script, then edit it here."
+        case .native: "Supported Mac games installed through Steam. Each has its own settings."
+        case .steam: "VR games installed in macOS Steam, and games set up with a VR mod such as UEVR. Manage them in Steam; choose ⓘ for install details."
+        case nil: "Import a Quest APK to inspect its engine and preparation requirements. Runtime and manual apps can be edited here, and Mac games have their own settings; manage Steam applications in Steam."
         }
     }
 
@@ -143,7 +165,7 @@ struct ApplicationsView: View {
             }
         }
         .padding(.horizontal, 8)
-        .padding(.top, source == .shellCatalog ? 4 : 16)
+        .padding(.top, source == sources.first ? 4 : 16)
         .padding(.bottom, 4)
         if let error = model.applications.problem(source) {
             Label(error, systemImage: "exclamationmark.triangle")
@@ -172,17 +194,15 @@ struct ApplicationsView: View {
         }
     }
 
-    private var hasNativeGames: Bool {
-        model.components.contains { $0.id == .nativeXR && $0.state != .notFound }
+    private var sources: [ApplicationCatalog.Source] {
+        if let source { return [source] }
+        return ApplicationCatalog.Source.allCases.filter(model.showsApplications(from:))
     }
 
     private var catalog: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(ApplicationCatalog.Source.allCases, id: \.self) { source in
-                    // Optional, so not mentioned without the package.
-                    if source != .native || hasNativeGames { section(source) }
-                }
+                ForEach(sources, id: \.self) { section($0) }
             }
         } label: {
             HStack {
@@ -199,7 +219,8 @@ struct ApplicationsView: View {
 
     @ViewBuilder
     private var history: some View {
-        let records = model.launches.records.reversed()
+        let shown = source.map { Set(model.applications.targets(from: $0).map(\.id)) }
+        let records = model.launches.records.reversed().filter { shown?.contains($0.targetID) ?? true }
         if !records.isEmpty {
             GroupBox {
                 VStack(alignment: .leading, spacing: 0) {
@@ -220,6 +241,8 @@ private struct ApplicationRow: View {
     @State private var showWindowsPreset = false
     @State private var showSessionRecording = false
     @State private var showNativeSettings = false
+    @State private var showDetails = false
+    @State private var storeInfo: SteamStoreInfo?
     let target: LaunchTarget
     let duplicateTitle: Bool
     var edit: () -> Void
@@ -233,36 +256,59 @@ private struct ApplicationRow: View {
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: target.systemImage ?? (target.kind == .appBundle ? "app" : "terminal"))
-                    .font(.title2)
-                    .frame(width: 32)
-                    .foregroundStyle(.secondary)
+                if let appID = target.steamAppID {
+                    SteamHeaderImage(appID: appID, fallbackSymbol: symbol)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.title2)
+                        .frame(width: 32)
+                        .foregroundStyle(.secondary)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
                         Text(target.title).font(.headline)
+                        Button { showDetails.toggle() } label: {
+                            Image(systemName: "info.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                        .help(target.steamAppID == nil ? "Show the path and launch details" : "Show install folder, Steam app ID and launch details")
+                        .popover(isPresented: $showDetails, arrowEdge: .bottom) {
+                            VStack(alignment: .leading, spacing: 6) { technicalDetails }
+                                .padding(14)
+                                .frame(width: 420, alignment: .leading)
+                                .environment(model)
+                        }
+                        if let mod = target.steamVRMod {
+                            Text(mod.title)
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
+                                .help("Not a VR game in Steam: runs in VR through \(mod.title)")
+                        }
                         if let record = active ?? latest {
                             StatusPill(text: record.phase.title, tone: record.phase.tone)
                         }
                     }
-                    if let subtitle = target.subtitle {
-                        Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                    // Steam and Mac game subtitles only repeat the section name: the store
+                    // description takes their place.
+                    if target.steamAppID == nil, let subtitle = target.subtitle {
+                        Text(subtitle)
+                            .font(.callout)
+                            .foregroundStyle(.primary.opacity(0.75))
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if let description = storeInfo?.shortDescription {
+                        Text(description)
+                            .font(.callout)
+                            .foregroundStyle(.primary.opacity(0.75))
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .help(description)
                     }
                     if duplicateTitle, let id = target.frameworkProfileID {
+                        // Tells apart runtime profiles that share a name.
                         Text(id).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-                    }
-                    if let folder = target.steamInstallFolder {
-                        // The target's URL is steam://..., not a file: show where Steam installed it.
-                        PathText(path: folder.path, exists: FileManager.default.fileExists(atPath: folder.path))
-                        if target.source == .steam, let appID = target.steamAppID {
-                            Text("Steam app \(String(appID)) · \(target.url.absoluteString)")
-                                .font(.caption.monospaced()).foregroundStyle(.secondary)
-                        }
-                    } else {
-                        PathText(path: target.url.path, exists: FileManager.default.fileExists(atPath: target.url.path))
-                    }
-                    if !target.arguments.isEmpty, target.source != .native {
-                        Text("Arguments: \(target.arguments.joined(separator: " "))")
-                            .font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -287,6 +333,12 @@ private struct ApplicationRow: View {
             }
         }
         .padding(10)
+        .task(id: target.steamAppID) {
+            guard let appID = target.steamAppID else { storeInfo = nil; return }
+            let context = model.context
+            storeInfo = SteamStoreInfo.cached(appID: appID, context: context)
+            if storeInfo == nil { storeInfo = await SteamStoreInfo.load(appID: appID, context: context) }
+        }
         .sheet(isPresented: $showNativeSettings) {
             if let game = target.nativeGame { NativeGameSettingsView(game: game).environment(model) }
         }
@@ -296,6 +348,38 @@ private struct ApplicationRow: View {
                 NotProtonPresetView(title: target.title, appID: appID,
                                     settings: NotProtonGameSettings(context: model.context))
             }
+        }
+    }
+
+    private var symbol: String {
+        target.systemImage ?? (target.kind == .appBundle ? "app" : "terminal")
+    }
+
+    /// Paths, IDs and arguments, shown behind each row's info button.
+    @ViewBuilder
+    private var technicalDetails: some View {
+        if let id = target.frameworkProfileID {
+            Text("Profile \(id)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        if let folder = target.steamInstallFolder {
+            // The target's URL is steam://... (or the game's app), so show where Steam installed it.
+            PathText(path: folder.path, exists: FileManager.default.fileExists(atPath: folder.path))
+            if let appID = target.steamAppID {
+                Text("Steam app \(String(appID))")
+                    .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            if target.source == .steam {
+                Text(target.url.absoluteString)
+                    .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+            } else if target.url.isFileURL {
+                PathText(path: target.url.path, exists: FileManager.default.fileExists(atPath: target.url.path))
+            }
+        } else {
+            PathText(path: target.url.path, exists: FileManager.default.fileExists(atPath: target.url.path))
+        }
+        if !target.arguments.isEmpty, target.source != .native {
+            Text("Arguments: \(target.arguments.joined(separator: " "))")
+                .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
         }
     }
 
@@ -425,6 +509,44 @@ extension LaunchIssue.Severity {
         case .blocking: .red
         case .warning: .orange
         case .info: .secondary
+        }
+    }
+}
+
+/// A Steam game's header capsule: Steam's cached copy, else the store CDN.
+private struct SteamHeaderImage: View {
+    @Environment(AppModel.self) private var model
+    let appID: UInt32
+    let fallbackSymbol: String
+    @State private var image: NSImage?
+    @State private var failed = false
+
+    private static let size = CGSize(width: 138, height: 64.5) // Steam's 460×215, scaled
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6).fill(.quaternary)
+            if let image {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else if failed {
+                Image(systemName: fallbackSymbol).font(.title2).foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .accessibilityHidden(true)
+        .task(id: appID) {
+            let url = SteamStoreInfo.headerImage(appID: appID, context: model.context)
+            let data: Data?
+            if url.isFileURL {
+                data = try? Data(contentsOf: url)
+            } else {
+                let response = try? await URLSession.shared.data(from: url)
+                data = (response?.1 as? HTTPURLResponse)?.statusCode == 200 ? response?.0 : nil
+            }
+            if let data, let loaded = NSImage(data: data) { image = loaded } else { failed = true }
         }
     }
 }

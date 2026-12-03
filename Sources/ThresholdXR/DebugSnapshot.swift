@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ThresholdCore
 
 /// Developer aid: `threshold-xr --snapshot <dir> [--appearance dark|light]`
 /// renders each screen to PNG from inside the app's own process (no Screen
@@ -74,6 +75,9 @@ enum DebugSnapshot {
                 window.orderOut(nil)
             }
             await save(ApplicationsView(), NSSize(width: 1000, height: 1800), "native-applications")
+            for source in ApplicationCatalog.Source.allCases where model.showsApplications(from: source) {
+                await save(SnapshotRoot(item: .applicationsFrom(source)), NSSize(width: 1080, height: 720), "applications-\(source.rawValue)")
+            }
             for game in model.launchTargets.compactMap(\.nativeGame) {
                 await save(NativeGameSettingsView(game: game), NSSize(width: 520, height: 900), "native-settings-\(game.id)")
             }
@@ -139,7 +143,7 @@ enum DebugSnapshot {
             index + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[index + 1]) : nil
         }
         let snapshotWidth = max(860, requestedWidth ?? 1120)
-        for item in SidebarItem.allCases {
+        for item in SidebarItem.allCases where item.applicationSource.map(model.showsApplications(from:)) ?? true {
             let root = SnapshotRoot(item: item).environment(model)
             let host = NSHostingView(rootView: root)
             host.frame = NSRect(x: 0, y: 0, width: snapshotWidth, height: 780)
@@ -162,29 +166,18 @@ enum DebugSnapshot {
 }
 
 private struct SnapshotRoot: View {
-    let item: SidebarItem
     @State private var selection: SidebarItem
 
     init(item: SidebarItem) {
-        self.item = item
         _selection = State(initialValue: item)
     }
 
     var body: some View {
         NavigationSplitView {
-            List(SidebarItem.allCases, selection: Binding($selection)) { item in
-                Label(item.title, systemImage: item.systemImage).tag(item)
-            }
-            .navigationSplitViewColumnWidth(190)
+            SidebarList(selection: $selection)
+                .navigationSplitViewColumnWidth(200)
         } detail: {
-            switch item {
-            case .home: HomeView(selection: $selection)
-            case .applications: ApplicationsView()
-            case .components: ComponentsView()
-            case .headset: HeadsetView()
-            case .settings: SettingsView()
-            case .diagnostics: DiagnosticsView()
-            }
+            SidebarDetail(selection: $selection)
         }
     }
 }

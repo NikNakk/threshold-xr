@@ -1,15 +1,46 @@
 import SwiftUI
 import ThresholdCore
 
-enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
-    case home, applications, components, headset, settings, diagnostics
+enum SidebarItem: RawRepresentable, CaseIterable, Identifiable, Hashable {
+    case home, applications
+    /// The Applications page showing one source only.
+    case applicationsFrom(ApplicationCatalog.Source)
+    case components, headset, settings, diagnostics
+
+    static let allCases: [SidebarItem] =
+        [.home, .applications] + ApplicationCatalog.Source.allCases.map(SidebarItem.applicationsFrom)
+        + [.components, .headset, .settings, .diagnostics]
+
+    /// Saved as the window's selection, so these must stay stable.
+    var rawValue: String {
+        switch self {
+        case .home: "home"
+        case .applications: "applications"
+        case .applicationsFrom(let source): "applications-\(source.rawValue)"
+        case .components: "components"
+        case .headset: "headset"
+        case .settings: "settings"
+        case .diagnostics: "diagnostics"
+        }
+    }
+
+    init?(rawValue: String) {
+        guard let item = Self.allCases.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = item
+    }
 
     var id: String { rawValue }
+
+    /// Set for the rows that filter the Applications page.
+    var applicationSource: ApplicationCatalog.Source? {
+        if case .applicationsFrom(let source) = self { source } else { nil }
+    }
 
     var title: String {
         switch self {
         case .home: "Home"
         case .applications: "Applications"
+        case .applicationsFrom(let source): source.title
         case .components: "Components"
         case .headset: "Headset"
         case .settings: "Settings"
@@ -21,6 +52,10 @@ enum SidebarItem: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .home: "house"
         case .applications: "square.grid.2x2"
+        case .applicationsFrom(.shellCatalog): "slider.horizontal.3"
+        case .applicationsFrom(.framework): "cube"
+        case .applicationsFrom(.native): "macwindow"
+        case .applicationsFrom(.steam): "gamecontroller"
         case .components: "shippingbox"
         case .headset: "visionpro"
         case .settings: "gearshape"
@@ -36,24 +71,11 @@ struct ContentView: View {
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(SidebarItem.allCases, selection: Binding($selection)) { item in
-                Label(item.title, systemImage: item.systemImage)
-                    .badge(badge(for: item))
-                    .tag(item)
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190)
+            SidebarList(selection: $selection)
+                .navigationSplitViewColumnWidth(min: 225, ideal: 225)
         } detail: {
-            Group {
-                switch selection {
-                case .home: HomeView(selection: $selection)
-                case .applications: ApplicationsView()
-                case .components: ComponentsView()
-                case .headset: HeadsetView()
-                case .settings: SettingsView()
-                case .diagnostics: DiagnosticsView()
-                }
-            }
-            .navigationTitle(selection.title)
+            SidebarDetail(selection: $selection)
+                .navigationTitle(selection.title)
         }
         .alert(item: $model.error) { error in
             Alert(
@@ -64,10 +86,51 @@ struct ContentView: View {
         }
     }
 
+}
+
+/// The sidebar's rows. The application sources sit indented under Applications.
+struct SidebarList: View {
+    @Environment(AppModel.self) private var model
+    @Binding var selection: SidebarItem
+
+    var body: some View {
+        List(items, selection: Binding($selection)) { item in
+            Label(item.title, systemImage: item.systemImage)
+                .padding(.leading, item.applicationSource == nil ? 0 : 16)
+                .badge(badge(for: item))
+                .tag(item)
+        }
+    }
+
+    private var items: [SidebarItem] {
+        SidebarItem.allCases.filter { item in
+            guard let source = item.applicationSource else { return true }
+            // Keep the selected row while components are still being found.
+            return model.showsApplications(from: source) || item == selection
+        }
+    }
+
     private func badge(for item: SidebarItem) -> Int {
         switch item {
         case .settings: return model.monado?.pendingEnvironmentChanges.isEmpty == false ? 1 : 0
         default: return 0
+        }
+    }
+}
+
+/// The page for the sidebar's selection.
+struct SidebarDetail: View {
+    @Binding var selection: SidebarItem
+
+    var body: some View {
+        switch selection {
+        case .home: HomeView(selection: $selection)
+        case .applications: ApplicationsView()
+        case .applicationsFrom(let source): ApplicationsView(source: source).id(source)
+        case .components: ComponentsView()
+        case .headset: HeadsetView()
+        case .settings: SettingsView()
+        case .diagnostics: DiagnosticsView()
         }
     }
 }

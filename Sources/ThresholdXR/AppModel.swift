@@ -432,6 +432,12 @@ final class AppModel {
     /// Threshold Home's catalog and threshold-runtime's applications, as launch targets.
     var launchTargets: [LaunchTarget] { applications.targets }
 
+    /// Whether to list this source. Mac games are optional, so they are not
+    /// mentioned without the native games package.
+    func showsApplications(from source: ApplicationCatalog.Source) -> Bool {
+        source != .native || components.contains { $0.id == .nativeXR && $0.state != .notFound }
+    }
+
     func launch(_ target: LaunchTarget) {
         Task {
             // Use fresh status for the preflight and the connection baseline.

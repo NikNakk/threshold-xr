@@ -363,6 +363,72 @@ struct SteamLibraryTests {
         #expect(catalog.problem(.steam)?.contains("2 installed apps") == true)
     }
 
+    @Test func listsFlatGamesSetUpWithAVRMod() throws {
+        let home = try TemporaryDirectory()
+        let steam = "Library/Application Support/Steam"
+        let games: [(UInt32, String)] = [(499520, "The Turing Test"), (362890, "Black Mesa"),
+                                         (220, "Half-Life 2"), (400, "Portal")]
+        for (appID, name) in games {
+            try home.write("\(steam)/steamapps/appmanifest_\(appID).acf", manifest(appID, name, name))
+            try home.write("\(steam)/steamapps/common/\(name)/game.exe", "")
+        }
+        try home.write("\(steam)/steamapps/common/Black Mesa/bmvr_build_stamp.txt", "mod 80a607e")
+        try home.write("\(steam)/steamapps/common/Black Mesa/d3d9.dll", "")
+        // Portal has the mod's stamp but not its DLL: not set up.
+        try home.write("\(steam)/steamapps/common/Portal/bmvr_build_stamp.txt", "")
+        let flat: [(String, Any)] = [("common", [("type", "Game")] as [(String, Any)])]
+        let cache = home.url.appending(path: "\(steam)/appcache")
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+        try appInfo(games.map { ($0.0, flat) }).write(to: cache.appending(path: "appinfo.vdf"))
+
+        try home.write("\(steam)/config/config.vdf", """
+        "InstallConfigStore" { "Software" { "Valve" { "Steam" { "CompatToolMapping" {
+            "499520" { "name" "notproton-26.3" "config" "" "priority" "250" }
+            "220" { "name" "notproton-26.3" "config" "" "priority" "250" }
+        } } } } }
+        """)
+        // Two accounts: the MostRecent one's launch options count.
+        try home.write("\(steam)/config/loginusers.vdf", """
+        "users" {
+            "76561197961038658" { "MostRecent" "1" "Timestamp" "100" }
+            "76561197960265829" { "MostRecent" "0" "Timestamp" "200" }
+        }
+        """)
+        let uevr = "NOTPROTON_THRESHOLD_XR_UEVR=1 NOTPROTON_THRESHOLD_XR=1 %command%"
+        try home.write("\(steam)/userdata/772930/config/localconfig.vdf", """
+        "UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+            "499520" { "LaunchOptions" "\(uevr)" }
+            "220" { "LaunchOptions" "NOTPROTON_THRESHOLD_XR=1 NOTPROTON_THRESHOLD_XR_UEVR=0 %command%" }
+        } } } } }
+        """)
+        // The other account turned UEVR on for Half-Life 2; it is not the current user.
+        try home.write("\(steam)/userdata/101/config/localconfig.vdf", """
+        "UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+            "220" { "LaunchOptions" "\(uevr)" }
+        } } } } }
+        """)
+
+        let found = try SteamLibrary.installedVRGames(context: home.context())
+        #expect(found.map(\.name) == ["Black Mesa", "The Turing Test"])
+        #expect(found.map(\.vrMod) == [.blackMesaVR, .uevr])
+        #expect(found.map(\.hasVRLaunch) == [false, false])
+        let target = LaunchTarget(steamGame: found[1])
+        #expect(target.steamVRMod == .uevr)
+        #expect(target.url.absoluteString == "steam://rungameid/499520")
+    }
+
+    @Test func uevrNeedsNotProton() throws {
+        var settings = SteamSettings()
+        settings.launchOptions[1] = "NOTPROTON_THRESHOLD_XR=1 NOTPROTON_THRESHOLD_XR_UEVR=1 %command% -dx11"
+        let folder = URL(fileURLWithPath: "/nonexistent")
+        #expect(SteamVRMod.detect(appID: 1, installFolder: folder, steam: settings) == nil)
+        settings.compatTools[1] = "notproton-26.3"
+        #expect(SteamVRMod.detect(appID: 1, installFolder: folder, steam: settings) == .uevr)
+        // Words after %command% are the game's arguments, not its environment.
+        settings.launchOptions[1] = "NOTPROTON_THRESHOLD_XR=1 %command% NOTPROTON_THRESHOLD_XR_UEVR=1"
+        #expect(SteamVRMod.detect(appID: 1, installFolder: folder, steam: settings) == nil)
+    }
+
     @Test func noSteamIsAnEmptyLibrary() throws {
         let home = try TemporaryDirectory()
         #expect(try SteamLibrary.installedVRGames(context: home.context()).isEmpty)
@@ -384,7 +450,7 @@ struct SteamLibraryTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["THRESHOLD_TEST_REAL_STEAM"] == "1"))
     func readsThisMachinesSteam() throws {
         let games = try SteamLibrary.installedVRGames(context: .current())
-        for game in games { print("steam \(game.appID) \(game.name) vrLaunch=\(game.hasVRLaunch) \(game.installFolder.path)") }
+        for game in games { print("steam \(game.appID) \(game.name) vrLaunch=\(game.hasVRLaunch) mod=\(game.vrMod?.title ?? "-") \(game.installFolder.path)") }
         #expect(!games.isEmpty)
     }
 }
