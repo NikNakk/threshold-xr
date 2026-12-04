@@ -2,6 +2,15 @@
 import Metal
 import simd
 
+/// A prediction belongs to one decoded pair and its calibrated perspective view.
+struct INSVStereoEye {
+    let depth: any MTLTexture
+    let range: any MTLBuffer
+    let presentationTime: Double
+    // Signed half of the maximum inter-eye disparity, in viewport-width units.
+    let shift: Float
+}
+
 final class INSVRenderer {
     private struct LensUniforms {
         var rotation: SIMD4<Float>
@@ -31,6 +40,8 @@ final class INSVRenderer {
     }
 
     private let pipeline: any MTLRenderPipelineState
+    private let stereoPipeline: (any MTLRenderPipelineState)?
+    private let depthRangePipeline: (any MTLComputePipelineState)?
     private let matchPipeline: any MTLComputePipelineState
     private let exposureGain: any MTLBuffer
     private var previousPairTime: Double?
@@ -38,7 +49,7 @@ final class INSVRenderer {
     private let sampler: any MTLSamplerState
     private let srgbTarget: Bool
 
-    init(device: any MTLDevice, pixelFormat: MTLPixelFormat) throws {
+    init(device: any MTLDevice, pixelFormat: MTLPixelFormat, enableStereo: Bool = false) throws {
         let library = try device.makeLibrary(source: Self.shaderSource, options: nil)
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.label = "INSV direct fisheye"
@@ -46,6 +57,19 @@ final class INSVRenderer {
         descriptor.fragmentFunction = library.makeFunction(name: "insv_fragment")
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        if enableStereo {
+            guard let fragment = library.makeFunction(name: "insv_stereo_fragment"),
+                  let depthRange = library.makeFunction(name: "insv_depth_range") else {
+                throw VideoRendererError.shaderFunctionMissing("INSV stereo shaders")
+            }
+            descriptor.label = "INSV stereo fisheye"
+            descriptor.fragmentFunction = fragment
+            stereoPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+            depthRangePipeline = try device.makeComputePipelineState(function: depthRange)
+        } else {
+            stereoPipeline = nil
+            depthRangePipeline = nil
+        }
         guard let matcher = library.makeFunction(name: "insv_match_exposure"),
               let gain = device.makeBuffer(length: MemoryLayout<Float>.stride, options: .storageModePrivate) else {
             throw VideoRendererError.shaderFunctionMissing("insv_match_exposure")
@@ -94,16 +118,40 @@ final class INSVRenderer {
         previousCommand = commandBuffer
     }
 
+    func prepareStereoDepth(_ depth: any MTLTexture, commandBuffer: any MTLCommandBuffer) throws -> any MTLBuffer {
+        guard let depthRangePipeline,
+              let range = commandBuffer.device.makeBuffer(length: MemoryLayout<SIMD2<Float>>.stride, options: .storageModePrivate),
+              let encoder = commandBuffer.makeComputeCommandEncoder() else {
+            throw INSVError.invalid("Could not prepare the stereo depth range")
+        }
+        encoder.label = "INSV relative depth range"
+        encoder.setComputePipelineState(depthRangePipeline)
+        encoder.setTexture(depth, index: 0)
+        encoder.setBuffer(range, offset: 0, index: 0)
+        encoder.dispatchThreads(MTLSize(width: 1, height: 1, depth: 1),
+                                threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+        encoder.endEncoding()
+        return range
+    }
+
     /// Shared by OpenXR, preview and future GPU inference passes. Coordinates in the
     /// incoming projection are right, up, backward, as in OpenXR. There is no eye position.
     func encode(_ pair: INSVFramePair, calibration: INSVCalibration, viewToBody: simd_float3x3,
                 fov: SIMD4<Float>, showSeams: Bool = false, panorama: Bool = false,
-                encoder: any MTLRenderCommandEncoder) {
+                stereo: INSVStereoEye? = nil, encoder: any MTLRenderCommandEncoder) {
         var uniforms = Uniforms(viewToBody: viewToBody, fov: fov,
             options: SIMD4(showSeams ? 1 : 0, srgbTarget ? 1 : 0, panorama ? 1 : 0, 0),
             front: LensUniforms(lens: calibration.lenses[0], color: pair.front.color),
             back: LensUniforms(lens: calibration.lenses[1], color: pair.back.color))
-        encoder.setRenderPipelineState(pipeline)
+        if !panorama, let stereo, let stereoPipeline, stereo.presentationTime == pair.time, stereo.shift != 0 {
+            encoder.setRenderPipelineState(stereoPipeline)
+            var shift = stereo.shift
+            encoder.setFragmentBytes(&shift, length: MemoryLayout<Float>.stride, index: 2)
+            encoder.setFragmentBuffer(stereo.range, offset: 0, index: 3)
+            encoder.setFragmentTexture(stereo.depth, index: 4)
+        } else {
+            encoder.setRenderPipelineState(pipeline)
+        }
         encoder.setCullMode(.none)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setFragmentBuffer(exposureGain, offset: 0, index: 1)
@@ -254,17 +302,13 @@ final class INSVRenderer {
         gain = continued != 0 ? mix(gain, target, 0.15) : target;
     }
 
-    fragment float4 insv_fragment(Vertex in [[stage_in]], constant Uniforms &u [[buffer(0)]],
-                                  const device float &gain [[buffer(1)]],
-                                  texture2d<float> y0 [[texture(0)]], texture2d<float> uv0 [[texture(1)]],
-                                  texture2d<float> y1 [[texture(2)]], texture2d<float> uv1 [[texture(3)]],
-                                  sampler sampling [[sampler(0)]]) {
-        float3 view = float3(mix(u.fov.x, u.fov.y, in.unit.x), mix(u.fov.z, u.fov.w, in.unit.y), -1);
-        if (u.options.z != 0) {
-            const float longitude = (in.unit.x - 0.5) * 6.2831853;
-            const float latitude = (in.unit.y - 0.5) * 3.14159265;
-            view = float3(sin(longitude) * cos(latitude), sin(latitude), -cos(longitude) * cos(latitude));
-        }
+    float3 view_ray(float2 unit, constant Uniforms &u) {
+        return float3(mix(u.fov.x, u.fov.y, unit.x), mix(u.fov.z, u.fov.w, unit.y), -1);
+    }
+
+    float4 insv_colour(float3 view, constant Uniforms &u, float gain,
+                       texture2d<float> y0, texture2d<float> uv0,
+                       texture2d<float> y1, texture2d<float> uv1, sampler sampling) {
         const float3 ray = normalize(u.viewToBody * view);
         const Projection a = project(ray, u.front), b = project(ray, u.back);
         const float weight = a.weight + b.weight;
@@ -276,6 +320,86 @@ final class INSVRenderer {
         rgb /= weight;
         if (u.options.x != 0 && a.weight > 0 && b.weight > 0) rgb = mix(rgb, float3(1, 0.15, 0), 0.5);
         return float4(clamp(u.options.y != 0 ? rgb : srgb_encode(rgb), 0.0, 1.0), 1);
+    }
+    fragment float4 insv_fragment(Vertex in [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                                  const device float &gain [[buffer(1)]],
+                                  texture2d<float> y0 [[texture(0)]], texture2d<float> uv0 [[texture(1)]],
+                                  texture2d<float> y1 [[texture(2)]], texture2d<float> uv1 [[texture(3)]],
+                                  sampler sampling [[sampler(0)]]) {
+        float3 view = float3(mix(u.fov.x, u.fov.y, in.unit.x), mix(u.fov.z, u.fov.w, in.unit.y), -1);
+        if (u.options.z != 0) {
+            const float longitude = (in.unit.x - 0.5) * 6.2831853;
+            const float latitude = (in.unit.y - 0.5) * 3.14159265;
+            view = float3(sin(longitude) * cos(latitude), sin(latitude), -cos(longitude) * cos(latitude));
+        }
+        return insv_colour(view, u, gain, y0, uv0, y1, uv1, sampling);
+    }
+
+    kernel void insv_depth_range(texture2d<float, access::read> depth [[texture(0)]],
+                                 device float2 &range [[buffer(0)]]) {
+        // Use the same rectilinear crop as the colour view. Estimate a robust scale
+        // over a sparse grid so a single bad pixel cannot swing the stereo strength.
+        constexpr uint grid = 16;
+        uint buckets[32] = {};
+        float values[grid * grid];
+        uint count = 0;
+        float low = INFINITY, high = -INFINITY;
+        const uint2 size = uint2(depth.get_width(), depth.get_height());
+        for (uint y = 0; y < grid; ++y) {
+            for (uint x = 0; x < grid; ++x) {
+                const uint2 px = ((uint2(x, y) * 2 + 1) * size) / (grid * 2);
+                const float value = depth.read(px).r;
+                if (!isfinite(value)) continue;
+                low = min(low, value);
+                high = max(high, value);
+                values[count++] = value;
+            }
+        }
+        range = float2(0);
+        if (count < grid * grid / 2 || high - low <= 1e-5) return;
+        for (uint i = 0; i < count; ++i) {
+            buckets[uint(clamp((values[i] - low) / (high - low), 0.0, 1.0) * 31)]++;
+        }
+        uint seen = 0;
+        uint lower = 0, upper = 31;
+        bool foundLower = false;
+        for (uint i = 0; i < 32; ++i) {
+            seen += buckets[i];
+            if (seen >= count * 0.05 && !foundLower) { lower = i; foundLower = true; }
+            if (seen >= count * 0.95) { upper = min(31u, i + 1); break; }
+        }
+        const float nearValue = mix(low, high, float(upper) / 31);
+        const float farValue = mix(low, high, float(lower) / 31);
+        if (nearValue - farValue > 1e-5) range = float2(farValue, 1 / (nearValue - farValue));
+    }
+
+    float relative_disparity(texture2d<float> depth, sampler sampling, float2 uv, float2 range) {
+        const float value = depth.sample(sampling, uv).r;
+        return isfinite(value) ? saturate((value - range.x) * range.y) : 0;
+    }
+
+    fragment float4 insv_stereo_fragment(Vertex in [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                                         const device float &gain [[buffer(1)]],
+                                         constant float &shift [[buffer(2)]],
+                                         const device float2 &range [[buffer(3)]],
+                                         texture2d<float> y0 [[texture(0)]], texture2d<float> uv0 [[texture(1)]],
+                                         texture2d<float> y1 [[texture(2)]], texture2d<float> uv1 [[texture(3)]],
+                                         texture2d<float> depth [[texture(4)]],
+                                         sampler sampling [[sampler(0)]]) {
+        const float2 uv = float2(in.unit.x, 1 - in.unit.y);
+        const float disparity = relative_disparity(depth, sampling, uv, range);
+        const float dx = 1.5 / float(depth.get_width());
+        // First inverse-warp estimate and one correction. Reduce the shift in
+        // discontinuities where a single depth image cannot recover a hidden surface.
+        const float initial = uv.x + shift * disparity;
+        const float displaced = relative_disparity(depth, sampling, float2(initial, uv.y), range);
+        const float left = relative_disparity(depth, sampling, uv - float2(dx, 0), range);
+        const float right = relative_disparity(depth, sampling, uv + float2(dx, 0), range);
+        const float edge = max(abs(right - left), abs(disparity - displaced));
+        const float border = min(uv.x, 1 - uv.x);
+        const float trust = (1 - smoothstep(0.09, 0.24, edge)) * smoothstep(abs(shift), abs(shift) + 0.025, border);
+        const float2 unit = in.unit + float2(shift * displaced * trust, 0);
+        return insv_colour(view_ray(unit, u), u, gain, y0, uv0, y1, uv1, sampling);
     }
     """
 }

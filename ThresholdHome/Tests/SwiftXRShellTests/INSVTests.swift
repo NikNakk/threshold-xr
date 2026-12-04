@@ -113,28 +113,9 @@ struct INSVTests {
         let calibration = try #require(INSVCalibration(legacy))
         let queue = try #require(device.makeCommandQueue())
         let renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm_srgb)
-        var optionalCache: CVMetalTextureCache?
-        #expect(CVMetalTextureCacheCreate(nil, nil, device, nil, &optionalCache) == kCVReturnSuccess)
-        let cache = try #require(optionalCache)
-        func lens(gray: UInt8) throws -> INSVTexture {
-            var buffer: CVPixelBuffer?
-            let status = CVPixelBufferCreate(nil, 32, 32, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
-                [kCVPixelBufferIOSurfacePropertiesKey as String: [:],
-                 kCVPixelBufferMetalCompatibilityKey as String: true] as CFDictionary, &buffer)
-            #expect(status == kCVReturnSuccess)
-            let image = try #require(buffer)
-            CVPixelBufferLockBaseAddress(image, [])
-            for plane in 0..<2 {
-                let bytes = try #require(CVPixelBufferGetBaseAddressOfPlane(image, plane))
-                memset(bytes, Int32(plane == 0 ? gray : 128),
-                    CVPixelBufferGetBytesPerRowOfPlane(image, plane) * CVPixelBufferGetHeightOfPlane(image, plane))
-            }
-            CVPixelBufferUnlockBaseAddress(image, [])
-            var format: CMVideoFormatDescription?
-            CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &format)
-            return try INSVTexture(buffer: image, format: #require(format), cache: cache)
-        }
-        let pair = try INSVFramePair(front: lens(gray: 40), back: lens(gray: 205), time: 0, skew: 0)
+        let cache = try textureCache(on: device)
+        let pair = try INSVFramePair(front: lens(cache: cache) { _ in 40 },
+                                     back: lens(cache: cache) { _ in 205 }, time: 0, skew: 0)
         let angles: [Float] = [-.pi, 0, .pi / 2]
         let target = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb,
                                                                width: 1, height: 1, mipmapped: false)
@@ -165,6 +146,98 @@ struct INSVTests {
         #expect(levels[0] < 75)
         #expect(levels[1] > 195)
         #expect(levels[2] > levels[0] + 20 && levels[2] < levels[1] - 20)
+    }
+
+    @Test func stereoDepthMovesEyesInOppositeDirectionsAndFallsBackToMono() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let calibration = try #require(INSVCalibration(legacy.replacingOccurrences(of: "_90_", with: "_0_")))
+        let queue = try #require(device.makeCommandQueue())
+        let renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm_srgb, enableStereo: true)
+        let cache = try textureCache(on: device)
+        let gradient = try lens(cache: cache) { UInt8(10 + 7 * $0) }
+        let pair = INSVFramePair(front: gradient, back: gradient, time: 3, skew: 0)
+        let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float,
+            width: 32, height: 32, mipmapped: false)
+        depthDescriptor.usage = .shaderRead
+        depthDescriptor.storageMode = .shared
+        func depthTexture(flat: Bool) throws -> any MTLTexture {
+            let texture = try #require(device.makeTexture(descriptor: depthDescriptor))
+            let row = (0..<32).map { Float16(flat || $0 >= 8 ? 1 : 0) }
+            let values = (0..<32).flatMap { _ in row }
+            values.withUnsafeBytes {
+                texture.replace(region: MTLRegionMake2D(0, 0, 32, 32), mipmapLevel: 0,
+                                withBytes: $0.baseAddress!, bytesPerRow: 64)
+            }
+            return texture
+        }
+        let depth = try depthTexture(flat: false)
+        let flat = try depthTexture(flat: true)
+        let command = try #require(queue.makeCommandBuffer())
+        try renderer.prepare(pair, calibration: calibration, commandBuffer: command)
+        let range = try renderer.prepareStereoDepth(depth, commandBuffer: command)
+        let flatRange = try renderer.prepareStereoDepth(flat, commandBuffer: command)
+        let target = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: 1, height: 1, mipmapped: false)
+        target.usage = .renderTarget
+        target.storageMode = .shared
+        let eyes: [INSVStereoEye?] = [
+            nil,
+            .init(depth: depth, range: range, presentationTime: 3, shift: -0.02),
+            .init(depth: depth, range: range, presentationTime: 3, shift: 0.02),
+            .init(depth: depth, range: range, presentationTime: 2.97, shift: 0.02),
+            .init(depth: flat, range: flatRange, presentationTime: 3, shift: 0.02),
+            .init(depth: depth, range: range, presentationTime: 3, shift: 0),
+        ]
+        let textures = try eyes.map { eye in
+            let output = try #require(device.makeTexture(descriptor: target))
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = output
+            pass.colorAttachments[0].storeAction = .store
+            let encoder = try #require(command.makeRenderCommandEncoder(descriptor: pass))
+            renderer.encode(pair, calibration: calibration,
+                            viewToBody: simd_float3x3(diagonal: SIMD3(1, -1, -1)),
+                            fov: SIMD4(-1, 1, -1, 1), stereo: eye, encoder: encoder)
+            encoder.endEncoding()
+            return output
+        }
+        command.commit()
+        command.waitUntilCompleted()
+        #expect(command.status == .completed)
+        let levels = textures.map { texture in
+            var pixel: UInt32 = 0
+            texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0)
+            return Int(pixel & 255)
+        }
+        #expect(levels[1] < levels[0] && levels[0] < levels[2])
+        #expect(levels[3] == levels[0])
+        #expect(levels[4] == levels[0])
+        #expect(levels[5] == levels[0])
+    }
+
+    private func textureCache(on device: any MTLDevice) throws -> CVMetalTextureCache {
+        var cache: CVMetalTextureCache?
+        #expect(CVMetalTextureCacheCreate(nil, nil, device, nil, &cache) == kCVReturnSuccess)
+        return try #require(cache)
+    }
+
+    private func lens(cache: CVMetalTextureCache, luma: (Int) -> UInt8) throws -> INSVTexture {
+        var buffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(nil, 32, 32, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+            [kCVPixelBufferIOSurfacePropertiesKey as String: [:],
+             kCVPixelBufferMetalCompatibilityKey as String: true] as CFDictionary, &buffer)
+        #expect(status == kCVReturnSuccess)
+        let image = try #require(buffer)
+        CVPixelBufferLockBaseAddress(image, [])
+        defer { CVPixelBufferUnlockBaseAddress(image, []) }
+        let y = try #require(CVPixelBufferGetBaseAddressOfPlane(image, 0)).assumingMemoryBound(to: UInt8.self)
+        let uv = try #require(CVPixelBufferGetBaseAddressOfPlane(image, 1))
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(image, 0)
+        for row in 0..<32 {
+            for x in 0..<32 { y[row * stride + x] = luma(x) }
+        }
+        memset(uv, 128, CVPixelBufferGetBytesPerRowOfPlane(image, 1) * CVPixelBufferGetHeightOfPlane(image, 1))
+        var format: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &format)
+        return try INSVTexture(buffer: image, format: #require(format), cache: cache)
     }
 
     @Test func repairsA1BlankHEVCHeaderFromSPS() throws {

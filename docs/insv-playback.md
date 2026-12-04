@@ -52,6 +52,19 @@ Desktop images were checked for calibration coverage, the horizon and visible di
 
 Rendered comparisons against GyroView and Antigravity Studio, additional original modes, tripod and close-seam footage, deliberate rapid banking and vertical motion, long thermal runs, and PSVR2 at 90/120 Hz remain open. The desktop times are single-output values. They do not establish a headset refresh rate.
 
+## Experimental desktop stereo preview
+
+`--stereo-preview-insv` exports a left/right side-by-side PNG of one perspective view. It takes an explicit Core ML model path. The verified model is Apple's Apache-2.0 [Depth Anything V2 Small Float16 package at revision `cfef6f6f2a70783dedc0bfae40cecbc2052285d3`](https://huggingface.co/apple/coreml-depth-anything-v2-small/tree/cfef6f6f2a70783dedc0bfae40cecbc2052285d3/DepthAnythingV2SmallF16.mlpackage). Model weights are supplied separately.
+
+```sh
+swift run swiftxr-shell --stereo-preview-insv /path/to/original.insv \
+  /path/to/DepthAnythingV2SmallF16.mlpackage /tmp/a1-stereo.png 10 0.02
+```
+
+The last two arguments are seconds into the recording and maximum disparity as a fraction of one eye's image width. The default disparity is 0.02 and the range is 0 through 0.04. At 0, both eyes use the same view for comparison. The model accepts a calibrated 80° horizontal perspective crop rendered directly to a BGRA IOSurface. Core ML predicts relative inverse depth asynchronously for the decoded pair. Metal estimates a robust disparity scale, feathers displacement near depth edges and the viewport boundary, and samples the original fisheyes for both eyes. A stale timestamp or a flat depth estimate produces mono. The app shares input and output images through Core Video and reads pixels back only for PNG export.
+
+On Apple M5, three stereo stills across two original A1 clips took 26.59–29.80 ms per 518 × 392 Core ML prediction and 1.27–1.56 ms to render both 1024 × 775 eyes in Metal. These are desktop still-frame timings and exclude model compilation, model load, file decoding and PNG export. At zero disparity the two output images matched pixel for pixel. A synthetic Metal test also covers eye order and mono fallback for a flat or stale depth map. The prototype uses relative depth and viewport-space disparity with a shared 80° projection. Temporal depth consistency, true disocclusion handling, independent headset projection, and head translation remain future work.
+
 ## Depth-aware rendering extension
 
 `INSVFramePair` carries the two read-only planar GPU sources and their shared presentation time. `INSVMetadata` retains the original calibration variants and raw telemetry. `INSVRenderer` accepts a ray transform, FOV and destination render encoder. A future inference task can use the same projection to render a calibrated rectilinear crop, cubemap face or panorama directly into a Metal texture at its model's input resolution.

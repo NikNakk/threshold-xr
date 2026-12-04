@@ -1222,7 +1222,7 @@ struct SwiftXRShell {
     @MainActor
     static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
-        if let command = args.first, ["--inspect-insv", "--preview-insv", "--benchmark-insv"].contains(command) {
+        if let command = args.first, ["--inspect-insv", "--preview-insv", "--benchmark-insv", "--stereo-preview-insv"].contains(command) {
             do { try await INSVCommand.run(args) }
             catch {
                 fputs("\(error.localizedDescription)\n", stderr)

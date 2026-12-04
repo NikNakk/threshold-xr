@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 enum INSVCommand {
     static func run(_ args: [String]) async throws {
         guard args.count >= 2 else {
-            throw INSVError.invalid("Usage: --inspect-insv FILE or --preview-insv FILE PNG [seconds] [panorama|viewport|seam|off] or --benchmark-insv FILE [seconds]")
+            throw INSVError.invalid("Usage: --inspect-insv FILE or --preview-insv FILE PNG [seconds] [panorama|viewport|seam|off] or --benchmark-insv FILE [seconds] or --stereo-preview-insv FILE MODEL PNG [seconds] [disparity]")
         }
         let url = URL(fileURLWithPath: args[1])
         if args[0] == "--inspect-insv" {
@@ -38,6 +38,22 @@ enum INSVCommand {
             let seconds = args.count > 2 ? Double(args[2]) : source.duration.seconds
             guard let seconds, seconds > 0, seconds.isFinite else { throw INSVError.invalid("Invalid benchmark duration") }
             try await benchmark(source, seconds: seconds)
+            return
+        }
+        if args[0] == "--stereo-preview-insv" {
+            guard (4...6).contains(args.count) else {
+                throw INSVError.invalid("Usage: --stereo-preview-insv FILE MODEL PNG [seconds] [disparity]")
+            }
+            let time = args.count > 4 ? Double(args[4]) : 0
+            let disparity = args.count > 5 ? Float(args[5]) : 0.02
+            guard let time, time.isFinite, (0...source.duration.seconds).contains(time),
+                  let disparity, (0...0.04).contains(disparity) else {
+                throw INSVError.invalid("Preview time must be inside the recording and disparity must be between 0 and 0.04")
+            }
+            if time > 0 { source.seek(to: time) }
+            let frame = try await waitForFrame(source)
+            try await INSVStereoPreview.render(source: source, pair: frame, modelURL: URL(fileURLWithPath: args[2]),
+                                                output: URL(fileURLWithPath: args[3]), disparity: disparity, device: device)
             return
         }
         guard args.count >= 3 else { throw INSVError.invalid("Supply a destination PNG path") }
@@ -130,6 +146,13 @@ enum INSVCommand {
         command.waitUntilCompleted()
         if let error = command.error { throw error }
 
+        try writePNG(texture, destination: destination)
+        print(String(format: "Metal GPU %.3f ms (\(width)×\(height))", (command.gpuEndTime - command.gpuStartTime) * 1000))
+    }
+
+    static func writePNG(_ texture: any MTLTexture, destination: URL) throws {
+        let width = texture.width
+        let height = texture.height
         // PNG export is the only CPU readback. Playback and GPU consumers render to textures.
         var bytes = Data(count: width * height * 4)
         bytes.withUnsafeMutableBytes { data in
@@ -146,6 +169,5 @@ enum INSVCommand {
         else { throw INSVError.invalid("Could not create PNG preview") }
         CGImageDestinationAddImage(output, image, nil)
         guard CGImageDestinationFinalize(output) else { throw INSVError.invalid("Could not write PNG preview") }
-        print(String(format: "Metal GPU %.3f ms (\(width)×\(height))", (command.gpuEndTime - command.gpuStartTime) * 1000))
     }
 }
