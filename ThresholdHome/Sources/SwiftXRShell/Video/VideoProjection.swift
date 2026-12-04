@@ -8,6 +8,7 @@ enum VideoProjectionMode: Int32, CaseIterable, CustomStringConvertible {
     case vr180Equirect = 1
     case vr180Fisheye = 2
     case eac360 = 3
+    case insv = 4
 
     var description: String {
         switch self {
@@ -15,10 +16,12 @@ enum VideoProjectionMode: Int32, CaseIterable, CustomStringConvertible {
         case .vr180Equirect: return "VR180 half-equirectangular"
         case .vr180Fisheye: return "VR180 equidistant fisheye"
         case .eac360: return "YouTube/FFmpeg EAC 360"
+        case .insv: return "A1 360°"
         }
     }
 
     static func resolve(inputPath: String, youtubeEACHint: Bool) -> VideoProjectionMode {
+        if URL(fileURLWithPath: inputPath).pathExtension.lowercased() == "insv" { return .insv }
         let environment = ProcessInfo.processInfo.environment
         let value = environment["SWIFTXR_VIDEO_PROJECTION"]
             ?? environment["GAV_MONADO_PROJECTION"]
@@ -74,6 +77,7 @@ enum VideoStereoLayout: Int32, CaseIterable, CustomStringConvertible {
         projectionMode: VideoProjectionMode,
         displaySize: CGSize
     ) -> VideoStereoLayout {
+        if projectionMode == .insv { return .mono }
         let environment = ProcessInfo.processInfo.environment
         let value = environment["SWIFTXR_VIDEO_STEREO"]
             ?? environment["GAV_MONADO_STEREO"]
@@ -117,17 +121,26 @@ struct VideoProjectionAnchor {
     var forward: SIMD3<Float>
 
     static func from(view: XRView) -> VideoProjectionAnchor {
-        let q = simd_quatf(
-            ix: view.pose.orientation.x,
-            iy: view.pose.orientation.y,
-            iz: view.pose.orientation.z,
-            r: view.pose.orientation.w
-        )
+        let q = orientation(of: view)
         return VideoProjectionAnchor(
             right: simd_normalize(q.act(SIMD3<Float>(1, 0, 0))),
             up: simd_normalize(q.act(SIMD3<Float>(0, 1, 0))),
             forward: simd_normalize(q.act(SIMD3<Float>(0, 0, -1)))
         )
+    }
+
+    static func horizonLevel(left: simd_quatf, right: simd_quatf) -> Self {
+        let head = simd_slerp(left, right, 0.5)
+        let direction = head.act(SIMD3<Float>(0, 0, -1))
+        let up = SIMD3<Float>(0, 1, 0)
+        let flat = SIMD3(direction.x, 0, direction.z)
+        let forward = simd_length_squared(flat) > 1e-6 ? simd_normalize(flat) : SIMD3<Float>(0, 0, -1)
+        return Self(right: simd_cross(forward, up), up: up, forward: forward)
+    }
+
+    static func orientation(of view: XRView) -> simd_quatf {
+        let q = view.pose.orientation
+        return simd_quatf(ix: q.x, iy: q.y, iz: q.z, r: q.w)
     }
 
     mutating func tilt(yawRadians: Float, pitchRadians: Float) {

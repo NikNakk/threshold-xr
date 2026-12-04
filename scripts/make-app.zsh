@@ -110,6 +110,7 @@ if [[ -z ${SKIP_HOME:-} ]]; then
   home_app="$app/Contents/Helpers/$home_name.app"
   mkdir -p "$home_app/Contents/MacOS" "$home_app/Contents/Resources"
   cp "$bin_path/$home_executable" "$home_app/Contents/MacOS/$home_executable"
+  cp "$repo/docs/third-party/GyroView-MIT.txt" "$home_app/Contents/Resources/"
   make_icns "$home_icon_source" "$home_app/Contents/Resources/AppIcon.icns"
   cat > "$home_app/Contents/Info.plist" <<HOMEPLIST
 <?xml version="1.0" encoding="UTF-8"?>

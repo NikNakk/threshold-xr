@@ -92,7 +92,7 @@ final class VideoLibraryModel: ObservableObject {
                     directories.append(.init(path: fullPath, name: name, isDirectory: true))
                 } else {
                     let ext = URL(fileURLWithPath: name).pathExtension.lowercased()
-                    if ["mp4", "m4v", "mov"].contains(ext) {
+                    if ["mp4", "m4v", "mov", "insv"].contains(ext) {
                         files.append(.init(path: fullPath, name: name, isDirectory: false))
                     }
                 }

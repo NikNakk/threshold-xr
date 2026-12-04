@@ -66,6 +66,7 @@ trap 'rm -rf "$staging"' EXIT
 app="$staging/$name.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/$executable"
+cp "${repo:h}/docs/third-party/GyroView-MIT.txt" "$app/Contents/Resources/"
 
 # Build every standard macOS icon size from the checked-in 1024px artwork.
 # Keep intermediates inside staging so failures are cleaned up by the trap.

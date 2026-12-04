@@ -1,4 +1,28 @@
 import AppKit
+import UniformTypeIdentifiers
+
+@MainActor
+private final class VideoDropView: NSView {
+    var onOpen: ((URL) -> Bool)?
+
+    private func videoURL(_ sender: any NSDraggingInfo) -> URL? {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
+        guard let urls = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL],
+              urls.count == 1, let url = urls.first else { return nil }
+        let ext = url.pathExtension.lowercased()
+        guard ext == "insv" || UTType(filenameExtension: ext)?.conforms(to: .movie) == true else { return nil }
+        return url
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        videoURL(sender) == nil ? [] : .copy
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard let url = videoURL(sender) else { return false }
+        return onOpen?(url) ?? false
+    }
+}
 
 struct ShellCompanionStatus: Equatable {
     var foreground: String
@@ -16,6 +40,7 @@ struct ShellCompanionStatus: Equatable {
 final class ShellCompanionWindow: NSWindowController, NSMenuItemValidation {
     enum Action: Int { case home, video, desktop, recenter, stopApp, toggleMouse, showWindow, retryConnection, browser }
     var onAction: ((Action) -> Void)?
+    var onOpenVideo: ((URL) -> Bool)?
     private let foregroundLabel = NSTextField(labelWithString: "Starting…")
     private let detailLabel = NSTextField(labelWithString: "SwiftXR Shell")
     private let runtimeLabel = NSTextField(labelWithString: "")
@@ -52,15 +77,17 @@ final class ShellCompanionWindow: NSWindowController, NSMenuItemValidation {
         stack.alignment = .leading
         stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
-        window.contentView?.addSubview(stack)
-        if let content = window.contentView {
-            NSLayoutConstraint.activate([
-                stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
-                stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
-                stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
-                stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -18),
-            ])
-        }
+        let content = VideoDropView(frame: window.contentView?.bounds ?? .zero)
+        content.onOpen = { [weak self] url in self?.onOpenVideo?(url) ?? false }
+        content.registerForDraggedTypes([.fileURL])
+        window.contentView = content
+        content.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -18),
+        ])
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -88,6 +115,10 @@ final class ShellCompanionWindow: NSWindowController, NSMenuItemValidation {
         let quit = app.addItem(withTitle: "Quit SwiftXR Shell", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApplication.shared
         add(app, to: main)
+        let file = NSMenu(title: "File")
+        let open = file.addItem(withTitle: "Open Video…", action: #selector(openVideo), keyEquivalent: "o")
+        open.target = self
+        add(file, to: main)
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
@@ -141,9 +172,20 @@ final class ShellCompanionWindow: NSWindowController, NSMenuItemValidation {
         else { onAction?(action) }
     }
 
+    @objc private func openVideo() {
+        let picker = NSOpenPanel()
+        picker.allowedContentTypes = [.movie, UTType(filenameExtension: "insv") ?? .data]
+        picker.allowsMultipleSelection = false
+        picker.begin { [weak self, weak picker] result in
+            guard result == .OK, let url = picker?.url else { return }
+            _ = self?.onOpenVideo?(url)
+        }
+    }
+
     @objc private func toggleMouse() { onAction?(.toggleMouse) }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(openVideo) { return status?.canSwitchModes == true }
         guard let action = Action(rawValue: item.tag) else { return true }
         switch action {
         case .home: return status?.canGoHome == true

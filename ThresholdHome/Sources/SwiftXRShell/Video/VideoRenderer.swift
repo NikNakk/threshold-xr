@@ -75,6 +75,7 @@ final class VideoRenderer {
     private let immersivePipelineState: any MTLRenderPipelineState
     private let samplerState: any MTLSamplerState
     private let vertexBuffer: any MTLBuffer
+    private let insvRenderer: INSVRenderer?
     private var anchor: VideoProjectionAnchor?
     private var stageGeneration: UInt64?
 
@@ -88,6 +89,7 @@ final class VideoRenderer {
         self.geometry = VideoSurfaceGeometry(displaySize: displaySize)
         self.projectionMode = projectionMode
         self.stereoLayout = stereoLayout
+        self.insvRenderer = projectionMode == .insv ? try INSVRenderer(device: device, pixelFormat: swapchain.pixelFormat) : nil
 
         let library = try device.makeLibrary(source: Self.shaderSource, options: nil)
         guard let flatVertex = library.makeFunction(name: "flat_video_vertex") else {
@@ -155,7 +157,7 @@ final class VideoRenderer {
     }
 
     func setProjectionMode(_ mode: VideoProjectionMode) {
-        guard mode != projectionMode else { return }
+        guard mode != projectionMode, mode != .insv, projectionMode != .insv else { return }
         projectionMode = mode
         if mode == .flat || mode == .eac360 {
             stereoLayout = .mono
@@ -166,7 +168,7 @@ final class VideoRenderer {
     }
 
     func setStereoLayout(_ layout: VideoStereoLayout) {
-        guard layout != stereoLayout else { return }
+        guard layout != stereoLayout, projectionMode != .insv else { return }
         stereoLayout = layout
     }
 
@@ -182,6 +184,10 @@ final class VideoRenderer {
         frame: XRFrame,
         swapchainTexture: any MTLTexture,
         videoTexture: (any MTLTexture)?,
+        insvFrame: INSVFramePair? = nil,
+        calibration: INSVCalibration? = nil,
+        bodyRotation: simd_quatf = INSVMotion.identity,
+        showSeams: Bool = false,
         commandBuffer: any MTLCommandBuffer
     ) throws {
         guard frame.views.count >= 2 else { return }
@@ -196,9 +202,15 @@ final class VideoRenderer {
         if projectionMode != .flat,
            anchor == nil,
            frame.trackingState.orientationValid {
-            anchor = .from(view: frame.views[0])
+            anchor = projectionMode == .insv
+                ? .horizonLevel(left: VideoProjectionAnchor.orientation(of: frame.views[0]),
+                                right: VideoProjectionAnchor.orientation(of: frame.views[1]))
+                : .from(view: frame.views[0])
         }
 
+        if let insvRenderer, let insvFrame, let calibration {
+            try insvRenderer.prepare(insvFrame, calibration: calibration, commandBuffer: commandBuffer)
+        }
         for eye in 0..<2 {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = swapchainTexture
@@ -206,7 +218,7 @@ final class VideoRenderer {
             pass.colorAttachments[0].level = 0
             pass.colorAttachments[0].loadAction = .clear
             pass.colorAttachments[0].storeAction = .store
-            pass.colorAttachments[0].clearColor = videoTexture == nil
+            pass.colorAttachments[0].clearColor = videoTexture == nil && insvFrame == nil
                 ? MTLClearColor(red: 0.16, green: 0.0, blue: 0.10, alpha: 1)
                 : MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
 
@@ -225,7 +237,16 @@ final class VideoRenderer {
                 )
             )
 
-            if let videoTexture {
+            if let insvRenderer, let pair = insvFrame, let calibration, let anchor {
+                let view = frame.views[eye]
+                let viewToWorld = simd_float3x3(VideoProjectionAnchor.orientation(of: view))
+                let worldToUpright = simd_transpose(simd_float3x3(columns: (anchor.right, -anchor.up, anchor.forward)))
+                let viewToBody = simd_float3x3(bodyRotation) * worldToUpright * viewToWorld
+                let fov = view.fov
+                insvRenderer.encode(pair, calibration: calibration, viewToBody: viewToBody,
+                    fov: SIMD4(tan(fov.angleLeft), tan(fov.angleRight), tan(fov.angleDown), tan(fov.angleUp)),
+                    showSeams: showSeams, encoder: encoder)
+            } else if let videoTexture {
                 encoder.setCullMode(.none)
                 encoder.setFragmentTexture(videoTexture, index: 0)
                 encoder.setFragmentSamplerState(samplerState, index: 0)
@@ -243,6 +264,9 @@ final class VideoRenderer {
                 }
             }
             encoder.endEncoding()
+        }
+        if let insvFrame {
+            commandBuffer.addCompletedHandler { _ in withExtendedLifetime(insvFrame) {} }
         }
     }
 

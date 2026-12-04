@@ -10,6 +10,8 @@ enum VideoControlCommand {
     case recenter
     case setProjection(VideoProjectionMode)
     case setStereoLayout(VideoStereoLayout)
+    case setStabilization(INSVStabilization)
+    case toggleINSVSeamOverlay
     case showFiles
     case showYouTube
     case home
@@ -26,6 +28,9 @@ final class VideoControlsModel: ObservableObject {
     @Published var stereoLayout: VideoStereoLayout
     @Published var spatialAudioEnabled = false
     @Published var isScrubbing = false
+    @Published var insvModes: [INSVStabilization] = []
+    @Published var insvStabilization: INSVStabilization = .off
+    @Published var insvSeamOverlay = false
 
     var commandHandler: ((VideoControlCommand) -> Void)?
 
@@ -160,27 +165,42 @@ struct VideoControlsView: View {
                 }
                 .buttonStyle(.bordered)
 
-                HStack(spacing: 11) {
-                    Text("Projection")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.68))
-                        .frame(width: 92, alignment: .leading)
-                    projectionButton("Flat", .flat)
-                    projectionButton("VR180", .vr180Equirect)
-                    projectionButton("Fisheye", .vr180Fisheye)
-                    projectionButton("EAC360", .eac360)
-                    Spacer()
-                }
+                if model.projectionMode == .insv {
+                    HStack(spacing: 11) {
+                        Text("Stabilization")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.68))
+                        ForEach(model.insvModes, id: \.self) { mode in
+                            Button(mode.rawValue) { model.send(.setStabilization(mode)) }
+                                .tint(model.insvStabilization == mode ? .accentColor : .gray)
+                        }
+                        Spacer()
+                        Button(model.insvSeamOverlay ? "Hide Seam" : "Show Seam") { model.send(.toggleINSVSeamOverlay) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                } else {
+                    HStack(spacing: 11) {
+                        Text("Projection")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.68))
+                            .frame(width: 92, alignment: .leading)
+                        projectionButton("Flat", .flat)
+                        projectionButton("VR180", .vr180Equirect)
+                        projectionButton("Fisheye", .vr180Fisheye)
+                        projectionButton("EAC360", .eac360)
+                        Spacer()
+                    }
 
-                HStack(spacing: 11) {
-                    Text("Stereo")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.68))
-                        .frame(width: 92, alignment: .leading)
-                    stereoButton(.mono)
-                    stereoButton(.sideBySide)
-                    stereoButton(.topBottom)
-                    Spacer()
+                    HStack(spacing: 11) {
+                        Text("Stereo")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.68))
+                            .frame(width: 92, alignment: .leading)
+                        stereoButton(.mono)
+                        stereoButton(.sideBySide)
+                        stereoButton(.topBottom)
+                        Spacer()
+                    }
                 }
             }
             .foregroundStyle(.white)

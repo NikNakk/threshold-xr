@@ -638,6 +638,14 @@ final class AppModel {
         }
     }
 
+    func openVideoInHome(_ url: URL) -> Bool {
+        guard homeStatus?.canSwitchModes == true, homeClient.openVideo(url) else {
+            record(.warning, "Threshold Home could not open the video.")
+            return false
+        }
+        return true
+    }
+
     // MARK: Activity log
 
     func record(_ level: ActivityEntry.Level, _ message: String) {

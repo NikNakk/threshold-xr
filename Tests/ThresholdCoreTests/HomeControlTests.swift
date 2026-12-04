@@ -68,7 +68,10 @@ struct HomeControlTests {
     @Test func clientReceivesStatusAndServerReceivesCommands() async throws {
         let url = socketURL()
         let received = Box<[HomeCommand]>([])
-        let server = HomeControlServer(socketURL: url) { received.value.append($0) }
+        let opened = Box<URL?>(nil)
+        let server = HomeControlServer(socketURL: url, onOpenVideo: { opened.value = $0 }) {
+            received.value.append($0)
+        }
         try server.start()
         defer { server.stop() }
         server.publish(sampleStatus())
@@ -89,6 +92,10 @@ struct HomeControlTests {
         #expect(client.send(.video))
         #expect(client.send(.recenter))
         #expect(await eventually { received.value == [.video, .recenter] })
+        let original = URL(fileURLWithPath: "/Volumes/Media/A1 original.insv")
+        #expect(client.openVideo(original))
+        #expect(await eventually { opened.value == original })
+        #expect(!client.openVideo(URL(string: "https://example.com/clip.insv")!))
         client.disconnect()
     }
 
