@@ -88,6 +88,21 @@ The atlas is camera-fixed. Longitude increases to the right, the top points up a
 
 On the M5 release build, 12 consecutive A1 frames took 2.00 s of offline processing after model load and the initial seek. Each atlas had full coverage. The mean overlap error dropped from about 0.192 to 0.112 in the fit's relative units. The compressed depth and confidence blocks occupied 5.03 MiB in total, about 0.42 MiB per frame on this clip. A stride-two run on a second clip produced and decoded three frames through end of file. The cache test also decoded every block in reverse order and checked dimensions, finite values and coverage.
 
+## Desktop comparison from cached DA360 disparity
+
+`ThresholdHome/Tools/DepthPreview/compare.py` produces a synchronized, three-row video with mono, raw cached-depth stereo, and stabilized cached-depth stereo, in that order. Each row has the left and right eye views side by side. It also writes a standalone stabilized side-by-side video and a metrics JSON file. This desktop tool uses Python with NumPy and OpenCV, FFmpeg on the path, and the existing `swiftxr-shell` executable. It doesn't run model inference.
+
+```sh
+python ThresholdHome/Tools/DepthPreview/compare.py a1-raw-disparity.npz /tmp/a1-depth-review \
+  --recording original.insv --shell /path/to/swiftxr-shell --yaw -15 --strength 0.02
+```
+
+The input NPZ contains a `float32` `disparity` array shaped `[frame, height, width]` with positive relative inverse range in camera-fixed equirectangular coordinates, and a matching `pts_seconds` array of evenly spaced video timestamps. The tool verifies the PTS returned by the native decoder. Use a cache generated from this exact recording. For testing with already decoded RGB, supply `--rgb-directory` with camera-fixed PNG panoramas and a `frames.json` list of objects containing `name` and `pts_seconds`.
+
+The two stereo rows share the same fixed clip disparity range, virtual baseline, edge rejection, and conservative reduction in likely sky or water. The stabilized row multiplies each map by a bounded gain estimated from textured non-blue regions with consistent forward and backward optical flow. An offline temporal filter removes rapid changes in that gain while preserving its slower trend. The metrics show both the estimated terrain scale steps and the disparity residual across all accepted image tracks. Both may include genuine scene motion. The preview reprojects the decoded panorama at a fixed perspective heading. Headset rendering from the cache and comfort testing remain separate work.
+
+On the two public A1 excerpts, the 95th-percentile estimated terrain scale step fell from 3.72% to 0.45% over 60 coastal frames and from 4.86% to 0.42% over 44 terrace frames. The corresponding tracked disparity change fell from 2.12% to 1.54% and from 3.31% to 1.93% of the fixed clip span. These short clips measure changes around tracked image features.
+
 ## Depth-aware rendering extension
 
 `INSVFramePair` carries the two read-only planar GPU sources and their shared presentation time. `INSVMetadata` retains the original calibration variants and raw telemetry. `INSVRenderer` accepts a ray transform, FOV and destination render encoder. The desktop and offline prototypes use this projection to render calibrated rectilinear crops into Metal textures at the model's input resolution.
