@@ -1,0 +1,66 @@
+# Native Antigravity A1 playback
+
+In Threshold XR, choose **Open Video…** in the Threshold Home panel or drop the original `.insv` on that panel while Home is connected. In the headset, open **Video → Files**. In the standalone Shell, use **File → Open Video…** (⌘O) or drop the recording on the desktop status window. Playback uses the existing OpenXR session, volume and seeking controls. Recenter establishes a level heading from both predicted eye orientations. The right stick adjusts playback orientation.
+
+The first supported layout is a single Antigravity A1 file with two square HEVC tracks and valid embedded lens calibration. The original name is optional. Lens order comes from metadata field 80, with the first video track used as lens 0 when the field is absent. Split `_00_`/`_10_` companions, packed proxies, recordings trimmed by the camera app, and other camera models are outside the current playback support. The inspector can still list metadata for other recordings that have a valid trailer.
+
+When A1 motion metadata is usable, playback starts in **Horizon** mode. **Off** shows the camera's recorded tilt, **Stabilized** follows the drone's orientation with a 1.5-second smoothing time constant, and **Direction Lock** holds the initial heading and horizon. **Show Seam** highlights the overlap in orange. Motion correction rotates the sampled imagery in recording space. The headset continues to track its own orientation. Recenter and manual view orientation apply in every mode.
+
+## Implementation
+
+| Layer | Implementation |
+| --- | --- |
+| Container | AVFoundation enumerates and reads compressed media tracks. An independent random-access reader handles indexed and contiguous V3 trailers, bounded protobuf fields, and raw record byte ranges. Indexed records may be padded. No assumption about 128 KiB or 256 KiB alignment is needed. |
+| Camera information | Embedded legacy, polynomial and unified Mei calibration layouts are parsed into separate lens parameters. Legacy v1 is preferred when present, following GyroView's far-field comparison. Mei v6 currently draws the five radial terms and first tangential pair. Other original and current calibration fields remain accessible in the info record. |
+| Decode and timing | VideoToolbox requires hardware acceleration. The A1 can carry profile zero in its `hvcC` header. The decoder configuration is repaired from the SPS and the compressed samples are associated with the repaired description while sharing their original block buffers. The decoder queue aligns lens presentation timestamps within 45% of a frame, capped at 12 ms. Older unmatched lens frames and pairs superseded during catch-up are dropped. |
+| Clock | An audio-only AVPlayer composition drives the clock when audio is present. Silent clips use a monotonic host clock. A new seek generation releases and rebuilds the two readers, starts from preceding sync samples and clears the displayed pair. When video falls behind, the clock holds while the decoder catches up. |
+| Textures | An IOSurface-backed CVPixelBuffer per lens feeds Metal luma and interleaved chroma views. The shader expands full or video range and converts the YCbCr matrix, transfer and primaries before blending in linear light. Output targets SDR. HLG and PQ have an SDR rolloff. |
+| Projection | Each eye draws a full-screen triangle directly into its existing swapchain slice. The shader builds rays from that eye's FOV and predicted orientation. Both eyes sample from a shared virtual centre. No OpenXR eye translations enter projection. Overlap weights combine calibrated lens angle and valid image area. A small GPU pass samples 64 seam directions once per pair and estimates a bounded, smoothed luminance match. |
+| Motion | A1 raw 20-byte IMU samples have capture-clock timestamps in microseconds and offset-binary sensor channels. The measured A1 sensor-to-body axes are `(-z, -x, y)`. Integration uses gyroscope rate, bias estimation from the calmest half-second, gravity correction, the recorded gyro offset subtracted from IMU timestamps, and quaternion interpolation. Orientation is sampled at mid-exposure when a matching exposure exists. The track PTS clock remains usable when the exposure timeline is incomplete. |
+| Telemetry | GPS and unknown payloads can be read through the original file's `INSVRecord` byte ranges. The capture origin, rolling-shutter duration, gyro offset and raw records remain accessible for reconstruction. Drone-specific attitude, altitude and other unclassified payloads have not been assigned a schema. |
+
+The native path uses Apple frameworks. The current movie demuxer exposes both video tracks on the tested A1 originals. Other firmware may require reading ISO BMFF sample tables directly while keeping the VideoToolbox interface. Sample pairing is qualified for the A1 recordings' non-reordered HEVC. Reordered streams, unusual edit lists, additional sensors and track changes need their own samples. The stitch does not yet apply a camera-specific drone mask, resolve nearby parallax, or correct rolling shutter. Sustained acceleration can bias the gravity estimate. The observed 21.274 ms sensor readout is available in the trailer for subsequent testing.
+
+## Diagnostic commands
+
+Use the usual Threshold XR build with the local SwiftXR dependency and OpenXR loader. These commands run without creating an OpenXR session.
+
+```sh
+swift run swiftxr-shell --inspect-insv /path/to/original.insv
+swift run swiftxr-shell --preview-insv /path/to/original.insv /tmp/a1.png 10 viewport
+swift run swiftxr-shell --preview-insv /path/to/original.insv /tmp/a1-seam.png 10 seam
+THRESHOLD_INSV_DIAGNOSTICS=1 swift run swiftxr-shell --benchmark-insv /path/to/original.insv 60
+swift test --filter INSVTests
+```
+
+Preview modes are `viewport`, `panorama` (default), `seam`, and `off`. The preview path renders the same shader into a Metal target and reads back only the final PNG. The decode benchmark runs against the playback clock and reports distinct presented pairs and dropped frames. Decode fps is calculated over time spent in each track's VideoToolbox decode calls. It excludes input I/O, headset rendering and pacing.
+
+In immersive playback, set `THRESHOLD_INSV_DIAGNOSTICS=1` in the Shell's launch environment for periodic CPU use, peak RSS, thermal state, decoded and dropped lens frames, pair skew, per-pair texture view counts, Metal command-buffer execution time, OpenXR frame time including its wait, and skipped predicted display periods. Skipped predictions are an application-side indicator. Confirm compositor deadlines with Monado's runtime metrics.
+
+## Measurements and coverage
+
+Desktop measurements were taken on Apple M5. Files were read from temporary local storage. The footage came from [Antigravity's public contest samples](https://drive.google.com/drive/folders/1i3AQe8V2mjEYg8FXYBrAmgNChEwODURr), and the 76.84-second original is also described in [Rodrigo Polo's analysis](https://rodrigopolo.com/2026/03/04/antigravity-a1-footage-analysis/).
+
+| Test | Observed result |
+| --- | --- |
+| 76.84 s A1 landscape/flight clip | Two 3840 × 3840 HEVC Main tracks, 29.97 fps, 8-bit full-range BT.709, no audio. Hardware decode on both tracks. 2,303 distinct pairs delivered in 76.84 s with zero skipped pairs or measured lens skew. VideoToolbox call throughput was 159.6 and 168.2 fps per track. The decode-only process peaked at 67.0 MiB RSS, excluding memory attributed separately to system services and IOSurfaces. |
+| 39.47 s A1 flight clip | Same lens dimensions, bit depth and frame rate. A paused seek to 20 s rendered the viewport at PTS 19.986633 s with zero measured lens skew. The 1280 × 720 Metal pass including seam gain measurement took 1.54 ms in this one-shot preview. |
+| End seek on the first A1 clip | Seeking to 76.843433 s rendered the final pair at PTS 76.810067 s. The 1920 × 960 panorama with seam overlay and gain measurement took 3.11 ms in a one-shot preview. |
+| Generated 512 × 512 per-lens HEVC Main 10 + AAC | Both hardware decoders opened. An audio-clocked 2.8 s run delivered 84 pairs with zero skipped pairs inside the presented span. |
+
+Desktop images were checked for calibration coverage, the horizon and visible distant-landscape stitching. The two real inputs cover the same camera mode. A comparison with the pinned GyroView inspector agreed on the container boundaries, record locations, calibration choice and lens order. The integrated gravity direction at track times 0, 5, 10, 15, 20, 25, 30, 35 and 39 s differed from GyroView by at most 0.032° across the two clips. That comparison isolates quaternion integration at the same times, before exposure and row correction.
+
+Rendered comparisons against GyroView and Antigravity Studio, additional original modes, tripod and close-seam footage, deliberate rapid banking and vertical motion, long thermal runs, and PSVR2 at 90/120 Hz remain open. The desktop times are single-output values. They do not establish a headset refresh rate.
+
+## Depth-aware rendering extension
+
+`INSVFramePair` carries the two read-only planar GPU sources and their shared presentation time. `INSVMetadata` retains the original calibration variants and raw telemetry. `INSVRenderer` accepts a ray transform, FOV and destination render encoder. A future inference task can use the same projection to render a calibrated rectilinear crop, cubemap face or panorama directly into a Metal texture at its model's input resolution.
+
+Schedule Core ML inference asynchronously and bound how many video frames it retains. Associate every result with its source presentation timestamp and seek generation. Include projection, metric scale or relative-depth normalization, and a confidence texture in the result. Upload or share the resulting depth into GPU-resident textures and discard stale inference after seeks. An optional cache can key depth by recording fingerprint, PTS, projection version and model version.
+
+For stereo and limited 6DoF, intersect each eye's rays with the matched depth surface using a configurable virtual baseline and clamped head translation around the common centre. Sample the original calibrated fisheye textures for colour. Use confidence, occlusion tests and conservative filling to fall back to the monoscopic path near disocclusions or when depth is missing. Preserve the existing independent per-eye FOV, predicted orientation and compositor submission. Temporal depth consistency is required before enabling noticeable parallax by default.
+
+## Upstream attribution
+
+- [GyroView at `4c940be60c5d12433d795bce1f0ba4f4e077d20c`](https://github.com/bubo-squared/GyroView/tree/4c940be60c5d12433d795bce1f0ba4f4e077d20c), copyright 2026 Bubo². The trailer and calibration layouts, lens pose equations, SPS profile recovery, and A1 gyro conventions were adapted from the MIT-licensed core, shaders and design notes. See the [retained MIT licence](third-party/GyroView-MIT.txt). The separate insta360py fixtures carry [ReignBock's MIT licence](https://github.com/bubo-squared/GyroView/blob/4c940be60c5d12433d795bce1f0ba4f4e077d20c/test/fixtures/thirdparty/insta360py/LICENSE.insta360py). Those fixtures and the browser bundle components (Three.js MIT and Mediabunny MPL-2.0 in [upstream's bundle notice](https://github.com/bubo-squared/GyroView/blob/4c940be60c5d12433d795bce1f0ba4f4e077d20c/apps/library/thirdPartyNotice.ts)) are outside the port. [Upstream licence](https://github.com/bubo-squared/GyroView/blob/4c940be60c5d12433d795bce1f0ba4f4e077d20c/LICENSE) · [Live player](https://insv-player.com/).
+- [insta360-rs at `c238bd9f2d2fad8af6a8df5d5e5455bc1950f193`](https://github.com/OpenSpeleo/insta360-rs/tree/c238bd9f2d2fad8af6a8df5d5e5455bc1950f193) was consulted for ISO BMFF and INSV layout, field 80, and preservation of raw telemetry. The Rust code is [Apache-2.0](https://github.com/OpenSpeleo/insta360-rs/blob/c238bd9f2d2fad8af6a8df5d5e5455bc1950f193/LICENSE.md). [Its NOTICE](https://github.com/OpenSpeleo/insta360-rs/blob/c238bd9f2d2fad8af6a8df5d5e5455bc1950f193/NOTICE.md) declares separate vendor terms for the SDK/Studio data crates. No Rust code, data crates, SDK/Studio assets or their models are distributed with Threshold Home.

@@ -57,24 +57,48 @@ struct INSVMotion: Sendable {
             return fromBody.act(a1IMUToBody((raw - 32768) * scale))
         }
 
-        // Bootstrap tilt and gyro bias from quiet samples near the beginning of the recording.
         let accelScale = Float(accelRange) / 32768
         let gyroScale = Float(gyroRange) * .pi / (180 * 32768)
         let down = SIMD3<Float>(0, 1, 0)
+        let sampleCount = bytes.count / 20
+        let firstStamp: UInt64 = bytes.insvLE(0)
+        let lastStamp: UInt64 = bytes.insvLE(bytes.count - 20)
+        let averageStep = seconds(lastStamp, from: firstStamp) / Double(sampleCount - 1)
+        let window = (0.0001...0.02).contains(averageStep)
+            ? min(sampleCount, Int((0.5 / averageStep).rounded())) : min(sampleCount, 500)
+        // Find the calmest half-second. The clip can start in flight or with the drone held.
         var gravity = SIMD3<Float>.zero
-        var bias = SIMD3<Float>.zero
-        var resting: Float = 0
-        for i in stride(from: 0, to: min(bytes.count, 20_000), by: 20) {
-            let acceleration = vector(i + 8, scale: accelScale)
-            let rotation = vector(i + 14, scale: gyroScale)
-            if (0.9...1.1).contains(simd_length(acceleration)), simd_length(rotation) < 0.035 {
-                gravity -= simd_normalize(acceleration)
-                bias += rotation
-                resting += 1
+        var gravitySamples: Float = 0
+        var windowSpeed = 0.0
+        var lowestSpeed = Double.infinity
+        var slowestEnd = window - 1
+        var speeds = Array(repeating: 0.0, count: window)
+        for index in 0..<sampleCount {
+            if index.isMultiple(of: 1024) { try Task.checkCancellation() }
+            let sample = index * 20
+            let time = seconds(bytes.insvLE(sample), from: firstStamp)
+            if (0...0.5).contains(time) {
+                gravity -= vector(sample + 8, scale: accelScale)
+                gravitySamples += 1
+            }
+            let slot = index % window
+            let speed = Double(simd_length(vector(sample + 14, scale: gyroScale)))
+            windowSpeed += speed - speeds[slot]
+            speeds[slot] = speed
+            if index >= window - 1, windowSpeed < lowestSpeed {
+                lowestSpeed = windowSpeed
+                slowestEnd = index
             }
         }
-        if resting >= 20 { bias /= resting } else { bias = .zero }
-        var orientation = simd_length(gravity) > 1 ? simd_quatf(from: simd_normalize(gravity), to: down) : identity
+        var bias = SIMD3<Float>.zero
+        for index in (slowestEnd - window + 1)...slowestEnd {
+            bias += vector(index * 20 + 14, scale: gyroScale)
+        }
+        bias /= Float(window)
+        if simd_length(bias) > 0.02 { bias = .zero }
+        gravity /= max(1, gravitySamples)
+        var orientation = (0.9...1.1).contains(simd_length(gravity))
+            ? simd_quatf(from: simd_normalize(gravity), to: down) : identity
         var smooth = orientation
         var lastTime = -Double.infinity
         var lastRate = SIMD3<Float>.zero
@@ -82,13 +106,13 @@ struct INSVMotion: Sendable {
         poses.reserveCapacity(bytes.count / 20)
         for i in stride(from: 0, to: bytes.count, by: 20) {
             if i.isMultiple(of: 20_480) { try Task.checkCancellation() }
-            let time = firstVideoTime + seconds(bytes.insvLE(i), from: origin) + offset
+            let time = firstVideoTime + seconds(bytes.insvLE(i), from: origin) - offset
             guard time > lastTime, time >= firstVideoTime - 120, time <= duration + 120 else { continue }
             let step = Float(lastTime.isFinite ? min(time - lastTime, 0.05) : 0)
             let acceleration = vector(i + 8, scale: accelScale)
             var rate = lastRate
             if (0.9...1.1).contains(simd_length(acceleration)) {
-                rate += 0.5 * simd_cross(-simd_normalize(acceleration), orientation.inverse.act(down))
+                rate += 0.2 * simd_cross(-simd_normalize(acceleration), orientation.inverse.act(down))
             }
             let speed = simd_length(rate)
             if speed > 0, step > 0 {

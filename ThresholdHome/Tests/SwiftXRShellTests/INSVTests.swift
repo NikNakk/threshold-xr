@@ -96,6 +96,18 @@ struct INSVTests {
         #expect(simd_distance(motion.interpolated(at: 2).attitude.act(forward), turn.act(forward)) < 1e-5)
     }
 
+    @Test func timestampsRawGyroEarlierByTheRecordedOffset() throws {
+        let url = try writeTrailer(indexed: false, withMotion: true)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let metadata = try INSVMetadata.open(url)
+        let integrated = try INSVMotion.read(metadata, firstVideoTime: 0, frameInterval: 1.0 / 30, duration: 1)
+        let motion = try #require(integrated)
+        #expect(motion.poses.count == 2)
+        #expect(abs(motion.poses[0].time - 0.0063) < 1e-8)
+        #expect(abs(motion.poses[1].time - 0.0073) < 1e-8)
+        #expect(simd_distance(motion.poses[0].attitude.act(SIMD3(0, 1, 0)), SIMD3(0, 1, 0)) < 1e-5)
+    }
+
     @Test func projectsBothLensCentresAndFeathersTheirOverlap() throws {
         guard let device = MTLCreateSystemDefaultDevice() else { return } // Headless jobs have no Metal device.
         let calibration = try #require(INSVCalibration(legacy))
@@ -168,12 +180,20 @@ struct INSVTests {
         #expect(INSVHEVC.repairConfiguration(Data(config.dropLast())) == nil)
     }
 
-    private func writeTrailer(indexed: Bool, badIndex: Bool = false) throws -> URL {
+    private func writeTrailer(indexed: Bool, badIndex: Bool = false, withMotion: Bool = false) throws -> URL {
         var info = Data([0x12, 14])
         info.append(contentsOf: "Antigravity A1".utf8)
         info.append(contentsOf: [0x2a, UInt8(legacy.utf8.count)])
         info.append(contentsOf: legacy.utf8)
         info.append(contentsOf: [0x80, 0x05, 0x02]) // protobuf field 80, value 2
+        if withMotion {
+            info.append(contentsOf: [0xc0, 0x01, 0x00]) // Capture origin is zero.
+            info.append(contentsOf: [0xe1, 0x01]) // Fixed64 gyro offset in milliseconds.
+            var offset = 3.7.bitPattern.littleEndian
+            withUnsafeBytes(of: &offset) { info.append(contentsOf: $0) }
+            info.append(contentsOf: [0xe8, 0x01, 1, 0xf0, 0x03, 1]) // Has offset and raw gyro.
+            info.append(contentsOf: [0x8a, 0x04, 5, 8, 32, 16, 0xd0, 0x0f]) // 32 g and 2000 dps.
+        }
         var payload = Data()
         if indexed {
             payload.append(info)
@@ -192,6 +212,18 @@ struct INSVTests {
             append32(UInt32(info.count), to: &payload)
             payload.append(contentsOf: [1, 2, 3, 0, 7])
             append32(3, to: &payload)
+            if withMotion {
+                for stamp in [UInt64(10_000), UInt64(11_000)] {
+                    var sampleTime = stamp.littleEndian
+                    withUnsafeBytes(of: &sampleTime) { payload.append(contentsOf: $0) }
+                    for axis in [32768, 33792, 32768, 32768, 32768, 32768] {
+                        var value = UInt16(axis).littleEndian
+                        withUnsafeBytes(of: &value) { payload.append(contentsOf: $0) }
+                    }
+                }
+                payload.append(contentsOf: [0, 3])
+                append32(40, to: &payload)
+            }
         }
         payload.append(Data(repeating: 0, count: 32))
         append32(UInt32(payload.count + 40), to: &payload)
