@@ -65,9 +65,32 @@ The last two arguments are seconds into the recording and maximum disparity as a
 
 On Apple M5, three stereo stills across two original A1 clips took 26.59–29.80 ms per 518 × 392 Core ML prediction and 1.27–1.56 ms to render both 1024 × 775 eyes in Metal. These are desktop still-frame timings and exclude model compilation, model load, file decoding and PNG export. At zero disparity the two output images matched pixel for pixel. A synthetic Metal test also covers eye order and mono fallback for a flat or stale depth map. The prototype uses relative depth and viewport-space disparity with a shared 80° projection. Temporal depth consistency, true disocclusion handling, independent headset projection, and head translation remain future work.
 
+## Offline spherical depth prototype
+
+Generate a sidecar from an original A1 recording and the same Depth Anything V2 Small Core ML model used by the desktop stereo preview. This command runs without a headset.
+
+```sh
+swift run -c release swiftxr-shell --generate-spherical-depth-insv \
+  /path/to/original.insv /path/to/DepthAnythingV2SmallF16.mlpackage /path/to/a1.insvdepth 10 12 1
+```
+
+The optional arguments are start time in seconds, number of frames (or `all` to continue to end of file), and source-frame stride. Defaults are zero, one frame, and stride one. The parent directory must already exist. The destination directory is published only after processing the selected range up to end of file and it must be new.
+
+Metal samples the six overlapping perspective views directly from each synchronized fisheye pair. The offline command uses the CPU and Neural Engine Core ML configuration. Adjacent views are fit jointly over their shared directions to reduce scale and offset disagreement, then blended into a 1024 × 512 equirectangular atlas. The CPU reads the six predicted maps for the alignment and atlas assembly. The recorded RGB pixels stay on the native texture path. This is a small global affine fit inspired by the overlapping perspective method in [360MonoDepth](https://openaccess.thecvf.com/content/CVPR2022/html/Rey-Area_360MonoDepth_High-Resolution_360deg_Monocular_Depth_Estimation_CVPR_2022_paper.html).
+
+Each sidecar contains:
+
+- `manifest.json` with the format version, original recording and model SHA-256 fingerprints, atlas projection and its camera-space quaternion, requested stride, and actual synchronized PTS for each frame.
+- `depth.f16.lzfse` and `confidence.u8.lzfse` with separately compressed, row-major frame blocks. Use the manifest's byte offsets and lengths for random access. A decoded depth block is little-endian Float16 relative inverse range, and a decoded confidence block is one byte per pixel based on view support and agreement.
+- `preview-depth.png` and `preview-confidence.png` with the first frame shown as grayscale. Lighter depth pixels represent nearer estimates. Confidence zero marks unusable depth.
+
+The atlas is camera-fixed. Longitude increases to the right, the top points up and the centre is the camera's forward direction. Consumers should transform their stabilized camera ray through the inverse of `atlasToCameraQuaternionXYZW` before indexing the atlas. Relative depth is normalized per frame. The current sidecar cannot guarantee temporally stable stereo or metric depth. Broad sky and water regions can retain visible face transitions. Confidence is a blending heuristic, and the headset renderer does not yet consume this sidecar.
+
+On the M5 release build, 12 consecutive A1 frames took 2.00 s of offline processing after model load and the initial seek. Each atlas had full coverage. The mean overlap error dropped from about 0.192 to 0.112 in the fit's relative units. The compressed depth and confidence blocks occupied 5.03 MiB in total, about 0.42 MiB per frame on this clip. A stride-two run on a second clip produced and decoded three frames through end of file. The cache test also decoded every block in reverse order and checked dimensions, finite values and coverage.
+
 ## Depth-aware rendering extension
 
-`INSVFramePair` carries the two read-only planar GPU sources and their shared presentation time. `INSVMetadata` retains the original calibration variants and raw telemetry. `INSVRenderer` accepts a ray transform, FOV and destination render encoder. A future inference task can use the same projection to render a calibrated rectilinear crop, cubemap face or panorama directly into a Metal texture at its model's input resolution.
+`INSVFramePair` carries the two read-only planar GPU sources and their shared presentation time. `INSVMetadata` retains the original calibration variants and raw telemetry. `INSVRenderer` accepts a ray transform, FOV and destination render encoder. The desktop and offline prototypes use this projection to render calibrated rectilinear crops into Metal textures at the model's input resolution.
 
 Schedule Core ML inference asynchronously and bound how many video frames it retains. Associate every result with its source presentation timestamp and seek generation. Include projection, metric scale or relative-depth normalization, and a confidence texture in the result. Upload or share the resulting depth into GPU-resident textures and discard stale inference after seeks. An optional cache can key depth by recording fingerprint, PTS, projection version and model version.
 

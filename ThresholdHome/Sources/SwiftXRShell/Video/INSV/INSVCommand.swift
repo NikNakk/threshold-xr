@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 enum INSVCommand {
     static func run(_ args: [String]) async throws {
         guard args.count >= 2 else {
-            throw INSVError.invalid("Usage: --inspect-insv FILE or --preview-insv FILE PNG [seconds] [panorama|viewport|seam|off] or --benchmark-insv FILE [seconds] or --stereo-preview-insv FILE MODEL PNG [seconds] [disparity]")
+            throw INSVError.invalid("Usage: --inspect-insv FILE or --preview-insv FILE PNG [seconds] [panorama|viewport|seam|off] or --benchmark-insv FILE [seconds] or --stereo-preview-insv FILE MODEL PNG [seconds] [disparity] or --generate-spherical-depth-insv FILE MODEL DIRECTORY [start-seconds] [frames|all] [stride]")
         }
         let url = URL(fileURLWithPath: args[1])
         if args[0] == "--inspect-insv" {
@@ -38,6 +38,23 @@ enum INSVCommand {
             let seconds = args.count > 2 ? Double(args[2]) : source.duration.seconds
             guard let seconds, seconds > 0, seconds.isFinite else { throw INSVError.invalid("Invalid benchmark duration") }
             try await benchmark(source, seconds: seconds)
+            return
+        }
+        if args[0] == "--generate-spherical-depth-insv" {
+            guard (4...7).contains(args.count) else {
+                throw INSVError.invalid("Usage: --generate-spherical-depth-insv FILE MODEL DIRECTORY [start-seconds] [frames|all] [stride]")
+            }
+            let start = args.count > 4 ? Double(args[4]) : 0
+            let count = args.count > 5 ? Int(args[5]) : 1
+            let allFrames = args.count > 5 && args[5] == "all"
+            let stride = args.count > 6 ? Int(args[6]) : 1
+            guard let start, start.isFinite, (0...source.duration.seconds).contains(start),
+                  allFrames || (count.map { $0 > 0 } ?? false), let stride, (1...10_000).contains(stride) else {
+                throw INSVError.invalid("Specify a time within the clip, a positive frame count or 'all', and a stride between 1 and 10000")
+            }
+            try await INSVDepthSidecar.generate(source: source, modelURL: URL(fileURLWithPath: args[2]),
+                destination: URL(fileURLWithPath: args[3], isDirectory: true),
+                start: start, count: allFrames ? nil : count, stride: stride, device: device)
             return
         }
         if args[0] == "--stereo-preview-insv" {
