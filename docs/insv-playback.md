@@ -84,9 +84,26 @@ Each sidecar contains:
 - `depth.f16.lzfse` and `confidence.u8.lzfse` with separately compressed, row-major frame blocks. Use the manifest's byte offsets and lengths for random access. A decoded depth block is little-endian Float16 relative inverse range, and a decoded confidence block is one byte per pixel based on view support and agreement.
 - `preview-depth.png` and `preview-confidence.png` with the first frame shown as grayscale. Lighter depth pixels represent nearer estimates. Confidence zero marks unusable depth.
 
-The atlas is camera-fixed. Longitude increases to the right, the top points up and the centre is the camera's forward direction. Consumers should transform their stabilized camera ray through the inverse of `atlasToCameraQuaternionXYZW` before indexing the atlas. Relative depth is normalized per frame. The current sidecar cannot guarantee temporally stable stereo or metric depth. Broad sky and water regions can retain visible face transitions. Confidence is a blending heuristic, and the headset renderer does not yet consume this sidecar.
+The atlas is camera-fixed. Longitude increases to the right, the top points up and the centre is the camera's forward direction. Consumers should transform their stabilized camera ray through the inverse of `atlasToCameraQuaternionXYZW` before indexing the atlas. Relative depth is normalized per frame. The current sidecar cannot guarantee temporally stable stereo or metric depth. Broad sky and water regions can retain visible face transitions. Confidence is a blending heuristic. The opt-in path below consumes this sidecar.
 
 On the M5 release build, 12 consecutive A1 frames took 2.00 s of offline processing after model load and the initial seek. Each atlas had full coverage. The mean overlap error dropped from about 0.192 to 0.112 in the fit's relative units. The compressed depth and confidence blocks occupied 5.03 MiB in total, about 0.42 MiB per frame on this clip. A stride-two run on a second clip produced and decoded three frames through end of file. The cache test also decoded every block in reverse order and checked dimensions, finite values and coverage.
+
+## Shared Metal reprojection preview and playback
+
+Threshold Home can opt into the local `DepthReprojectionCore` package on macOS 15 or later. The comparison command decodes a matching timestamp from the original recording and a version-1 compressed sidecar. It verifies the recording fingerprint. The top row of the PNG shows direct calibrated rotation-only video and the bottom row shows left and right depth reprojection. Uncovered pixels retain the direct video in each eye.
+
+```sh
+THRESHOLD_DEPTH_CORE_PATH=/path/to/threshold-depth-project \
+  swift run -c release swiftxr-shell --depth-reprojection-insv \
+  /path/to/original.insv /path/to/a1.insvdepth /tmp/a1-reprojection.png \
+  10.243567 INVERSE_SCALE INVERSE_OFFSET 0.064 -12
+```
+
+Set `INVERSE_SCALE` and `INVERSE_OFFSET` to map that sidecar's relative values to inverse metres. They depend on the recording and the model. The optional eye baseline is in metres and yaw is in degrees. A baseline of zero is the alignment control. The command reports GPU median and p95 over 100 submissions per mode at 1024×1024 per eye after 20 warm-up frames. It excludes decoding, PNG export and headset scheduling from those timings.
+
+For a development playback run, launch the same local build with `THRESHOLD_INSV_DEPTH_SIDECAR`, `THRESHOLD_INSV_DEPTH_SCALE` and `THRESHOLD_INSV_DEPTH_OFFSET` in its environment, then open the matching recording in Threshold Home. The app uses the tracked eye poses and the per-eye OpenXR FOVs. The depth sidecar is read ahead off the display thread, the prepared mesh is reused until its video timestamp changes, and seeking invalidates the cached depth. The existing rotation-only video covers any frame without matched depth or valid positional tracking, and any hole in a depth view. The seam overlay uses the original calibrated renderer.
+
+`THRESHOLD_INSV_DIAGNOSTICS=1` adds the number of depth-rendered frames, GPU p95 and skipped predicted display periods. Start with the same clip and pose range in both modes. The integration currently uses a single depth observation. Temporal keyframes, background refinement and headset validation remain open. Sidecar normalization is per frame, so this path still needs a reliable clip calibration for judging stereo stability.
 
 ## Desktop comparison from cached DA360 disparity
 

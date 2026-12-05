@@ -34,6 +34,14 @@ enum INSVCommand {
         guard let device = MTLCreateSystemDefaultDevice() else { throw INSVError.invalid("Metal is unavailable") }
         let source = try await INSVPlayback.open(url, device: device)
         try await source.prepare()
+        if args[0] == "--depth-reprojection-insv" {
+            #if canImport(DepthReprojectionCore)
+            try await INSVReprojectionPreview.run(args, source: source, device: device)
+            return
+            #else
+            throw INSVError.invalid("Build Threshold Home with THRESHOLD_DEPTH_CORE_PATH to use shared reprojection")
+            #endif
+        }
         if args[0] == "--benchmark-insv" {
             let seconds = args.count > 2 ? Double(args[2]) : source.duration.seconds
             guard let seconds, seconds > 0, seconds.isFinite else { throw INSVError.invalid("Invalid benchmark duration") }

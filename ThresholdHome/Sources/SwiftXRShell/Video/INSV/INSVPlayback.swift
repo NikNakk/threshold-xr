@@ -17,7 +17,7 @@ final class INSVPlayback {
     private var baseTime = 0.0
     private var hostStart: Double?
     private var audioSeeking = false
-    private var seekGeneration = 0
+    private(set) var seekGeneration = 0
     private var buffering = false
     private var seekTarget: Double?
 

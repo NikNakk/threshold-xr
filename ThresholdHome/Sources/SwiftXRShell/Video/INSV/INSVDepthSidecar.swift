@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 /// depend on the stabilization mode or headset pose chosen during playback.
 @MainActor
 enum INSVDepthSidecar {
-    struct Manifest: Codable {
+    struct Manifest: Codable, Sendable {
         let version: Int
         let projection: String
         let atlasToCameraQuaternionXYZW: [Float]
@@ -26,7 +26,7 @@ enum INSVDepthSidecar {
         let sourceFrameStride: Int
         let frames: [Frame]
 
-        struct Frame: Codable {
+        struct Frame: Codable, Sendable {
             let ptsSeconds: Double
             let depth: Block
             let confidence: Block
@@ -36,7 +36,7 @@ enum INSVDepthSidecar {
         }
     }
 
-    struct Block: Codable {
+    struct Block: Codable, Sendable {
         let offset: UInt64
         let bytes: Int
 
@@ -159,7 +159,7 @@ enum INSVDepthSidecar {
         return try FileHandle(forWritingTo: file)
     }
 
-    nonisolated private static func contentHash(sourceURL: URL) throws -> String {
+    nonisolated static func contentHash(sourceURL: URL) throws -> String {
         let url = sourceURL.standardizedFileURL
         let isDirectory = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
         var hash = SHA256()

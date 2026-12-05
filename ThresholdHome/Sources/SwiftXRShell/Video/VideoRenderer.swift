@@ -1,4 +1,7 @@
 import CoreGraphics
+#if canImport(DepthReprojectionCore)
+import class DepthReprojectionCore.PreparedObservation
+#endif
 import Metal
 import simd
 import SwiftXR
@@ -66,10 +69,12 @@ private struct ImmersiveVideoUniforms {
     var stereoParameters: SIMD4<Float>
 }
 
+@MainActor
 final class VideoRenderer {
     let geometry: VideoSurfaceGeometry
     private(set) var projectionMode: VideoProjectionMode
     private(set) var stereoLayout: VideoStereoLayout
+    private(set) var renderedINSVDepth = false
 
     private let flatPipelineState: any MTLRenderPipelineState
     private let immersivePipelineState: any MTLRenderPipelineState
@@ -78,6 +83,9 @@ final class VideoRenderer {
     private let insvRenderer: INSVRenderer?
     private var anchor: VideoProjectionAnchor?
     private var stageGeneration: UInt64?
+    #if canImport(DepthReprojectionCore)
+    var insvReprojection: INSVReprojectionPlayback?
+    #endif
 
     init(
         device: any MTLDevice,
@@ -172,7 +180,12 @@ final class VideoRenderer {
         stereoLayout = layout
     }
 
-    func recenter() { anchor = nil }
+    func recenter() {
+        anchor = nil
+        #if canImport(DepthReprojectionCore)
+        insvReprojection?.recenter()
+        #endif
+    }
 
     func tilt(yawRadians: Float, pitchRadians: Float) {
         anchor?.tilt(yawRadians: yawRadians, pitchRadians: pitchRadians)
@@ -188,14 +201,16 @@ final class VideoRenderer {
         calibration: INSVCalibration? = nil,
         bodyRotation: simd_quatf = INSVMotion.identity,
         showSeams: Bool = false,
+        seekGeneration: Int = 0,
         commandBuffer: any MTLCommandBuffer
     ) throws {
+        renderedINSVDepth = false
         guard frame.views.count >= 2 else { return }
 
         ShellStageAnchor.shared.updateIfNeeded(from: frame)
         let generation = ShellStageAnchor.shared.generation
         if generation != stageGeneration {
-            anchor = nil
+            recenter()
             stageGeneration = generation
         }
 
@@ -211,7 +226,27 @@ final class VideoRenderer {
         if let insvRenderer, let insvFrame, let calibration {
             try insvRenderer.prepare(insvFrame, calibration: calibration, commandBuffer: commandBuffer)
         }
+        let worldToBody = anchor.map {
+            simd_float3x3(bodyRotation) * simd_transpose(simd_float3x3(columns: ($0.right, -$0.up, $0.forward)))
+        }
+        #if canImport(DepthReprojectionCore)
+        let depth = if let insvReprojection, let insvFrame, let calibration, worldToBody != nil,
+                       !showSeams, frame.trackingState.orientationValid, frame.trackingState.positionValid {
+            try insvReprojection.prepare(insvFrame, calibration: calibration, seekGeneration: seekGeneration, command: commandBuffer)
+        } else {
+            nil as PreparedObservation?
+        }
+        #endif
         for eye in 0..<2 {
+            #if canImport(DepthReprojectionCore)
+            let warped = if let insvReprojection, let depth, let worldToBody {
+                try insvReprojection.renderer.warp(depth, target: insvReprojection.target(
+                    frame: frame, eye: eye, primary: depth, worldToBody: worldToBody,
+                    width: swapchainTexture.width, height: swapchainTexture.height), command: commandBuffer)
+            } else {
+                nil as MTLTexture?
+            }
+            #endif
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = swapchainTexture
             pass.colorAttachments[0].slice = eye
@@ -237,15 +272,20 @@ final class VideoRenderer {
                 )
             )
 
-            if let insvRenderer, let pair = insvFrame, let calibration, let anchor {
+            if let insvRenderer, let pair = insvFrame, let calibration, let worldToBody {
                 let view = frame.views[eye]
                 let viewToWorld = simd_float3x3(VideoProjectionAnchor.orientation(of: view))
-                let worldToUpright = simd_transpose(simd_float3x3(columns: (anchor.right, -anchor.up, anchor.forward)))
-                let viewToBody = simd_float3x3(bodyRotation) * worldToUpright * viewToWorld
+                let viewToBody = worldToBody * viewToWorld
                 let fov = view.fov
                 insvRenderer.encode(pair, calibration: calibration, viewToBody: viewToBody,
                     fov: SIMD4(tan(fov.angleLeft), tan(fov.angleRight), tan(fov.angleDown), tan(fov.angleUp)),
                     showSeams: showSeams, encoder: encoder)
+                #if canImport(DepthReprojectionCore)
+                if let warped {
+                    insvReprojection?.renderer.present(warped, encoder: encoder)
+                    renderedINSVDepth = true
+                }
+                #endif
             } else if let videoTexture {
                 encoder.setCullMode(.none)
                 encoder.setFragmentTexture(videoTexture, index: 0)

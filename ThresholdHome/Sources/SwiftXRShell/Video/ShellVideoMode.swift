@@ -234,6 +234,7 @@ final class ShellVideoMode {
                     calibration: calibration,
                     bodyRotation: bodyRotation,
                     showSeams: showSeams,
+                    seekGeneration: insv?.seekGeneration ?? 0,
                     commandBuffer: commandBuffer
                 )
             }
@@ -255,7 +256,8 @@ final class ShellVideoMode {
         }
 
         if let insv {
-            insvPerformance.record(startedAt: frameStarted, frame: xrFrame, decoder: insv.decoder)
+            insvPerformance.record(startedAt: frameStarted, frame: xrFrame, decoder: insv.decoder,
+                                   usedDepth: xrFrame.shouldRender && (currentRenderer?.renderedINSVDepth ?? false))
         }
         if trackedInput.isFocused {
             if trackedCommands.usesControllers { try applyTrackedCommands(trackedCommands) }
@@ -345,6 +347,21 @@ final class ShellVideoMode {
                     projectionMode: projectionMode,
                     stereoLayout: stereoLayout
                 )
+
+                #if canImport(DepthReprojectionCore)
+                if let insv = newSource.insv {
+                    do {
+                        newRenderer.insvReprojection = try await INSVReprojectionPlayback.openIfRequested(
+                            source: insv, device: self.session.device, destinationFormat: self.swapchain.pixelFormat)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        print("[INSV] Shared reprojection unavailable: \(error)")
+                    }
+                    try Task.checkCancellation()
+                    guard generation == self.mediaOpenGeneration else { return }
+                }
+                #endif
 
                 self.source = newSource
                 self.ambisonic = newAmbisonic
