@@ -34,11 +34,11 @@ struct StackActivationView: View {
                             Text(release.id).tag(Stack.release(release.id) as Stack?)
                         }
                     }
-                    LabeledContent("NotProton composition") {
+                    LabeledContent("NotProton composition (optional)") {
                         Button(composition?.lastPathComponent ?? "Choose Folder…", action: chooseComposition)
                     }
                     Button("Activate Stack…") { confirm = .activate }
-                        .disabled(stack == nil || composition == nil || model.stackActivationStatus?.needsRecovery == true)
+                        .disabled(stack == nil || model.stackActivationStatus?.needsRecovery == true)
                 }
                 if let status = model.stackActivationStatus {
                     if status.active != nil || status.canRollBack {
@@ -83,7 +83,9 @@ struct StackActivationView: View {
             }
         } message: { change in
             if change == .activate {
-                Text("This replaces the Monado LaunchAgents, the shared native selection and the Threshold XR NotProton plugin. Running XR sessions will be interrupted.")
+                Text(composition == nil
+                     ? "This replaces the Monado LaunchAgents and the shared native selection. The Windows plugin is left as it is. Running XR sessions will be interrupted."
+                     : "This replaces the Monado LaunchAgents, the shared native selection and the Threshold XR NotProton plugin. Running XR sessions will be interrupted.")
             } else {
                 Text("This restores the saved Monado LaunchAgents, shared selection and NotProton plugin. Running XR sessions will be interrupted.")
             }
@@ -101,7 +103,7 @@ struct StackActivationView: View {
     private func run(_ change: Change) {
         switch change {
         case .activate:
-            guard let stack, let composition else { return }
+            guard let stack else { return }
             Task {
                 switch stack {
                 case let .local(id):

@@ -21,7 +21,8 @@ It is an ordinary desktop app. It opens and works with no headset connected. It 
   - Headset
 
   Also on Home: Start, Stop and Restart for Monado's LaunchAgent (plus Load when it is unloaded), the system and login-session OpenXR registration (read-only), and a button to open Threshold Home.
-- **Components**: detects each component and shows its version, location, the files it found, its source checkout (branch and commit) and how each path was found. You can override the detection path for any component.
+- **Set Up**: a checklist that installs and activates the recommended stack (a tested set of component releases published from this repository), checks the Monado service, OpenXR registration and headset, and, if you want Windows games, Rosetta, CrossOver, NotProton and the Windows plugin. It opens at launch when something required is missing. See [design §5.9](docs/design.md#59-curated-stacks-and-first-run-setup-proposed-6-december-2026).
+- **Components**: detects each component and shows its version, location, the files it found, its source checkout (branch and commit) and how each path was found. With **Show developer options** on (Settings → Stacks), you can also override the detection path for any component, and install single builds from GitHub.
 - **Settings**: 11 real Monado options and 4 app preferences. Each setting records its type, valid values, default, owner, whether it applies live or needs a service reload, and whether it is advanced or developer-only.
 - **Monado's last run**: Home shows problems from the latest run in Monado's service log (for example a compositor that could not set the display's refresh rate, or a USB interface it could not claim), and a launch notes any problem Monado logged while it ran.
 - **Headset**: PS VR2 USB presence, Monado devices and clients, and [headset audio routing, volume, and mute](docs/headset-audio.md).

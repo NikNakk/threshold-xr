@@ -77,6 +77,13 @@ struct ContentView: View {
             SidebarDetail(selection: $selection)
                 .navigationTitle(selection.title)
         }
+        .sheet(isPresented: $model.showSetupAssistant) { SetupAssistantView().environment(model) }
+        .toolbar {
+            ToolbarItem {
+                Button("Set Up…", systemImage: "checklist") { model.showSetupAssistant = true }
+                    .help("Check what Threshold XR needs and fix anything missing.")
+            }
+        }
         .alert(item: $model.error) { error in
             Alert(
                 title: Text(error.title),

@@ -21,6 +21,13 @@ public struct NotProtonPluginInstaller: Sendable {
         FileProbe.exists(support.appending(path: "plugin-host.dylib")) && !runners.isEmpty
     }
 
+    /// NotProton's own version, from the `dylib.version` file its installer writes.
+    public var notProtonVersion: String? {
+        guard let text = try? String(contentsOf: support.appending(path: "dylib.version"), encoding: .utf8) else { return nil }
+        let version = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ReleaseRepository.token(version) ? version : nil
+    }
+
     public var isPluginInstalled: Bool {
         Self.files.allSatisfy {
             (try? String(contentsOf: support.appending(path: $0), encoding: .utf8))?

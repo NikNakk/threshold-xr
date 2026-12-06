@@ -1,0 +1,58 @@
+name: Publish a stack release
+
+# Publishes a reviewed stack file from release/stacks/ as a threshold-xr release
+# (design §5.9). The release holds only threshold-stack.json and VERIFIED.md;
+# component archives stay on their forks' releases.
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: Stack file to publish, e.g. release/stacks/stack-stable-20261206.json
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stack-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      STACK: ${{ inputs.stack }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the stack checks
+        run: python3 -B -m unittest discover -s release/tests -p 'test_stack_release.py'
+      - name: Check pins and stage the assets
+        run: |
+          case "$STACK" in
+            release/stacks/*.json) ;;
+            *) echo "Choose a reviewed file in release/stacks/." >&2; exit 1 ;;
+          esac
+          tag=$(python3 -B release/prepare-stack-release.py "$STACK" --output "$RUNNER_TEMP/stack-release")
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Require owner sign-off for stable stacks
+        # Stable means headset-tested; for now only the repository owner signs that off.
+        if: startsWith(env.TAG, 'stack-stable-') && github.actor != github.repository_owner
+        run: |
+          echo "Only ${{ github.repository_owner }} can publish a stable stack. Publish it as experimental instead." >&2
+          exit 1
+      - name: Publish
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG already exists. Published stacks are never replaced; use a new ID." >&2
+            exit 1
+          fi
+          flags=()
+          case "$TAG" in stack-experimental-*) flags+=(--prerelease) ;; esac
+          # Upload as a draft first so the app never discovers a half-uploaded release.
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/stack-release/VERIFIED.md" "${flags[@]}" \
+            "$RUNNER_TEMP/stack-release/threshold-stack.json" "$RUNNER_TEMP/stack-release/VERIFIED.md"
+          gh release edit "$TAG" --draft=false

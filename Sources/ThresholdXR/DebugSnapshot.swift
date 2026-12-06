@@ -22,8 +22,12 @@ enum DebugSnapshot {
         outputDirectory != nil && CommandLine.arguments.contains("--snapshot-native-games")
     }
 
+    static var onlySetupAssistant: Bool {
+        outputDirectory != nil && CommandLine.arguments.contains("--snapshot-setup")
+    }
+
     /// These read files only, so the app's services are not started for them.
-    static var withoutServices: Bool { onlyWindowsRequirements || onlyNativeGames }
+    static var withoutServices: Bool { onlyWindowsRequirements || onlyNativeGames || onlySetupAssistant }
 
     static var appearanceName: NSAppearance.Name {
         let args = CommandLine.arguments
@@ -52,6 +56,29 @@ enum DebugSnapshot {
                     try? data.write(to: directory.appending(path: "windows-requirements\(suffix).png"))
                 }
             }
+            window.orderOut(nil)
+            NSApp.terminate(nil)
+            return
+        }
+        if onlySetupAssistant {
+            // The assistant's own task reads status (passively) and checks GitHub for the recommended stack.
+            let savedWindows = model.preferences.wantsWindowsGames
+            if CommandLine.arguments.contains("--windows") { model.wantsWindowsGames = true }
+            let host = NSHostingView(rootView: SetupAssistantView().environment(model))
+            host.frame = NSRect(origin: .zero, size: SetupAssistantView.panelSize)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: appearanceName)
+            window.contentView = host
+            window.orderBack(nil)
+            window.alphaValue = 0.01
+            try? await Task.sleep(for: .seconds(6))
+            host.layoutSubtreeIfNeeded()
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: directory.appending(path: "setup-assistant\(suffix).png"))
+            }
+            // Terminating skips defers, so restore the preference first.
+            model.preferences.wantsWindowsGames = savedWindows
             window.orderOut(nil)
             NSApp.terminate(nil)
             return

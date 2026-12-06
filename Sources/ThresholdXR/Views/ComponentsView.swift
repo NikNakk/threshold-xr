@@ -70,6 +70,13 @@ struct ComponentsView: View {
     }
 
     @ViewBuilder private var primaryActions: some View {
+        if model.showDeveloperOptions { developerActions } else {
+            Button("Set Up…", systemImage: "checklist") { model.showSetupAssistant = true }
+                .help("Install the recommended stack and check what Threshold XR needs.")
+        }
+    }
+
+    @ViewBuilder private var developerActions: some View {
         Button(model.buildCatalogue.updateCount > 0 ? "GitHub Builds (\(model.buildCatalogue.updateCount))…" : "GitHub Builds…",
                systemImage: "arrow.down.circle") { showGitHubBuilds = true }
             .help("Find new dependency builds on GitHub and install or update them.")
@@ -97,6 +104,30 @@ struct ComponentsView: View {
             Button("Activate or Roll Back…", systemImage: "arrow.trianglehead.clockwise.rotate.90") {
                 showStackActivation = true
             }
+            if model.showDeveloperOptions { developerStackItems }
+        }
+        .disabled(model.isInstallingRelease || model.buildCatalogue.installing != nil)
+        .fixedSize()
+        .help("Activate a complete stack, restore a previous configuration, or select client dependencies.")
+        if model.showDeveloperOptions {
+            Button("Installed Releases", systemImage: "folder") {
+                NSWorkspace.shared.open(ReleaseInstaller.defaultRoot())
+            }
+            .disabled(model.buildCatalogue.installed.isEmpty)
+            .help("Open the folder containing installed dependency releases.")
+        }
+        Button {
+            Task { await model.discoverComponents() }
+        } label: {
+            if model.isDiscoveringComponents {
+                HStack { ProgressView().controlSize(.small); Text("Detecting…") }
+            } else { Label("Detect Again", systemImage: "arrow.clockwise") }
+        }
+        .help("Scan local paths again to detect installed components.")
+        .disabled(model.isDiscoveringComponents)
+    }
+
+    @ViewBuilder private var developerStackItems: some View {
             Divider()
             Button("Select Windows XR Profile…", systemImage: "person.crop.rectangle") {
                 let panel = NSOpenPanel()
@@ -112,24 +143,6 @@ struct ComponentsView: View {
             }
             Divider()
             Button("Use Profile Dependencies") { Task { await model.clearLaunchStack() } }
-        }
-        .disabled(model.isInstallingRelease || model.buildCatalogue.installing != nil)
-        .fixedSize()
-        .help("Activate a complete stack, restore a previous configuration, or select client dependencies.")
-        Button("Installed Releases", systemImage: "folder") {
-            NSWorkspace.shared.open(ReleaseInstaller.defaultRoot())
-        }
-        .disabled(model.buildCatalogue.installed.isEmpty)
-        .help("Open the folder containing installed dependency releases.")
-        Button {
-            Task { await model.discoverComponents() }
-        } label: {
-            if model.isDiscoveringComponents {
-                HStack { ProgressView().controlSize(.small); Text("Detecting…") }
-            } else { Label("Detect Again", systemImage: "arrow.clockwise") }
-        }
-        .help("Scan local paths again to detect installed components.")
-        .disabled(model.isDiscoveringComponents)
     }
 }
 
@@ -163,7 +176,7 @@ private struct ComponentDetail: View {
                 .padding(.bottom, 4)
             }
 
-            installedVersions
+            if model.showDeveloperOptions { installedVersions }
 
             if !component.notes.isEmpty {
                 Section("Notes") {
@@ -206,6 +219,13 @@ private struct ComponentDetail: View {
                 }
             }
 
+            if model.showDeveloperOptions { detectionPath }
+        }
+        .formStyle(.grouped)
+        .onAppear { overrideText = currentOverride }
+    }
+
+    @ViewBuilder private var detectionPath: some View {
             Section {
                 HStack {
                     TextField(component.id.overrideHint, text: $overrideText)
@@ -229,9 +249,6 @@ private struct ComponentDetail: View {
                 Text("An override is checked before any other location. Leave it empty to use automatic detection. Threshold XR only reads these locations.")
                     .foregroundStyle(.secondary)
             }
-        }
-        .formStyle(.grouped)
-        .onAppear { overrideText = currentOverride }
     }
 
     @ViewBuilder private var installedVersions: some View {

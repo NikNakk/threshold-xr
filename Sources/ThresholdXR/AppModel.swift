@@ -45,6 +45,7 @@ enum ServiceAction: String, Sendable {
     case query = "Querying"
     case activateStack = "Activating Stack"
     case rollBackStack = "Restoring Stack"
+    case installStack = "Installing Stack"
     case applyMonadoPreset = "Applying Preset"
 }
 
@@ -84,7 +85,103 @@ final class AppModel {
     var isInstallingRelease = false
     var stackActivationStatus: StackActivation.Status?
     var stackActivationError: UserFacingError?
-    var isSwitchingStack: Bool { busyAction == .activateStack || busyAction == .rollBackStack }
+    var isSwitchingStack: Bool { [.activateStack, .rollBackStack, .installStack].contains(busyAction) }
+
+    // MARK: Setup assistant (design §5.9)
+
+    var showSetupAssistant = false
+    var showDeveloperOptions = false {
+        didSet { preferences.showDeveloperOptions = showDeveloperOptions }
+    }
+    var wantsWindowsGames = false {
+        didSet {
+            preferences.wantsWindowsGames = wantsWindowsGames
+            if wantsWindowsGames { Task { await refreshWindowsRequirements() } }
+        }
+    }
+    var followExperimentalStacks = false {
+        didSet {
+            preferences.followExperimentalStacks = followExperimentalStacks
+            Task { await checkRecommendedStack() }
+        }
+    }
+    private(set) var recommendedStack: StackReleaseCheck?
+    private(set) var isCheckingRecommendedStack = false
+    private(set) var windowsRequirements: WindowsSetupRequirements?
+    private(set) var windowsPluginInstalled = false
+    private(set) var crossOverRunnerBuilds: [String] = []
+    private(set) var notProtonVersion: String?
+    @ObservationIgnored private let stackCatalogue = StackReleaseCatalogue()
+
+    var setupChecklist: SetupChecklist {
+        let active = stackActivationStatus?.active
+        return SetupChecklist(.init(
+            installState: monado?.installState, serviceState: monado?.serviceState,
+            selectsInstalledRuntime: monado?.isSessionRuntime ?? false,
+            headsetConnected: monado.map { $0.headsetState != .notDetected } ?? false,
+            activeStackID: active?.stackID, activeStackHasWindowsPlugin: active?.composition != nil,
+            recommended: recommendedStack?.stack, catalogueError: recommendedStack?.error,
+            wantsWindowsGames: wantsWindowsGames, windows: windowsRequirements,
+            windowsPluginInstalled: windowsPluginInstalled,
+            windowsCompatibility: windowsCompatibility,
+            crossOverRunnerBuilds: crossOverRunnerBuilds, notProtonVersion: notProtonVersion))
+    }
+
+    /// The active published stack's Windows information, otherwise the recommended stack's.
+    private var windowsCompatibility: WindowsCompatibility? {
+        let active = stackActivationStatus?.active?.stackID
+        return installedReleaseStacks.first { $0.id == active }?.stack.windows ?? recommendedStack?.stack?.stack.windows
+    }
+
+    func checkRecommendedStack() async {
+        guard !isCheckingRecommendedStack else { return }
+        isCheckingRecommendedStack = true
+        defer { isCheckingRecommendedStack = false }
+        recommendedStack = await stackCatalogue.latest(followExperimentalStacks ? .experimental : .stable)
+    }
+
+    func refreshWindowsRequirements() async {
+        let context = context
+        let crossOver = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.codeweavers.CrossOver")
+        windowsRequirements = await WindowsSetupRequirements.check(context: context, registeredCrossOver: crossOver)
+        let notProton = NotProtonPluginInstaller(context: context)
+        windowsPluginInstalled = notProton.isPluginInstalled
+        crossOverRunnerBuilds = notProton.runners.map(\.build)
+        notProtonVersion = notProton.notProtonVersion
+    }
+
+    /// Everything the assistant reads, checked again.
+    func refreshSetup() async {
+        refreshStackActivation()
+        await refreshStatus()
+        installedReleaseStacks = await releaseInstaller.installedStacks()
+        if wantsWindowsGames { await refreshWindowsRequirements() }
+        else { windowsPluginInstalled = NotProtonPluginInstaller(context: context).isPluginInstalled }
+        await checkRecommendedStack()
+    }
+
+    /// Opens the assistant at launch when setup is incomplete. Developers manage stacks themselves.
+    private func showSetupAssistantIfNeeded() {
+        guard !showDeveloperOptions, DebugSnapshot.outputDirectory == nil else { return }
+        if setupChecklist.needsAttention { showSetupAssistant = true }
+    }
+
+    /// Downloads, verifies and activates a published stack in one operation.
+    func installAndActivate(_ published: PublishedStack) async {
+        let context = context
+        let installer = releaseInstaller
+        await switchStack(.installStack) { activation in
+            let outcome = try await CuratedStackSetup(context: context, installer: installer, activation: activation)
+                .installAndActivate(published)
+            var message = "\(outcome.downloaded ? "Installed and activated" : "Activated") \(published.id) (Monado \(outcome.receipt.buildTag))."
+            if outcome.windowsPluginNeedsRebuild {
+                message += " Compose the Windows plugin again: the installed one was built for the previous stack."
+            }
+            return message
+        }
+        await refreshReleaseStacks()
+        await refreshSetup()
+    }
     let buildCatalogue = BuildCatalogueController()
     let steamBridgeBuild = SteamBridgeBuildController()
     var wineSetup = WineSetupController()
@@ -100,13 +197,14 @@ final class AppModel {
         catch { stackActivationError = UserFacingError("Could not read the stack receipt", error) }
     }
 
-    func activateStack(localID: String?, release: InstalledReleaseStack?, composition: URL) async {
+    func activateStack(localID: String?, release: InstalledReleaseStack?, composition: URL?) async {
         await switchStack(.activateStack) { activation in
             let receipt: StackActivation.Receipt
             if let localID { receipt = try await activation.activate(localStackID: localID, composition: composition) }
             else if let release { receipt = try await activation.activate(release: release, composition: composition) }
             else { throw ReleaseError.invalid("Choose an installed stack.") }
-            return "Activated Monado \(receipt.buildTag) and its NotProton plugin."
+            return receipt.composition == nil ? "Activated Monado \(receipt.buildTag). The Windows plugin was not changed."
+                : "Activated Monado \(receipt.buildTag) and its NotProton plugin."
         }
     }
 
@@ -126,7 +224,12 @@ final class AppModel {
         do { record(.info, try await Task.detached { try await operation(activation) }.value) }
         catch {
             record(.error, error.localizedDescription)
-            stackActivationError = UserFacingError(action == .activateStack ? "Could not activate stack" : "Could not restore stack", error)
+            let title = switch action {
+            case .installStack: "Could not install the stack"
+            case .activateStack: "Could not activate stack"
+            default: "Could not restore stack"
+            }
+            stackActivationError = UserFacingError(title, error)
         }
         refreshStackActivation()
         await refreshStatus()
@@ -245,6 +348,9 @@ final class AppModel {
         catch { NSLog("Threshold XR: support folder migration: \(error.localizedDescription)") }
         self.controller = MonadoController(context: context, policy: Self.policy(from: preferences))
         self.externalComponentRegistrations = preferences.externalComponentRegistrations
+        showDeveloperOptions = preferences.showDeveloperOptions
+        wantsWindowsGames = preferences.wantsWindowsGames
+        followExperimentalStacks = preferences.followExperimentalStacks
         self.launches = LaunchCoordinator(
             launcher: DirectLauncher(),
             crashFinder: CrashReportFinder(home: context.homeDirectory),
@@ -268,6 +374,12 @@ final class AppModel {
             do { try await packageManager.installCommandLineTools() }
             catch { record(.warning, "Could not install package CLI: \(error.localizedDescription)") }
             await discoverComponents()
+        }
+        Task {
+            refreshStackActivation()
+            await refreshStatus()
+            showSetupAssistantIfNeeded()
+            await refreshSetup()
         }
         buildCatalogue.start(installer: releaseInstaller)
         refreshTask = Task { [weak self] in
@@ -349,7 +461,7 @@ final class AppModel {
     // MARK: Service control
 
     func perform(_ action: ServiceAction) {
-        guard busyAction == nil, action != .activateStack, action != .rollBackStack, action != .applyMonadoPreset else { return }
+        guard busyAction == nil, ![.activateStack, .rollBackStack, .installStack, .applyMonadoPreset].contains(action) else { return }
         busyAction = action
         Task {
             defer { busyAction = nil }
@@ -361,7 +473,7 @@ final class AppModel {
                 case .restart: try await controller.restart()
                 case .load: try await controller.load()
                 case .reload: try await controller.reload()
-                case .query, .activateStack, .rollBackStack, .applyMonadoPreset: break
+                case .query, .activateStack, .rollBackStack, .installStack, .applyMonadoPreset: break
                 }
                 if action == .stop || action == .forceStop { offerForceStop = false }
                 if action != .query { record(.info, "\(action.rawValue) Monado succeeded.") }

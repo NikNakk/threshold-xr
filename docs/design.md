@@ -254,7 +254,8 @@ publish those stacks as releases of the threshold-xr repository itself:
 - A stack release covers the components Threshold XR installs: Monado with its Wine
   client, xrizer, KosmicKrisp, Klepton, DXMT and the Wine XR bridge. The Windows side is
   composed on top of the user's own NotProton and CrossOver install, using the existing
-  Compose Plugin flow.
+  Compose Plugin flow. The stack records the minimum and tested versions of those, not
+  the runners themselves (see Decisions below).
 - Optionally, CI can attach an offline archive built from exactly the stack's pins, for
   machines without network access. It is a by-product of the stack, never a separate way
   to release, and it is subject to the licence point above.
@@ -274,7 +275,7 @@ detectors already exist on Home, Components and Diagnostics.
 | OpenXR registration | System and session registrations don't point at the active Monado | Explain the change, then fix it with the one admin prompt in §5.6 |
 | Headset | PS VR2 not on USB | Show how to connect it. This step can be skipped; setup does not depend on it |
 | Rosetta (Windows games only) | Rosetta not installed | Link to Apple's instructions, then check again |
-| CrossOver and NotProton (Windows games only) | Missing, or runner version not supported | Link to CodeWeavers and NotProton, then check again |
+| CrossOver and NotProton (Windows games only) | Missing, or older than the stack's minimum; newer than tested is shown as untested | Link to CodeWeavers and NotProton, then check again |
 | Windows plugin (Windows games only) | No NotProton composition for the active stack | Run Compose Plugin with the stack's defaults and the detected runner |
 
 The Windows rows appear only after the user chooses "I want to play Windows VR games
@@ -302,17 +303,20 @@ the previous stack stays installed for rollback.
 Shared Builds, path overrides and local derived stacks (§5.5). Turning it off hides
 these controls without removing anything they set up.
 
-**Open questions.**
+**Decisions (6 December 2026).** These were open questions in the first draft.
 
-- The private/public status of the KosmicKrisp fork: [distribution.md](distribution.md)
-  says it stays private, while [dependency-releases.md](dependency-releases.md) lists
-  `NikNakk/mesa` among the public forks. A public stable stack can't pin it until this
-  is settled.
-- Whether the `wine` component belongs in stable stacks at all. With NotProton the
-  CrossOver runner is the user's own, so the managed Wine runtime may be needed only
-  for developer stacks.
-- Who signs off a stable stack, and what evidence `VERIFIED.md` must contain (minimum
-  session length, which applications, and whether a Windows game is required).
+- **KosmicKrisp is public.** `NikNakk/mesa` is a public repository with public releases,
+  and stable stacks pin it. The release build copies Mesa's licence texts (`licenses/`
+  and `docs/license.rst`) into each archive. [distribution.md](distribution.md) is updated.
+- **Wine runners are tested with a stack, not pinned in it.** Stable stacks do not pin the
+  `wine` component. A stack with the Windows bridge records, in its `windows` block, the
+  minimum supported CrossOver build and NotProton version for Steam Play, and the runners it
+  was tested with: CrossOver plus NotProton combinations, and open-source Wine versions for
+  standalone applications. The assistant blocks only below the minimum. Newer versions are
+  allowed and shown as untested; the tested combination is shown as such.
+- **Stable sign-off is the repository owner's.** The publish workflow refuses a stable stack
+  run by anyone else; anyone with write access can publish experimental stacks.
+  `VERIFIED.md` carries the owner's evidence text as written, with no fixed format yet.
 
 **Implementation order.**
 
@@ -322,6 +326,42 @@ these controls without removing anything they set up.
 3. The setup assistant, starting with the native rows; the Windows rows reuse the
    existing Windows setup checklist and Compose Plugin.
 4. The **Show developer options** preference.
+
+**Implementation status (6 December 2026).** All four steps are built; no stack has been
+published yet.
+
+- Publishing: commit a stack made with `release/make-stack.py --id stack-<channel>-<yyyymmdd>`
+  to `release/stacks/`, then run the **Publish a stack release** workflow
+  (`.github/workflows/stack-release.yml`). `release/prepare-stack-release.py` checks the ID,
+  channel and evidence, requires Monado, xrizer and KosmicKrisp, and downloads every pinned
+  manifest to compare its SHA-256. The release is uploaded as a draft, then published;
+  existing tags are never replaced. Experimental stacks are published as prereleases.
+- Discovery: `StackReleaseCatalogue` reads the newest valid release per channel, skips
+  drafts (and prereleases for stable), and rejects a stack whose file differs from the
+  release asset, whose ID or channel differs from its tag, or which is stable without evidence.
+- Install and activate: `CuratedStackSetup` reuses an installed stack with the same ID only
+  if its pins are identical, otherwise installs it, then activates it with
+  `StackActivation`. Activation no longer requires a NotProton composition: without one,
+  the Windows plugin is left as it is, and the receipt records that, so the assistant asks
+  for a new composition when an older plugin is still installed.
+- The assistant opens at launch when a required step needs attention (unless developer
+  options are on), and from **Set Up…** in the toolbar. It replaces the old first-run
+  Windows requirements sheet. `threshold-xr --snapshot DIR --snapshot-setup [--windows]`
+  renders it.
+
+Differences from the design above:
+
+- The readiness check after activation is the one activation already makes: launchd must
+  have registered the stack's Monado executable and the client environment must have
+  updated, or the previous configuration is restored. Monado is on-demand, so it is not
+  listening after activation and a socket check would always fail. Rollback stays available
+  from **Launch Stack → Activate or Roll Back…**.
+- The OpenXR registration step explains the problem but has no fix button. There is still no
+  privileged helper for the system registration (§5.6), and activation already selects
+  Monado for the login session.
+- **Show developer options** hides Install Stack, GitHub Builds, Shared Builds, Set Up Wine,
+  Installed Releases, launch-stack selection, Installed Versions and detection paths.
+  **Activate or Roll Back…** and **Detect Again** stay visible.
 
 ## 6. Applications and the guest-app framework boundary
 
