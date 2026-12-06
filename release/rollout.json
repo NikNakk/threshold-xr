@@ -29,17 +29,17 @@
     "base": "integration/native-alyx-20261115",
     "base_commit": "0def217279c1941e6322e3d0893d628fe33bb723",
     "branch": "codex/threshold-releases",
-    "commit": "516b051e6ed0ffd449dc433e2de21b65da602480",
+    "commit": "742defd7ef309aa05652f46eabb6a708f147b329",
     "url": "https://github.com/NikNakk/mesa/tree/codex/threshold-releases",
     "dispatch": {
       "version": "preview-20261116-gf89c24a",
       "requested": true
     },
     "previous_ci": {
-      "html_url": "https://github.com/NikNakk/mesa/actions/runs/44175057819",
+      "html_url": "https://github.com/NikNakk/mesa/actions/runs/47690458626",
       "status": "completed",
       "conclusion": "success",
-      "id": 44175057819,
+      "id": 47690458626,
       "event": "push"
     },
     "replacement_releases": {
@@ -47,10 +47,10 @@
       "threshold-ci-6b9c88ae908b": "threshold-ci-cc2175cf19c2"
     },
     "ci": {
-      "html_url": "https://github.com/NikNakk/mesa/actions/runs/47690458626",
+      "html_url": "https://github.com/NikNakk/mesa/actions/runs/47693435215",
       "status": "completed",
       "conclusion": "success",
-      "id": 47690458626,
+      "id": 47693435215,
       "event": "push"
     }
   },

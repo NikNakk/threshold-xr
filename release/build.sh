@@ -106,6 +106,8 @@ kosmickrisp)
   test -n "$(find "$PREFIX" -name '*kosmickrisp*.json' -print -quit)"
   # Zink's Metal interop and surfaceless fixes currently live on a separate
   # Mesa branch. Build its pinned source independently of the Vulkan driver.
+  # Zink builds GL, whose GLSL preprocessor needs a newer bison than macOS ships.
+  export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
   zink_revision=7dd363ca8deb91ba9aa95c7a1cf41c79fc4672a6
   git fetch origin "$zink_revision"
   git worktree add --detach "$work/zink-source" "$zink_revision"
