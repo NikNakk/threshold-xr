@@ -138,9 +138,9 @@ final class INSVRenderer {
     /// incoming projection are right, up, backward, as in OpenXR. There is no eye position.
     func encode(_ pair: INSVFramePair, calibration: INSVCalibration, viewToBody: simd_float3x3,
                 fov: SIMD4<Float>, showSeams: Bool = false, panorama: Bool = false,
-                stereo: INSVStereoEye? = nil, encoder: any MTLRenderCommandEncoder) {
+                stereo: INSVStereoEye? = nil, previewLens: UInt32 = 0, encoder: any MTLRenderCommandEncoder) {
         var uniforms = Uniforms(viewToBody: viewToBody, fov: fov,
-            options: SIMD4(showSeams ? 1 : 0, srgbTarget ? 1 : 0, panorama ? 1 : 0, 0),
+            options: SIMD4(showSeams ? 1 : 0, srgbTarget ? 1 : 0, panorama ? 1 : 0, previewLens),
             front: LensUniforms(lens: calibration.lenses[0], color: pair.front.color),
             back: LensUniforms(lens: calibration.lenses[1], color: pair.back.color))
         if !panorama, let stereo, let stereoPipeline, stereo.presentationTime == pair.time, stereo.shift != 0 {
@@ -311,6 +311,14 @@ final class INSVRenderer {
                        texture2d<float> y1, texture2d<float> uv1, sampler sampling) {
         const float3 ray = normalize(u.viewToBody * view);
         const Projection a = project(ray, u.front), b = project(ray, u.back);
+        if (u.options.w == 1) {
+            const float3 rgb = a.weight > 0 ? exp2(-gain) * sample_linear(y0, uv0, sampling, a.uv, u.front) : float3(0);
+            return float4(clamp(rgb, 0.0, 1.0), a.weight);
+        }
+        if (u.options.w == 2) {
+            const float3 rgb = b.weight > 0 ? exp2(gain) * sample_linear(y1, uv1, sampling, b.uv, u.back) : float3(0);
+            return float4(clamp(rgb, 0.0, 1.0), b.weight);
+        }
         const float weight = a.weight + b.weight;
         if (weight <= 1e-6) return float4(0, 0, 0, 1);
         float3 rgb = float3(0);

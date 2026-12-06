@@ -33,6 +33,19 @@ THRESHOLD_INSV_DIAGNOSTICS=1 swift run swiftxr-shell --benchmark-insv /path/to/o
 swift test --filter INSVTests
 ```
 
+`THRESHOLD_INSV_CALIBRATION=legacy` or `polynomial` selects an older lens model for comparison; the default is `mei`.
+
+Two export commands write raw frames for offline analysis. Each record is the presentation time as a little-endian Float64 followed by BGRA rows:
+
+```sh
+# Every frame as a camera-fixed equirectangular panorama, e.g. at DA360's 1036 × 518 input
+swift run -c release swiftxr-shell --export-da360-insv /path/to/original.insv /tmp/a1.bgra 1036 518
+# COUNT frames from FIRST-FRAME at 1920 × 960: the blend, then each lens alone
+swift run -c release swiftxr-shell --preview-insv /path/to/original.insv /tmp/pairs.bgra FIRST-FRAME lens-pairs COUNT
+```
+
+The panorama export uses the same camera-fixed atlas as the depth sidecar, so its frames can feed a panoramic depth model directly.
+
 Preview modes are `viewport`, `panorama` (default), `seam`, and `off`. The preview path renders the same shader into a Metal target and reads back only the final PNG. The decode benchmark runs against the playback clock and reports distinct presented pairs and dropped frames. Decode fps is calculated over time spent in each track's VideoToolbox decode calls. It excludes input I/O, headset rendering and pacing.
 
 In immersive playback, set `THRESHOLD_INSV_DIAGNOSTICS=1` in the Shell's launch environment for periodic CPU use, peak RSS, thermal state, decoded and dropped lens frames, pair skew, per-pair texture view counts, Metal command-buffer execution time, OpenXR frame time including its wait, and skipped predicted display periods. Skipped predictions are an application-side indicator. Confirm compositor deadlines with Monado's runtime metrics.
