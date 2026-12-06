@@ -52,8 +52,26 @@ struct INSVMetadata: Sendable {
     var model: String { info.string(2) ?? "Unknown camera" }
     var isA1: Bool { model.caseInsensitiveCompare("Antigravity A1") == .orderedSame }
     var trackOrder: UInt64? { info.integer(80) }
+    // A1 recordings carry legacy v1 (tag 5), polynomial v2 (53/55) and Mei v3 (54/56)
+    // strings. A marker scene transplanted into an A1 recording showed that Insta360
+    // Studio projects with v3: its intrinsics match Studio to 0.16 px at 1920 wide.
+    // v2 with the shared 96° focal convention is the closest polynomial model. Both
+    // are opt-in until the headset test; legacy v1 stays the default.
+    /// Which of the camera's lens calibrations to project with. Insta360 Studio uses the v3 Mei
+    /// model (tags 54 and 56), so it is the default; the others remain for comparison through
+    /// `THRESHOLD_INSV_CALIBRATION=legacy|polynomial`. Each falls back to the next model present.
+    enum CalibrationChoice: String { case legacy, polynomial, mei }
+    static let calibrationChoice = ProcessInfo.processInfo.environment["THRESHOLD_INSV_CALIBRATION"]
+        .flatMap(CalibrationChoice.init(rawValue:)) ?? .mei
+
     var calibration: INSVCalibration? {
-        for tag in [5, 111, 54, 53, 17, 112, 56, 55] {
+        let tags: [Int]
+        switch Self.calibrationChoice {
+        case .legacy: tags = [5, 111, 54, 53, 17, 112, 56, 55]
+        case .polynomial: tags = [53, 55, 5, 111, 17, 112]
+        case .mei: tags = [54, 56, 53, 55, 5, 111, 17, 112]
+        }
+        for tag in tags {
             if let text = info.string(tag), let calibration = INSVCalibration(text) { return calibration }
         }
         return nil
@@ -221,6 +239,19 @@ struct INSVLens: Sendable {
             * simd_quatf(angle: Float(index) * .pi + pitch * radians, axis: SIMD3(1, 0, 0))
             * simd_quatf(angle: yaw * radians, axis: SIMD3(0, 1, 0))
     }
+
+    // v3 angles follow a different convention, recovered from Studio's rendering of a
+    // transplanted marker scene (lens-to-lens rotation within 0.04°). The last factor
+    // maps its body axes onto the right/down/forward body frame used here.
+    static func meiRotation(index: Int, yaw: Float, pitch: Float, roll: Float) -> simd_quatf {
+        let radians = Float.pi / 180
+        let toBody = simd_quatf(simd_float3x3(rows: [SIMD3(-1, 0, 0), SIMD3(0, 0, -1), SIMD3(0, -1, 0)]))
+        return simd_quatf(angle: pitch * radians, axis: SIMD3(0, 1, 0))
+            * simd_quatf(angle: yaw * radians, axis: SIMD3(1, 0, 0))
+            * simd_quatf(angle: -roll * radians, axis: SIMD3(0, 0, 1))
+            * simd_quatf(angle: Float(index) * .pi, axis: SIMD3(1, 0, 0))
+            * toBody
+    }
 }
 
 struct INSVCalibration: Sendable {
@@ -263,14 +294,19 @@ struct INSVCalibration: Sendable {
             } else if version == 1 {
                 radial.x = b[0] / (height * (96 * .pi / 180))
             } else {
+                // The first field is the same image radius as in v1, which spans 96°
+                // under an equidistant model. Its focal length in pixels per radian
+                // scales the angle polynomial directly. Normalising the polynomial to
+                // that radius at 100° instead shortened the focal length by 2.7%.
                 let c = SIMD4(b[9], b[10], b[11], b[12])
-                let edge: Float = 100 * .pi / 180
-                let radius = edge * (c.x + edge * (c.y + edge * (c.z + edge * c.w)))
-                guard radius > 0 else { return nil }
-                radial = c * (b[0] / (radius * height))
+                guard c.x > 0 else { return nil }
+                radial = c * (b[0] / (height * (96 * .pi / 180)))
             }
             let translation = version == 1 ? SIMD3<Float>.zero : SIMD3(b[a + 3], b[a + 4], b[a + 5])
-            result.append(INSVLens(bodyToLens: INSVLens.rotation(index: index, yaw: b[a], pitch: b[a + 1], roll: b[a + 2]),
+            let rotation = version == 3
+                ? INSVLens.meiRotation(index: index, yaw: b[a], pitch: b[a + 1], roll: b[a + 2])
+                : INSVLens.rotation(index: index, yaw: b[a], pitch: b[a + 1], roll: b[a + 2])
+            result.append(INSVLens(bodyToLens: rotation,
                                    centre: centre, focal: focal, radial: radial, distortion: distortion, translation: translation))
         }
         lenses = result

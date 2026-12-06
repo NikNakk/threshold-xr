@@ -23,6 +23,32 @@ struct INSVTests {
         #expect(INSVCalibration(legacy.replacingOccurrences(of: "_2000_", with: "_1000_")) == nil)
     }
 
+    @Test func scalesPolynomialByLegacyFocalLength() throws {
+        let lens = [500, 500, 500, 0, 0, 90, 0, 0, 0, 1, -0.1, 0.2, -0.05, 2000, 1000, 112] as [Double]
+        var back = lens
+        back[1] = 1500
+        back[8] = -0.07
+        let tokens = [2.0] + lens + back + [132096]
+        let calibration = try #require(INSVCalibration(tokens.map { String($0) }.joined(separator: "_")))
+        #expect(calibration.version == 2)
+        let first = calibration.lenses[0]
+        // The leading term matches v1's equidistant focal length for the same radius.
+        #expect(abs(first.radial.x * (96 * .pi / 180) - 0.5) < 1e-6)
+        #expect(abs(first.radial.y / first.radial.x + 0.1) < 1e-6)
+        #expect(first.distortion.w < 0)
+        #expect(calibration.lenses[1].centre == SIMD2<Float>(0.5, 0.5))
+        #expect(calibration.lenses[1].translation == SIMD3<Float>(0, 0, -0.07))
+    }
+
+    @Test func meiAnglesPointLensesAlongTheBodyAxis() {
+        // A1 v3 angles: lens axes along body -z (front) and +z (rear), as with v1 and v2.
+        let front = INSVLens.meiRotation(index: 0, yaw: -177.79, pitch: -89.981, roll: 89.366)
+        let rear = INSVLens.meiRotation(index: 1, yaw: -1.585, pitch: 89.844, roll: -89.105)
+        let axis = SIMD3<Float>(0, 0, 1)
+        #expect(simd_dot(front.inverse.act(axis), SIMD3(0, 0, -1)) > cos(3 * .pi / 180))
+        #expect(simd_dot(rear.inverse.act(axis), SIMD3(0, 0, 1)) > cos(3 * .pi / 180))
+    }
+
     @Test func readsMeiDistortionAndTranslation() throws {
         let lens = [1, 400, 410, 500, 490, 0, 0, 0, 0.02, 0, 0, 0.1, -0.01, 0.02, 0.001, 0.002, 2000, 1000, 0] as [Double]
         var back = lens
