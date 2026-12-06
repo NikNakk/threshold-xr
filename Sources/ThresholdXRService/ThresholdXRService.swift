@@ -10,6 +10,9 @@ enum ThresholdXRService {
             var args = Array(CommandLine.arguments.dropFirst())
             guard !args.isEmpty else { throw Usage() }
             let action = args.removeFirst()
+            if action == "dev" {
+                exit(try await DeveloperCommands.run(args))
+            }
             if action == "status" && args.isEmpty {
                 print(try service.current().title)
                 return
@@ -53,7 +56,7 @@ enum ThresholdXRService {
 
     private struct Usage: LocalizedError {
         var errorDescription: String? {
-            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH]"
+            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH] | dev --help"
         }
     }
 }

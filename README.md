@@ -244,5 +244,7 @@ individual settings. The bundled `threshold-xr-service` helper provides the same
 actions for scripts. Steam applications have a **Windows XR → Record a Session…**
 action for Monado session marks and KosmicKrisp diagnostics.
 
+For a native OpenXR check without a headset, run the [developer smoke test](docs/developer-smoke.md).
+
 See [desktop releases and Windows setup](docs/distribution.md) for independent
 desktop builds, CI, and the Developer ID release procedure.

@@ -90,6 +90,7 @@ mkdir -p "$app/Contents/Helpers"
 cp "$bin_path/threshold-xr-service" "$app/Contents/Helpers/"
 codesign "${sign_options[@]}" "$app/Contents/Helpers/threshold-xr-service"
 cp -R "$bin_path/ThresholdXR_ThresholdCore.bundle" "$app/Contents/Resources/"
+cp -R "$bin_path/ThresholdXR_ThresholdXRService.bundle" "$app/Contents/Resources/"
 
 # Every standard macOS icon size from 1024px artwork
 # (Resources/AppIcon.png and ThresholdHome/Resources/AppIcon.png).
