@@ -154,6 +154,7 @@ final class ShellVideoMode {
     }
 
     func renderFrame() throws {
+        FrameTrace.shared?.entry = CACurrentMediaTime()
         if session.state != .focused {
             trackedInput.suspend(interaction: panel.interaction)
             pointerCapture.stop()
@@ -200,11 +201,13 @@ final class ShellVideoMode {
         var trackedCommands = TrackedPanelCommands()
 
         let frameStarted = CACurrentMediaTime()
+        FrameTrace.shared?.beforeXR = frameStarted
         let xrFrame = try session.renderFrame(to: swapchain) {
             frame,
             texture,
             commandBuffer in
 
+            FrameTrace.shared?.encodeStart = CACurrentMediaTime()
             ShellStageAnchor.shared.updateIfNeeded(from: frame)
             trackedCommands = try trackedInput.update(
                 frame: frame, interaction: panel.interaction,
@@ -240,6 +243,7 @@ final class ShellVideoMode {
             }
 
             if insv != nil { insvPerformance.track(commandBuffer) }
+            FrameTrace.shared?.gpu(commandBuffer)
             if libraryModel.mode != .controls || panelVisible {
                 try panelRenderer.encode(
                     frame: frame,
@@ -253,8 +257,13 @@ final class ShellVideoMode {
                     verticalOffset: presentation.verticalOffset
                 )
             }
+            FrameTrace.shared?.encodeEnd = CACurrentMediaTime()
         }
 
+        if let trace = FrameTrace.shared {
+            trace.finish(frame: xrFrame, playing: insv?.isPlaying ?? false,
+                         depth: xrFrame.shouldRender && (currentRenderer?.renderedINSVDepth ?? false))
+        }
         if let insv {
             insvPerformance.record(startedAt: frameStarted, frame: xrFrame, decoder: insv.decoder,
                                    usedDepth: xrFrame.shouldRender && (currentRenderer?.renderedINSVDepth ?? false))

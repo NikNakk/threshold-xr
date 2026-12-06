@@ -24,7 +24,9 @@ enum INSVReprojectionPreview {
         }
         let pair = try await decode(source, at: depth.ptsSeconds, tolerance: tolerance)
         let depths = try await sidecar.read(depth).textures(on: device)
-        let width = 1024, height = 1024
+        // THRESHOLD_PREVIEW_EYE=WxH times each eye at a headset's own size (default 1024×1024).
+        let eye = ProcessInfo.processInfo.environment["THRESHOLD_PREVIEW_EYE"]?.split(separator: "x").compactMap { Int($0) }
+        let width = eye?.count == 2 ? eye![0] : 1024, height = eye?.count == 2 ? eye![1] : 1024
         let renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm_srgb)
         let reprojection = try INSVReprojection(device: device, destinationFormat: .bgra8Unorm_srgb,
                                                 motion: motion, atlasToBody: sidecar.atlasToBody, scale: scale, offset: offset)
@@ -36,8 +38,23 @@ enum INSVReprojectionPreview {
         let orientation = simd_normalize(reprojection.physicalOrientation(at: pair.time) * yawRotation)
         let tangents = SIMD4<Float>(-1, 1, -1, 1)
         let prepared = try reprojection.prepare(pair, calibration: source.calibration, depth: depths.depth,
-                                                confidence: depths.confidence, command: ingest)
+                                                confidence: depths.confidence, stitchColor: true, command: ingest)
         try await INSVDepthInference.complete(ingest)
+        var prepareTimes: [Bool: [Double]] = [true: [], false: []]
+        var lensPrepared = prepared
+        for run in 0..<60 {
+            for stitch in [true, false] {
+                guard let command = queue.makeCommandBuffer() else { throw INSVError.invalid("Could not time preparation") }
+                let p = try reprojection.prepare(pair, calibration: source.calibration, depth: depths.depth,
+                                                 confidence: depths.confidence, stitchColor: stitch, command: command)
+                try await INSVDepthInference.complete(command)
+                if run >= 10 { prepareTimes[stitch]!.append(gpuMS(command)) }
+                if !stitch { lensPrepared = p }
+            }
+        }
+        let stitched = prepareTimes[true]!.sorted(), placeholder = prepareTimes[false]!.sorted()
+        print(String(format: "Per new video frame, GPU median/p95: atlas stitch + ingest %.2f/%.2f ms, ingest alone %.2f/%.2f ms",
+                     stitched[25], stitched[47], placeholder[25], placeholder[47]))
         let viewToBody = simd_float3x3(sidecar.atlasToBody * prepared.observation.pose.orientation.inverse * orientation)
         // All comparison rows use the same pose and FOV: direct video on top, then depth with colour
         // from the stitched atlas, then depth with colour from the lenses along the warped rays.
@@ -55,7 +72,8 @@ enum INSVReprojectionPreview {
                     let position = orientation.act(SIMD3((Float(eye) - 0.5) * baseline, 0, 0))
                     let target = TargetView(pose: Pose(orientation: orientation, position: position),
                                             projection: projection, width: width, height: height)
-                    warped = try reprojection.warp(prepared, target: target, rayOffsets: fullResolution, command: command)
+                    warped = try reprojection.warp(fullResolution ? lensPrepared : prepared, target: target,
+                                                   rayOffsets: fullResolution, command: command)
                 }
                 let load: MTLLoadAction = depthAware || eye != 0 ? .load : .clear
                 let encoder = try renderEncoder(output, load: load, command: command)
@@ -79,10 +97,20 @@ enum INSVReprojectionPreview {
                   let full = queue.makeCommandBuffer() else {
                 throw INSVError.invalid("Could not encode the INSV comparison")
             }
+            // THRESHOLD_PREVIEW_PACE_MS spaces the runs like a headset's frames instead of back to back.
+            if let pace = ProcessInfo.processInfo.environment["THRESHOLD_PREVIEW_PACE_MS"].flatMap(Double.init) {
+                try await Task.sleep(for: .milliseconds(pace))
+            }
             try drawRow(depthAware: false, command: rotation)
             try await INSVDepthInference.complete(rotation)
+            if let pace = ProcessInfo.processInfo.environment["THRESHOLD_PREVIEW_PACE_MS"].flatMap(Double.init) {
+                try await Task.sleep(for: .milliseconds(pace))
+            }
             try drawRow(depthAware: true, command: stereo)
             try await INSVDepthInference.complete(stereo)
+            if let pace = ProcessInfo.processInfo.environment["THRESHOLD_PREVIEW_PACE_MS"].flatMap(Double.init) {
+                try await Task.sleep(for: .milliseconds(pace))
+            }
             try drawRow(depthAware: true, fullResolution: true, command: full)
             try await INSVDepthInference.complete(full)
             if index >= warmup {
@@ -98,7 +126,7 @@ enum INSVReprojectionPreview {
         try INSVCommand.writePNG(output, destination: URL(fileURLWithPath: args[3]))
         print(String(format: "INSV PTS %.6f s, depth PTS %.6f s, baseline %.3f m, stitch + ingest %.2f ms (one sample)", pair.time, depth.ptsSeconds, baseline, gpuMS(ingest)))
         let p95 = Int(ceil(0.95 * Double(frames))) - 1
-        print(String(format: "Both eyes at %d×%d, GPU median/p95 of %d runs: direct %.2f/%.2f ms, depth + direct fallback %.2f/%.2f ms, depth with lens colour %.2f/%.2f ms",
+        print(String(format: "Both eyes at %d×%d each, GPU median/p95 of %d runs: direct %.2f/%.2f ms, depth + direct fallback %.2f/%.2f ms, depth with lens colour %.2f/%.2f ms",
                      width, height, frames, directTimes[frames / 2], directTimes[p95], depthTimes[frames / 2], depthTimes[p95],
                      fullTimes[frames / 2], fullTimes[p95]))
     }

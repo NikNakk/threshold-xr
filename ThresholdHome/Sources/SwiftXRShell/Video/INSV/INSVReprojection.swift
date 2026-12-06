@@ -64,8 +64,28 @@ final class INSVReprojection {
         simd_quatf(ix: q.imag.x, iy: -q.imag.y, iz: -q.imag.z, r: q.real)
     }
 
+    /// The lens path takes colour from the fisheyes, so the engine only needs a placeholder: its
+    /// ingest reads depth alone, and with ray offsets the warp never samples colour.
+    private lazy var placeholderColor: MTLTexture = {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: 1, height: 1, mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = [.renderTarget, .shaderRead]
+        return engine.device.makeTexture(descriptor: descriptor)!
+    }()
+
     func prepare(_ pair: INSVFramePair, calibration: INSVCalibration, depth: MTLTexture, confidence: MTLTexture,
-                 command: MTLCommandBuffer) throws -> PreparedObservation {
+                 stitchColor: Bool? = nil, command: MTLCommandBuffer) throws -> PreparedObservation {
+        let atlas = try (stitchColor ?? !rayOffsets) ? stitch(pair, calibration: calibration, command: command) : placeholderColor
+        let basis = simd_quatf(ix: 1, iy: 0, iz: 0, r: 0)
+        let uprightFromAtlas = basis * motion.mounting.inverse * atlasToBody
+        let orientation = simd_normalize(physicalOrientation(at: pair.time) * uprightFromAtlas)
+        let observation = SourceObservation(color: atlas, depth: depth, depthEncoding: encoding, pose: Pose(orientation: orientation),
+            projection: .fullEquirectangular, timestamp: pair.time, sourceID: "INSV", confidence: confidence, confidenceThreshold: 1 / 255)
+        command.addCompletedHandler { _ in withExtendedLifetime(pair) {} }
+        return try engine.prepare(observation, commandBuffer: command)
+    }
+
+    private func stitch(_ pair: INSVFramePair, calibration: INSVCalibration, command: MTLCommandBuffer) throws -> MTLTexture {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: 2048,
                                                                   height: 1024, mipmapped: false)
         descriptor.storageMode = .private
@@ -84,13 +104,7 @@ final class INSVReprojection {
         stitcher.encode(pair, calibration: calibration, viewToBody: simd_float3x3(atlasToBody),
                         fov: .zero, panorama: true, encoder: encoder)
         encoder.endEncoding()
-        let basis = simd_quatf(ix: 1, iy: 0, iz: 0, r: 0)
-        let uprightFromAtlas = basis * motion.mounting.inverse * atlasToBody
-        let orientation = simd_normalize(physicalOrientation(at: pair.time) * uprightFromAtlas)
-        let observation = SourceObservation(color: atlas, depth: depth, depthEncoding: encoding, pose: Pose(orientation: orientation),
-            projection: .fullEquirectangular, timestamp: pair.time, sourceID: "INSV", confidence: confidence, confidenceThreshold: 1 / 255)
-        command.addCompletedHandler { _ in withExtendedLifetime(pair) {} }
-        return try engine.prepare(observation, commandBuffer: command)
+        return atlas
     }
 
     /// The warp outputs source-ray offsets, and the lenses are sampled along them at full resolution
@@ -106,6 +120,11 @@ final class INSVReprojection {
         options.backgroundExtrapolation = false
         options.fallbackFill = false
         options.outputSourceRayOffsets = rayOffsets ?? self.rayOffsets
+        // Ray offsets take the engine's slim primary-only pass. Each eye's output is consumed by that
+        // eye's fisheye pass before the next eye is warped into the same texture.
+        if options.outputSourceRayOffsets {
+            return try engine.synthesizeColor(target: target, primary: primary, options: options, commandBuffer: command)
+        }
         return try engine.synthesize(target: target, primary: primary, options: options, commandBuffer: command).color
     }
 
