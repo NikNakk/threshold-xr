@@ -79,6 +79,31 @@ class PackageTests(unittest.TestCase):
                 self.build_shared(prefix / f'lib{symbol}.dylib', symbol, shared)
             with self.assertRaisesRegex(ValueError, 'Dylib name collision'):
                 package.relocate(prefix)
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'Mach-O relocation requires macOS')
+    def test_wine_libraries_stay_host_provided_for_dxmt_only(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            wine, prefix = root / 'wine', root / 'prefix'
+            wine.mkdir()
+            (prefix / 'x86_64-unix').mkdir(parents=True)
+            source = root / 'winemac.c'
+            source.write_text('int shared(void) { return 1; }')
+            subprocess.run(['clang', '-dynamiclib', '-o', str(wine / 'winemac.so'), str(source),
+                            '-install_name', '@rpath/winemac.so'], check=True, capture_output=True)
+            unix = prefix / 'x86_64-unix/winemetal.so'
+            source = root / 'winemetal.c'
+            source.write_text('extern int shared(void); int metal(void) { return shared(); }')
+            subprocess.run(['clang', '-dynamiclib', '-o', str(unix), str(source), str(wine / 'winemac.so'),
+                            '-install_name', '@rpath/winemetal.so', '-Wl,-rpath,@loader_path/'],
+                           check=True, capture_output=True)
+            with self.assertRaisesRegex(ValueError, 'Unresolved dependency @rpath/winemac.so'):
+                package.relocate(prefix)
+            package.relocate(prefix, package.HOST_PROVIDED['dxmt'])
+            dependencies = subprocess.check_output(['otool', '-L', str(unix)], text=True)
+            self.assertIn('@rpath/winemac.so', dependencies)
+            self.assertFalse((prefix / 'lib/winemac.so').exists())
+
     def test_archive_and_manifest_hash_actual_bytes(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

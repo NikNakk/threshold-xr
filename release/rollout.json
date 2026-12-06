@@ -2,18 +2,11 @@
   "monado": {
     "repository": "NikNakk/monado",
     "base": "macos-upstream-clean",
-    "base_commit": "9b3a430f122bd759ad93f1f0290b96f0824a0edc",
+    "base_commit": "ec7af62164b5d8292d52b7d2b5aabcf445ac28dc",
     "branch": "codex/threshold-releases",
-    "commit": "5c3cd3dd60c7ee718b98724a4d99d15f76f7e658",
+    "commit": "8f3790d64e2e782715500f0ad34d055c05a39f1a",
     "url": "https://github.com/NikNakk/monado/tree/codex/threshold-releases",
     "previous_ci": {
-      "id": 43942030671,
-      "status": "queued",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/monado/actions/runs/43942030671",
-      "event": "push"
-    },
-    "ci": {
       "html_url": "https://github.com/NikNakk/monado/actions/runs/44175058902",
       "status": "completed",
       "conclusion": "success",
@@ -22,6 +15,13 @@
     },
     "replacement_releases": {
       "threshold-ci-9c984b0d3698": "threshold-ci-5c3cd3dd60c7"
+    },
+    "ci": {
+      "html_url": "https://github.com/NikNakk/monado/actions/runs/47711696215",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 47711696215,
+      "event": "push"
     }
   },
   "kosmickrisp": {
@@ -109,16 +109,9 @@
     "base": "macos-xr-native-sharing",
     "base_commit": "e4e85d294126d69b1f2a29090b5a029f8f3b8fdb",
     "branch": "codex/threshold-releases",
-    "commit": "c7aeb1d06ac241898f94324befec23659aa1d73b",
+    "commit": "3d5830edf5f7528c809bcf6e4217002f604a4038",
     "url": "https://github.com/NikNakk/dxmt/tree/codex/threshold-releases",
     "previous_ci": {
-      "id": 43933150917,
-      "status": "in_progress",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/dxmt/actions/runs/43933150917",
-      "event": "push"
-    },
-    "ci": {
       "id": 44048506511,
       "status": "queued",
       "conclusion": null,
