@@ -188,6 +188,7 @@ struct VideoControlsView: View {
                         projectionButton("VR180", .vr180Equirect)
                         projectionButton("Fisheye", .vr180Fisheye)
                         projectionButton("EAC360", .eac360)
+                        projectionButton("360", .equirect360)
                         Spacer()
                     }
 

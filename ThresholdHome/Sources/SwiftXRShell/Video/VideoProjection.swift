@@ -9,6 +9,7 @@ enum VideoProjectionMode: Int32, CaseIterable, CustomStringConvertible {
     case vr180Fisheye = 2
     case eac360 = 3
     case insv = 4
+    case equirect360 = 5
 
     var description: String {
         switch self {
@@ -17,10 +18,15 @@ enum VideoProjectionMode: Int32, CaseIterable, CustomStringConvertible {
         case .vr180Fisheye: return "VR180 equidistant fisheye"
         case .eac360: return "YouTube/FFmpeg EAC 360"
         case .insv: return "A1 360°"
+        case .equirect360: return "360° equirectangular"
         }
     }
 
-    static func resolve(inputPath: String, youtubeEACHint: Bool) -> VideoProjectionMode {
+    static func resolve(
+        inputPath: String,
+        youtubeEACHint: Bool,
+        spherical: SphericalVideoMetadata? = nil
+    ) -> VideoProjectionMode {
         if URL(fileURLWithPath: inputPath).pathExtension.lowercased() == "insv" { return .insv }
         let environment = ProcessInfo.processInfo.environment
         let value = environment["SWIFTXR_VIDEO_PROJECTION"]
@@ -32,10 +38,14 @@ enum VideoProjectionMode: Int32, CaseIterable, CustomStringConvertible {
             case "vr180", "180", "equirect", "equirect180": return .vr180Equirect
             case "fisheye", "vr180-fisheye": return .vr180Fisheye
             case "eac", "eac360", "youtube360", "360": return .eac360
+            case "equirect360", "erp", "erp360", "360-equirect", "equirectangular": return .equirect360
             default:
                 fputs("swiftxr-shell: unknown projection '\(value)'; using automatic detection\n", stderr)
             }
         }
+
+        // Spherical metadata (Insta360 Studio, Google spatial media tools, FFmpeg) names the projection.
+        if let mode = spherical?.projectionMode { return mode }
 
         let name = URL(fileURLWithPath: inputPath).lastPathComponent.lowercased()
         if youtubeEACHint || name.contains("eac360") ||
@@ -75,7 +85,8 @@ enum VideoStereoLayout: Int32, CaseIterable, CustomStringConvertible {
     static func resolve(
         inputPath: String,
         projectionMode: VideoProjectionMode,
-        displaySize: CGSize
+        displaySize: CGSize,
+        spherical: SphericalVideoMetadata? = nil
     ) -> VideoStereoLayout {
         if projectionMode == .insv { return .mono }
         let environment = ProcessInfo.processInfo.environment
@@ -93,6 +104,7 @@ enum VideoStereoLayout: Int32, CaseIterable, CustomStringConvertible {
         }
 
         if projectionMode == .flat || projectionMode == .eac360 { return .mono }
+        if let stereo = spherical?.stereo, spherical?.projectionMode == projectionMode { return stereo }
 
         let name = URL(fileURLWithPath: inputPath).lastPathComponent.uppercased()
         if name.contains("_TB") || name.contains("OVERUNDER") ||
@@ -109,6 +121,12 @@ enum VideoStereoLayout: Int32, CaseIterable, CustomStringConvertible {
         let width = max(Double(displaySize.width), 1)
         let height = max(Double(displaySize.height), 1)
         let aspect = width / height
+        if projectionMode == .equirect360 {
+            // One full equirectangular eye is 2:1.
+            if aspect < 1.5 { return .topBottom }
+            if aspect > 3 { return .sideBySide }
+            return .mono
+        }
         if aspect < 0.78 { return .topBottom }
         if aspect > 1.28 { return .sideBySide }
         return .sideBySide

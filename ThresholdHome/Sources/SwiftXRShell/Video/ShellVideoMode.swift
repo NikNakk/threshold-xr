@@ -307,9 +307,15 @@ final class ShellVideoMode {
                 self.libraryModel.showLoading("Preparing playback…")
                 self.panel.invalidate()
 
+                let spherical = resolved.url.pathExtension.lowercased() == "insv"
+                    ? nil : SphericalVideoMetadata.read(url: resolved.url)
+                if let spherical, spherical.pose != .zero {
+                    print("[video] Ignoring spherical pose (yaw, pitch, roll) \(spherical.pose)°")
+                }
                 let projectionMode = VideoProjectionMode.resolve(
                     inputPath: resolved.url.path,
-                    youtubeEACHint: resolved.youtubeEACHint
+                    youtubeEACHint: resolved.youtubeEACHint,
+                    spherical: spherical
                 )
                 let newSource = try await VideoSource.open(
                     url: resolved.url,
@@ -322,7 +328,8 @@ final class ShellVideoMode {
                 let stereoLayout = VideoStereoLayout.resolve(
                     inputPath: resolved.url.path,
                     projectionMode: projectionMode,
-                    displaySize: newSource.displaySize
+                    displaySize: newSource.displaySize,
+                    spherical: spherical
                 )
                 _ = VideoAudioRouting.routeToPSVR2(newSource.player)
 
