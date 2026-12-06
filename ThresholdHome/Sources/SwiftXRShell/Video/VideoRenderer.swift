@@ -279,11 +279,20 @@ final class VideoRenderer {
                 let viewToWorld = simd_float3x3(VideoProjectionAnchor.orientation(of: view))
                 let viewToBody = worldToBody * viewToWorld
                 let fov = view.fov
+                #if canImport(DepthReprojectionCore)
+                let offsets = warped.flatMap { texture in
+                    insvReprojection.flatMap { $0.renderer.rayOffsets ? (texture, simd_float3x3($0.renderer.atlasToBody)) : nil }
+                }
+                #else
+                let offsets: (texture: any MTLTexture, atlasToBody: simd_float3x3)? = nil
+                #endif
                 insvRenderer.encode(pair, calibration: calibration, viewToBody: viewToBody,
                     fov: SIMD4(tan(fov.angleLeft), tan(fov.angleRight), tan(fov.angleDown), tan(fov.angleUp)),
-                    showSeams: showSeams, encoder: encoder)
+                    showSeams: showSeams, rayOffsets: offsets, encoder: encoder)
                 #if canImport(DepthReprojectionCore)
-                if let warped {
+                if offsets != nil {
+                    renderedINSVDepth = true
+                } else if let warped {
                     insvReprojection?.renderer.present(warped, encoder: encoder)
                     renderedINSVDepth = true
                 }

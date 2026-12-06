@@ -93,12 +93,19 @@ final class INSVReprojection {
         return try engine.prepare(observation, commandBuffer: command)
     }
 
-    func warp(_ primary: PreparedObservation, target: TargetView, command: MTLCommandBuffer) throws -> MTLTexture {
+    /// The warp outputs source-ray offsets, and the lenses are sampled along them at full resolution
+    /// (`INSVRenderer.encode(rayOffsets:)`). `THRESHOLD_INSV_DEPTH_COLOR=atlas` keeps the earlier path:
+    /// colour resampled from the 2048×1024 stitched atlas.
+    let rayOffsets = ProcessInfo.processInfo.environment["THRESHOLD_INSV_DEPTH_COLOR"] != "atlas"
+
+    func warp(_ primary: PreparedObservation, target: TargetView, rayOffsets: Bool? = nil,
+              command: MTLCommandBuffer) throws -> MTLTexture {
         // Calibrated direct video remains visible in uncovered pixels. Extrapolating
         // an invalid sidecar region would instead paint fabricated colour over it.
         var options = SynthesisOptions()
         options.backgroundExtrapolation = false
         options.fallbackFill = false
+        options.outputSourceRayOffsets = rayOffsets ?? self.rayOffsets
         return try engine.synthesize(target: target, primary: primary, options: options, commandBuffer: command).color
     }
 

@@ -41,6 +41,7 @@ final class INSVRenderer {
 
     private let pipeline: any MTLRenderPipelineState
     private let stereoPipeline: (any MTLRenderPipelineState)?
+    private let offsetPipeline: any MTLRenderPipelineState
     private let depthRangePipeline: (any MTLComputePipelineState)?
     private let matchPipeline: any MTLComputePipelineState
     private let exposureGain: any MTLBuffer
@@ -57,6 +58,10 @@ final class INSVRenderer {
         descriptor.fragmentFunction = library.makeFunction(name: "insv_fragment")
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        descriptor.label = "INSV fisheye along depth-warped rays"
+        descriptor.fragmentFunction = library.makeFunction(name: "insv_offset_fragment")
+        offsetPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        descriptor.fragmentFunction = library.makeFunction(name: "insv_fragment")
         if enableStereo {
             guard let fragment = library.makeFunction(name: "insv_stereo_fragment"),
                   let depthRange = library.makeFunction(name: "insv_depth_range") else {
@@ -138,12 +143,21 @@ final class INSVRenderer {
     /// incoming projection are right, up, backward, as in OpenXR. There is no eye position.
     func encode(_ pair: INSVFramePair, calibration: INSVCalibration, viewToBody: simd_float3x3,
                 fov: SIMD4<Float>, showSeams: Bool = false, panorama: Bool = false,
-                stereo: INSVStereoEye? = nil, previewLens: UInt32 = 0, encoder: any MTLRenderCommandEncoder) {
+                stereo: INSVStereoEye? = nil, previewLens: UInt32 = 0,
+                rayOffsets: (texture: any MTLTexture, atlasToBody: simd_float3x3)? = nil,
+                encoder: any MTLRenderCommandEncoder) {
         var uniforms = Uniforms(viewToBody: viewToBody, fov: fov,
             options: SIMD4(showSeams ? 1 : 0, srgbTarget ? 1 : 0, panorama ? 1 : 0, previewLens),
             front: LensUniforms(lens: calibration.lenses[0], color: pair.front.color),
             back: LensUniforms(lens: calibration.lenses[1], color: pair.back.color))
-        if !panorama, let stereo, let stereoPipeline, stereo.presentationTime == pair.time, stereo.shift != 0 {
+        if !panorama, let rayOffsets {
+            // Depth reprojection: each pixel samples the lenses along the ray the depth warp found
+            // for it (DepthReprojectionCore's source-ray offsets), at the lenses' full resolution.
+            encoder.setRenderPipelineState(offsetPipeline)
+            var atlasToBody = rayOffsets.atlasToBody
+            encoder.setFragmentBytes(&atlasToBody, length: MemoryLayout<simd_float3x3>.stride, index: 2)
+            encoder.setFragmentTexture(rayOffsets.texture, index: 4)
+        } else if !panorama, let stereo, let stereoPipeline, stereo.presentationTime == pair.time, stereo.shift != 0 {
             encoder.setRenderPipelineState(stereoPipeline)
             var shift = stereo.shift
             encoder.setFragmentBytes(&shift, length: MemoryLayout<Float>.stride, index: 2)
@@ -306,10 +320,9 @@ final class INSVRenderer {
         return float3(mix(u.fov.x, u.fov.y, unit.x), mix(u.fov.z, u.fov.w, unit.y), -1);
     }
 
-    float4 insv_colour(float3 view, constant Uniforms &u, float gain,
-                       texture2d<float> y0, texture2d<float> uv0,
-                       texture2d<float> y1, texture2d<float> uv1, sampler sampling) {
-        const float3 ray = normalize(u.viewToBody * view);
+    float4 insv_colour_body(float3 ray, constant Uniforms &u, float gain,
+                            texture2d<float> y0, texture2d<float> uv0,
+                            texture2d<float> y1, texture2d<float> uv1, sampler sampling) {
         const Projection a = project(ray, u.front), b = project(ray, u.back);
         if (u.options.w == 1) {
             const float3 rgb = a.weight > 0 ? exp2(-gain) * sample_linear(y0, uv0, sampling, a.uv, u.front) : float3(0);
@@ -328,6 +341,32 @@ final class INSVRenderer {
         rgb /= weight;
         if (u.options.x != 0 && a.weight > 0 && b.weight > 0) rgb = mix(rgb, float3(1, 0.15, 0), 0.5);
         return float4(clamp(u.options.y != 0 ? rgb : srgb_encode(rgb), 0.0, 1.0), 1);
+    }
+
+    float4 insv_colour(float3 view, constant Uniforms &u, float gain,
+                       texture2d<float> y0, texture2d<float> uv0,
+                       texture2d<float> y1, texture2d<float> uv1, sampler sampling) {
+        return insv_colour_body(normalize(u.viewToBody * view), u, gain, y0, uv0, y1, uv1, sampling);
+    }
+
+    // `offsets` is DepthReprojectionCore's source-ray output for this eye at the same size: rgb is the
+    // depth-warped source ray minus the rotation-only one (atlas axes), alpha marks pixels the warp covered.
+    // The rotation-only ray of the atlas is this view's ray in body axes, so the warped ray is that plus
+    // the offset turned into body axes. Uncovered pixels keep the direct, rotation-only ray.
+    fragment float4 insv_offset_fragment(Vertex in [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                                         const device float &gain [[buffer(1)]],
+                                         constant float3x3 &atlasToBody [[buffer(2)]],
+                                         texture2d<float> y0 [[texture(0)]], texture2d<float> uv0 [[texture(1)]],
+                                         texture2d<float> y1 [[texture(2)]], texture2d<float> uv1 [[texture(3)]],
+                                         texture2d<float, access::read> offsets [[texture(4)]],
+                                         sampler sampling [[sampler(0)]]) {
+        float3 ray = normalize(u.viewToBody * view_ray(in.unit, u));
+        const uint2 size(offsets.get_width(), offsets.get_height());
+        // From the view coordinate rather than the fragment position, so the pass may use a viewport
+        // anywhere in its target as long as it is the offsets' size.
+        const float4 offset = offsets.read(min(uint2(float2(in.unit.x, 1 - in.unit.y) * float2(size)), size - 1));
+        if (offset.a > 0.5) ray = normalize(ray + atlasToBody * offset.xyz);
+        return insv_colour_body(ray, u, gain, y0, uv0, y1, uv1, sampling);
     }
     fragment float4 insv_fragment(Vertex in [[stage_in]], constant Uniforms &u [[buffer(0)]],
                                   const device float &gain [[buffer(1)]],

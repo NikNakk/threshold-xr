@@ -28,7 +28,7 @@ enum INSVReprojectionPreview {
         let renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm_srgb)
         let reprojection = try INSVReprojection(device: device, destinationFormat: .bgra8Unorm_srgb,
                                                 motion: motion, atlasToBody: sidecar.atlasToBody, scale: scale, offset: offset)
-        let output = try texture(device, width: width * 2, height: height * 2)
+        let output = try texture(device, width: width * 2, height: height * 3)
         guard let queue = device.makeCommandQueue(), let ingest = queue.makeCommandBuffer() else {
             throw INSVError.invalid("Could not create the preview command queue")
         }
@@ -39,14 +39,15 @@ enum INSVReprojectionPreview {
                                                 confidence: depths.confidence, command: ingest)
         try await INSVDepthInference.complete(ingest)
         let viewToBody = simd_float3x3(sidecar.atlasToBody * prepared.observation.pose.orientation.inverse * orientation)
-        // Both comparison rows use the same pose and FOV. The reprojected row
-        // retains direct video wherever the depth warp has no valid coverage.
+        // All comparison rows use the same pose and FOV: direct video on top, then depth with colour
+        // from the stitched atlas, then depth with colour from the lenses along the warped rays.
+        // Both depth rows retain direct video wherever the depth warp has no valid coverage.
         func direct(_ encoder: MTLRenderCommandEncoder) {
             renderer.encode(pair, calibration: source.calibration, viewToBody: viewToBody,
                             fov: tangents, encoder: encoder)
         }
         let projection = ProjectionModel.perspective(tanLeft: -1, tanRight: 1, tanDown: -1, tanUp: 1)
-        func drawRow(depthAware: Bool, command: MTLCommandBuffer) throws {
+        func drawRow(depthAware: Bool, fullResolution: Bool = false, command: MTLCommandBuffer) throws {
             try renderer.prepare(pair, calibration: source.calibration, commandBuffer: command)
             for eye in 0..<2 {
                 var warped: MTLTexture?
@@ -54,40 +55,52 @@ enum INSVReprojectionPreview {
                     let position = orientation.act(SIMD3((Float(eye) - 0.5) * baseline, 0, 0))
                     let target = TargetView(pose: Pose(orientation: orientation, position: position),
                                             projection: projection, width: width, height: height)
-                    warped = try reprojection.warp(prepared, target: target, command: command)
+                    warped = try reprojection.warp(prepared, target: target, rayOffsets: fullResolution, command: command)
                 }
                 let load: MTLLoadAction = depthAware || eye != 0 ? .load : .clear
                 let encoder = try renderEncoder(output, load: load, command: command)
-                encoder.setViewport(viewport(x: eye * width, y: depthAware ? height : 0, width: width, height: height))
-                direct(encoder)
-                if let warped { reprojection.present(warped, encoder: encoder) }
+                encoder.setViewport(viewport(x: eye * width, y: depthAware ? (fullResolution ? 2 : 1) * height : 0, width: width, height: height))
+                if fullResolution, let warped {
+                    renderer.encode(pair, calibration: source.calibration, viewToBody: viewToBody, fov: tangents,
+                                    rayOffsets: (warped, simd_float3x3(sidecar.atlasToBody)), encoder: encoder)
+                } else {
+                    direct(encoder)
+                    if let warped { reprojection.present(warped, encoder: encoder) }
+                }
                 encoder.endEncoding()
             }
         }
         let frames = 100, warmup = 20
         var directTimes: [Double] = []
         var depthTimes: [Double] = []
+        var fullTimes: [Double] = []
         for index in 0..<(frames + warmup) {
-            guard let rotation = queue.makeCommandBuffer(), let stereo = queue.makeCommandBuffer() else {
+            guard let rotation = queue.makeCommandBuffer(), let stereo = queue.makeCommandBuffer(),
+                  let full = queue.makeCommandBuffer() else {
                 throw INSVError.invalid("Could not encode the INSV comparison")
             }
             try drawRow(depthAware: false, command: rotation)
             try await INSVDepthInference.complete(rotation)
             try drawRow(depthAware: true, command: stereo)
             try await INSVDepthInference.complete(stereo)
+            try drawRow(depthAware: true, fullResolution: true, command: full)
+            try await INSVDepthInference.complete(full)
             if index >= warmup {
+                fullTimes.append(gpuMS(full))
                 directTimes.append(gpuMS(rotation))
                 depthTimes.append(gpuMS(stereo))
             }
         }
         directTimes.sort()
         depthTimes.sort()
+        fullTimes.sort()
         withExtendedLifetime(pair) {}
         try INSVCommand.writePNG(output, destination: URL(fileURLWithPath: args[3]))
         print(String(format: "INSV PTS %.6f s, depth PTS %.6f s, baseline %.3f m, stitch + ingest %.2f ms (one sample)", pair.time, depth.ptsSeconds, baseline, gpuMS(ingest)))
         let p95 = Int(ceil(0.95 * Double(frames))) - 1
-        print(String(format: "Both eyes at %d×%d, GPU median/p95 of %d runs: direct %.2f/%.2f ms, depth + direct fallback %.2f/%.2f ms",
-                     width, height, frames, directTimes[frames / 2], directTimes[p95], depthTimes[frames / 2], depthTimes[p95]))
+        print(String(format: "Both eyes at %d×%d, GPU median/p95 of %d runs: direct %.2f/%.2f ms, depth + direct fallback %.2f/%.2f ms, depth with lens colour %.2f/%.2f ms",
+                     width, height, frames, directTimes[frames / 2], directTimes[p95], depthTimes[frames / 2], depthTimes[p95],
+                     fullTimes[frames / 2], fullTimes[p95]))
     }
 
     private static func decode(_ source: INSVPlayback, at pts: Double, tolerance: Double) async throws -> INSVFramePair {
