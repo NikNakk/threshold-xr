@@ -117,6 +117,13 @@
       "conclusion": null,
       "html_url": "https://github.com/NikNakk/dxmt/actions/runs/44048506511",
       "event": "push"
+    },
+    "ci": {
+      "html_url": "https://github.com/NikNakk/dxmt/actions/runs/47711800240",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 47711800240,
+      "event": "push"
     }
   },
   "wine": {
