@@ -1,0 +1,24 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "doom-2016",
+  "name": "DOOM",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          379720
+        ]
+      }
+    }
+  ],
+  "alt_names": [
+    "DOOM (2016)"
+  ],
+  "related": [
+    {
+      "game": "doom-vfr",
+      "relation": "separate-vr-release"
+    }
+  ]
+}

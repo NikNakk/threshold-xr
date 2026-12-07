@@ -1,0 +1,43 @@
+{
+  "schema": "threshold-xr/vr-compatibility-1",
+  "id": "2026-12-02-native-xr",
+  "game": "dead-island-2",
+  "edition": "steam",
+  "implementation": "dead-island-2/threshold-native-xr",
+  "status": "vr_functional",
+  "basis": "observed",
+  "recorded": "2026-12-02",
+  "route": "macos-native",
+  "launch_profile": {
+    "kind": "native-xr-game",
+    "ref": "dead-island-2",
+    "repository": "NikNakk/threshold-native-xr"
+  },
+  "environment": {
+    "headset": {
+      "model": "PlayStation VR2",
+      "refresh_hz": 90
+    },
+    "cpu_translation": "none",
+    "graphics_api": "metal",
+    "xr_api": "openxr"
+  },
+  "issues": [
+    {
+      "summary": "Shadows differed between the eyes on the headset (since fixed in the simulator, not yet rechecked on the headset)."
+    },
+    {
+      "summary": "Head-relative movement, hands, weapons and melee have not been judged."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "document",
+      "ref": "docs/uevr-macos.md#dead-island-2-unreal-4250",
+      "repository": "NikNakk/threshold-native-xr",
+      "public": true,
+      "note": "Started and played on the headset."
+    }
+  ],
+  "notes": "The run date is not recorded; the record date is when the document was last updated."
+}

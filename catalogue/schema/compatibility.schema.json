@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "compatibility.schema.json",
+  "title": "One Threshold XR compatibility result for one configuration (catalogue/compatibility/<game>/<id>.json)",
+  "type": "object",
+  "required": ["schema", "id", "game", "implementation", "status", "basis", "recorded", "route", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "threshold-xr/vr-compatibility-1"},
+    "id": {"$ref": "common.schema.json#/$defs/slug"},
+    "game": {"$ref": "common.schema.json#/$defs/game_id"},
+    "edition": {"$ref": "common.schema.json#/$defs/slug"},
+    "implementation": {"$ref": "common.schema.json#/$defs/implementation_id"},
+    "status": {"$ref": "common.schema.json#/$defs/status"},
+    "basis": {"description": "observed: someone ran it. inferred: deduced from related observations. proposed: a configuration nobody has run yet.",
+      "enum": ["observed", "inferred", "proposed"]},
+    "recorded": {"$ref": "common.schema.json#/$defs/date"},
+    "observed": {"description": "When the run happened, when known. Absent when only the record's date is known.", "$ref": "common.schema.json#/$defs/date"},
+    "duration_seconds": {"type": "number", "minimum": 0},
+    "route": {"description": "How Threshold XR ran it.",
+      "enum": ["linux-guest", "android-guest", "notproton", "wine", "macos-native", "steam-launcher"]},
+    "launch_profile": {"$ref": "common.schema.json#/$defs/launch_profile"},
+    "environment": {"type": "object", "additionalProperties": false, "properties": {
+      "threshold_xr": {"type": "object", "additionalProperties": false, "properties": {
+        "version": {"$ref": "common.schema.json#/$defs/text"}, "commit": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"}, "stack": {"$ref": "common.schema.json#/$defs/text"}}},
+      "macos": {"$ref": "common.schema.json#/$defs/text"},
+      "mac": {"$ref": "common.schema.json#/$defs/text"},
+      "headset": {"type": "object", "additionalProperties": false, "properties": {
+        "model": {"$ref": "common.schema.json#/$defs/text"}, "refresh_hz": {"type": "number", "minimum": 1},
+        "connection": {"$ref": "common.schema.json#/$defs/text"}}},
+      "simulated_headset": {"type": "boolean"},
+      "wine": {"type": "object", "additionalProperties": false, "properties": {
+        "distribution": {"$ref": "common.schema.json#/$defs/text"}, "version": {"$ref": "common.schema.json#/$defs/text"}}},
+      "cpu_translation": {"enum": ["none", "rosetta", "fex", "box64", "other"]},
+      "components": {"description": "Component name to version, tag or commit (monado, xrizer, dxmt, dxvk, kosmickrisp, zink, mullion, d3dmetal, threshold-wine-xr, ...).",
+        "type": "object", "additionalProperties": {"$ref": "common.schema.json#/$defs/text"}},
+      "graphics_api": {"$ref": "common.schema.json#/$defs/graphics_api"},
+      "xr_api": {"$ref": "common.schema.json#/$defs/xr_api"},
+      "variables": {"type": "object", "additionalProperties": {"type": "string"}},
+      "foveation": {"type": "object", "additionalProperties": false, "properties": {
+        "mode": {"enum": ["off", "fixed", "eye-tracked"]}, "profile": {"$ref": "common.schema.json#/$defs/text"}}},
+      "settings": {"type": "object", "additionalProperties": false, "properties": {
+        "eye_resolution": {"type": "string", "pattern": "^\\d+x\\d+$"}, "render_scale": {"type": "number"},
+        "msaa": {"type": "integer", "minimum": 1}, "other": {"$ref": "common.schema.json#/$defs/text"}}}
+    }},
+    "results": {"type": "object", "additionalProperties": false, "properties": {
+      "fps_average": {"type": "number", "minimum": 0},
+      "fps_median": {"type": "number", "minimum": 0},
+      "fps_range": {"type": "array", "items": {"type": "number"}, "minItems": 2},
+      "frame_time_ms": {"type": "object", "additionalProperties": false, "properties": {
+        "p50": {"type": "number"}, "p95": {"type": "number"}, "p99": {"type": "number"}}},
+      "reused_frames_percent": {"type": "number", "minimum": 0, "maximum": 100},
+      "missed_frames": {"type": "integer", "minimum": 0},
+      "reprojection": {"$ref": "common.schema.json#/$defs/text"},
+      "head_tracking": {"$ref": "common.schema.json#/$defs/tri"},
+      "controller_tracking": {"$ref": "common.schema.json#/$defs/tri"},
+      "audio": {"$ref": "common.schema.json#/$defs/tri"},
+      "haptics": {"$ref": "common.schema.json#/$defs/tri"},
+      "clean_exit": {"type": "boolean"},
+      "measured_where": {"$ref": "common.schema.json#/$defs/text"}
+    }},
+    "issues": {"type": "array", "items": {"type": "object", "required": ["summary"], "additionalProperties": false, "properties": {
+      "summary": {"$ref": "common.schema.json#/$defs/text"}, "workaround": {"$ref": "common.schema.json#/$defs/text"}}}},
+    "evidence": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["kind", "ref"], "additionalProperties": false, "properties": {
+      "kind": {"enum": ["document", "run", "log", "issue", "commit"]},
+      "ref": {"$ref": "common.schema.json#/$defs/text"},
+      "repository": {"$ref": "common.schema.json#/$defs/repository"},
+      "public": {"type": "boolean"},
+      "note": {"$ref": "common.schema.json#/$defs/text"}}}},
+    "notes": {"$ref": "common.schema.json#/$defs/text"}
+  }
+}

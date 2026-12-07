@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "library.schema.json",
+  "title": "A game library export to match against the catalogue",
+  "anyOf": [
+    {"description": "A Steam library export.", "type": "object", "required": ["games"], "properties": {
+      "steamid64": {"type": "string"}, "retrieved_at_utc": {"type": "string"}, "game_count": {"type": "integer"},
+      "games": {"type": "array", "items": {"type": "object", "required": ["appid"], "properties": {
+        "appid": {"type": "integer", "minimum": 1}, "name": {"type": "string"}}}}}},
+    {"description": "Any store: threshold-xr/game-library-1.", "type": "object", "required": ["schema", "games"], "properties": {
+      "schema": {"const": "threshold-xr/game-library-1"},
+      "games": {"type": "array", "items": {"type": "object", "required": ["store", "id"], "properties": {
+        "store": {"enum": ["steam", "gog", "epic", "itch", "microsoft", "other"]}, "id": {"type": ["string", "integer"]}, "name": {"type": "string"}}}}}}
+  ]
+}

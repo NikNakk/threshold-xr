@@ -1,0 +1,39 @@
+{
+ "Okabintaro/SubmersedVR": {
+  "repo": {
+   "full_name": "Okabintaro/SubmersedVR",
+   "license": {
+    "spdx_id": "GPL-3.0"
+   },
+   "archived": false
+  },
+  "releases": [
+   {
+    "tag_name": "v1.0",
+    "published_at": "2025-01-02T00:00:00Z",
+    "draft": false,
+    "prerelease": false
+   },
+   {
+    "tag_name": "v1.2-draft",
+    "published_at": "2026-09-01T00:00:00Z",
+    "draft": true
+   },
+   {
+    "tag_name": "v1.1",
+    "published_at": "2026-02-03T10:00:00Z",
+    "draft": false,
+    "prerelease": true
+   }
+  ]
+ },
+ "Raicuparta/nomai-vr": {
+  "repo": {
+   "full_name": "Raicuparta/nomai-vr",
+   "license": {
+    "spdx_id": "NOASSERTION"
+   }
+  },
+  "releases": []
+ }
+}

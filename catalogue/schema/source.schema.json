@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "source.schema.json",
+  "title": "A normalised snapshot of one upstream source (catalogue/sources/<source>.json)",
+  "type": "object",
+  "required": ["schema", "source", "records"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "threshold-xr/vr-catalogue-source-1"},
+    "source": {"$ref": "common.schema.json#/$defs/slug"},
+    "revision": {"description": "Upstream commit or version the records came from, when the source has one.", "type": ["string", "null"]},
+    "records": {"type": "array", "items": {"type": "object", "required": ["key"], "properties": {"key": {"$ref": "common.schema.json#/$defs/text"}}}}
+  }
+}

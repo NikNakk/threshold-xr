@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Shared definitions for the Threshold XR VR catalogue",
+  "$defs": {
+    "slug": {"type": "string", "pattern": "^[a-z0-9]+(?:[-.][a-z0-9]+)*$"},
+    "game_id": {"type": "string", "pattern": "^[a-z0-9]+(?:[-.][a-z0-9]+)*$"},
+    "implementation_id": {"type": "string", "pattern": "^(?:[a-z0-9]+(?:[-.][a-z0-9]+)*/[a-z0-9]+(?:[-.][a-z0-9]+)*|[a-z0-9-]+:[A-Za-z0-9._-]+)$"},
+    "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "url": {"type": "string", "pattern": "^https://[^\\s]+$"},
+    "repository": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},
+    "steam_appid": {"type": "integer", "minimum": 1},
+    "text": {"type": "string", "minLength": 1},
+    "tri": {"enum": ["yes", "no", "partial", "unknown"]},
+    "implementation_type": {"enum": ["native", "dedicated_mod", "uevr", "engine_replacement", "generic_injector", "other"]},
+    "xr_api": {"enum": ["openxr", "openvr", "oculus", "other"]},
+    "graphics_api": {"enum": ["d3d8", "d3d9", "d3d10", "d3d11", "d3d12", "opengl", "opengles", "vulkan", "metal", "other"]},
+    "architecture": {"enum": ["x86", "x86_64", "arm64", "arm64ec", "universal"]},
+    "platform": {"enum": ["windows", "macos", "linux", "android"]},
+    "stereo": {"enum": ["native", "synchronous", "alternate_eye", "unknown"]},
+    "maturity": {"enum": ["stable", "beta", "wip", "abandoned", "unknown"]},
+    "status": {"enum": ["untested", "blocked", "launches", "vr_functional", "playable", "verified", "regression"]},
+    "store_ids": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "steam": {"type": "array", "items": {"$ref": "#/$defs/steam_appid"}, "uniqueItems": true},
+        "gog": {"type": "array", "items": {"type": "string", "pattern": "^[0-9]+$"}, "uniqueItems": true},
+        "epic": {"type": "array", "items": {"$ref": "#/$defs/text"}, "uniqueItems": true},
+        "itch": {"type": "array", "items": {"$ref": "#/$defs/text"}, "uniqueItems": true},
+        "microsoft": {"type": "array", "items": {"$ref": "#/$defs/text"}, "uniqueItems": true},
+        "other": {"type": "array", "items": {"type": "object", "required": ["store", "id"], "additionalProperties": false,
+          "properties": {"store": {"$ref": "#/$defs/slug"}, "id": {"$ref": "#/$defs/text"}}}}
+      }
+    },
+    "executable": {
+      "type": "object",
+      "required": ["path"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"$ref": "#/$defs/text"},
+        "architecture": {"$ref": "#/$defs/architecture"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": {
+        "url": {"$ref": "#/$defs/url"},
+        "title": {"$ref": "#/$defs/text"},
+        "checked": {"$ref": "#/$defs/date"}
+      }
+    },
+    "source_ref": {
+      "type": "object",
+      "required": ["source", "key"],
+      "additionalProperties": false,
+      "properties": {"source": {"$ref": "#/$defs/slug"}, "key": {"$ref": "#/$defs/text"}}
+    },
+    "launch_profile": {
+      "description": "A launch configuration that already exists elsewhere. The catalogue refers to it and never copies it.",
+      "type": "object",
+      "required": ["kind", "ref"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["threshold-runtime-profile", "native-xr-game", "notproton-composition", "steam-vr-mod", "steam-launch"]},
+        "ref": {"$ref": "#/$defs/text"},
+        "repository": {"$ref": "#/$defs/repository"},
+        "note": {"$ref": "#/$defs/text"}
+      }
+    },
+    "edition": {
+      "type": "object",
+      "required": ["id", "stores"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "name": {"$ref": "#/$defs/text"},
+        "stores": {"$ref": "#/$defs/store_ids"},
+        "platforms": {"type": "array", "items": {"$ref": "#/$defs/platform"}, "uniqueItems": true},
+        "executables": {"type": "array", "items": {"$ref": "#/$defs/executable"}},
+        "graphics_apis": {"type": "array", "items": {"$ref": "#/$defs/graphics_api"}, "uniqueItems": true},
+        "native_vr": {"$ref": "#/$defs/tri"},
+        "notes": {"$ref": "#/$defs/text"}
+      }
+    },
+    "install_recipe": {
+      "description": "Reserved for declarative installation. Recorded for review only: nothing in this phase downloads, runs or installs it.",
+      "type": "object",
+      "required": ["schema", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "threshold-xr/vr-install-recipe-1"},
+        "steps": {"type": "array", "minItems": 1, "items": {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["steam-app", "archive", "mod-loader", "copy", "uevr-profile", "launch-profile"]},
+            "url": {"$ref": "#/$defs/url"},
+            "version": {"$ref": "#/$defs/text"},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "steam_appid": {"$ref": "#/$defs/steam_appid"},
+            "loader": {"enum": ["bepinex", "melonloader", "owml", "doorstop", "reframework", "other"]},
+            "from": {"$ref": "#/$defs/text"},
+            "to": {"$ref": "#/$defs/text"},
+            "backup": {"type": "boolean"}
+          }
+        }},
+        "uninstall": {"enum": ["remove-copied-files", "restore-backups", "manual"]}
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "required": ["id", "name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "name": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "type": {"$ref": "#/$defs/implementation_type"},
+        "editions": {"description": "Editions it supports. Absent means not recorded.", "type": "array", "items": {"$ref": "#/$defs/slug"}, "uniqueItems": true},
+        "game_versions": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "authors": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "project": {"type": "object", "additionalProperties": false, "properties": {
+          "repository": {"$ref": "#/$defs/repository"},
+          "homepage": {"$ref": "#/$defs/url"},
+          "download": {"$ref": "#/$defs/url"},
+          "documentation": {"$ref": "#/$defs/url"}
+        }},
+        "distribution": {"type": "object", "additionalProperties": false, "properties": {
+          "kind": {"enum": ["built-in", "steam-app", "github-release", "nexus", "patreon", "website", "android-apk", "unknown"]},
+          "steam_appid": {"$ref": "#/$defs/steam_appid"}
+        }},
+        "release": {"type": "object", "additionalProperties": false, "properties": {
+          "version": {"$ref": "#/$defs/text"}, "date": {"$ref": "#/$defs/date"}
+        }},
+        "licence": {"$ref": "#/$defs/text"},
+        "xr": {"type": "object", "additionalProperties": false, "properties": {
+          "apis": {"type": "array", "items": {"$ref": "#/$defs/xr_api"}, "uniqueItems": true},
+          "stereo": {"$ref": "#/$defs/stereo"},
+          "head_tracking": {"enum": ["6dof", "3dof", "unknown"]},
+          "motion_controls": {"$ref": "#/$defs/tri"},
+          "tracked_aiming": {"$ref": "#/$defs/tri"},
+          "room_scale": {"$ref": "#/$defs/tri"}
+        }},
+        "graphics_apis": {"type": "array", "items": {"$ref": "#/$defs/graphics_api"}, "uniqueItems": true},
+        "requirements": {"type": "object", "additionalProperties": false, "properties": {
+          "loaders": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+          "dependencies": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+          "windows_only": {"type": "array", "items": {"$ref": "#/$defs/text"}, "description": "Dependencies that only exist on Windows, which matter under Wine."},
+          "game_files": {"$ref": "#/$defs/text"}
+        }},
+        "restrictions": {"type": "object", "additionalProperties": false, "properties": {
+          "multiplayer": {"enum": ["supported", "single-player-only", "blocked", "unknown"]},
+          "anti_cheat": {"enum": ["none", "blocks", "unknown"]}
+        }},
+        "maturity": {"$ref": "#/$defs/maturity"},
+        "launch_profiles": {"type": "array", "items": {"$ref": "#/$defs/launch_profile"}},
+        "install": {"$ref": "#/$defs/install_recipe"},
+        "source_refs": {"type": "array", "items": {"$ref": "#/$defs/source_ref"}},
+        "references": {"type": "array", "items": {"$ref": "#/$defs/reference"}},
+        "notes": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

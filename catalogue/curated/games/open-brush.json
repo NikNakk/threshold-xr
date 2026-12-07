@@ -1,0 +1,64 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "open-brush",
+  "name": "Open Brush",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          1634870
+        ]
+      }
+    },
+    {
+      "id": "android",
+      "name": "Quest (Android) build",
+      "stores": {},
+      "platforms": [
+        "android"
+      ]
+    }
+  ],
+  "implementations": [
+    {
+      "id": "native",
+      "name": "Built-in VR",
+      "type": "native",
+      "editions": [
+        "steam"
+      ],
+      "distribution": {
+        "kind": "built-in",
+        "steam_appid": 1634870
+      }
+    },
+    {
+      "id": "android",
+      "name": "Open Brush for Quest",
+      "type": "native",
+      "editions": [
+        "android"
+      ],
+      "distribution": {
+        "kind": "android-apk"
+      },
+      "project": {
+        "repository": "icosa-foundation/open-brush"
+      },
+      "xr": {
+        "apis": [
+          "openxr"
+        ]
+      },
+      "launch_profiles": [
+        {
+          "kind": "threshold-runtime-profile",
+          "ref": "openbrush",
+          "repository": "NikNakk/threshold-runtime"
+        }
+      ]
+    }
+  ],
+  "notes": "A VR painting application rather than a game; listed because Threshold XR runs it."
+}

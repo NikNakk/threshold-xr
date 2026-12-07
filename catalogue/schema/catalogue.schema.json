@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalogue.schema.json",
+  "title": "The generated Threshold XR VR catalogue (catalogue/catalogue.json). Do not edit by hand.",
+  "type": "object",
+  "required": ["schema", "sources", "games", "implementations", "compatibility", "unresolved", "conflicts"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "threshold-xr/vr-catalogue-1"},
+    "sources": {"type": "array", "items": {"type": "object", "required": ["id", "name", "url", "licence", "records"], "additionalProperties": false, "properties": {
+      "id": {"$ref": "common.schema.json#/$defs/slug"}, "name": {"type": "string"}, "url": {"$ref": "common.schema.json#/$defs/url"},
+      "licence": {"type": "string"}, "revision": {"type": ["string", "null"]}, "records": {"type": "integer", "minimum": 0}}}},
+    "games": {"type": "array", "items": {"$ref": "#/$defs/game"}},
+    "implementations": {"type": "array", "items": {"$ref": "#/$defs/implementation"}},
+    "compatibility": {"type": "array", "items": {"$ref": "compatibility.schema.json"}},
+    "unresolved": {"type": "array", "items": {"type": "object", "required": ["source", "key", "reason"], "additionalProperties": false, "properties": {
+      "source": {"type": "string"}, "key": {"type": "string"}, "reason": {"type": "string"},
+      "candidates": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/steam_appid"}}}}},
+    "conflicts": {"type": "array", "items": {"type": "object", "required": ["kind", "subject", "kept", "other"], "additionalProperties": false, "properties": {
+      "kind": {"enum": ["field", "claim", "related-appids", "appid-unlisted", "appid-redirect", "name-mismatch", "repository-missing", "stale-override"]},
+      "subject": {"type": "string"}, "field": {"type": "string"},
+      "kept": {"$ref": "#/$defs/sourced_value"}, "other": {"$ref": "#/$defs/sourced_value"}}}}
+  },
+  "$defs": {
+    "sourced_value": {"type": "object", "required": ["source", "value"], "additionalProperties": false, "properties": {
+      "source": {"type": "string"}, "value": {}}},
+    "provenance": {"type": "object", "additionalProperties": {"type": "string"}},
+    "game": {
+      "type": "object",
+      "required": ["id", "name", "editions", "provenance"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/game_id"},
+        "schema": {"const": "threshold-xr/vr-catalogue-game-1"},
+        "name": {"type": "string", "minLength": 1},
+        "identity": {"description": "unresolved: no store identifier could be matched with confidence.", "enum": ["unresolved"]},
+        "alt_names": {"type": "array", "items": {"type": "string"}},
+        "engine": {"type": "object"},
+        "editions": {"type": "array", "minItems": 1, "items": {"$ref": "common.schema.json#/$defs/edition"}},
+        "related": {"type": "array"},
+        "references": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/reference"}},
+        "notes": {"type": "string"},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "required": ["id", "game", "name", "type", "provenance"],
+      "properties": {
+        "id": {"$ref": "common.schema.json#/$defs/implementation_id"},
+        "game": {"$ref": "common.schema.json#/$defs/game_id"},
+        "name": {"type": "string", "minLength": 1},
+        "type": {"$ref": "common.schema.json#/$defs/implementation_type"},
+        "aliases": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/implementation_id"}},
+        "editions": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/slug"}},
+        "xr": {"type": "object", "properties": {
+          "apis": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/xr_api"}},
+          "motion_controls": {"$ref": "common.schema.json#/$defs/tri"},
+          "room_scale": {"$ref": "common.schema.json#/$defs/tri"},
+          "stereo": {"$ref": "common.schema.json#/$defs/stereo"}}},
+        "txr": {"type": "array", "items": {"type": "object", "required": ["route", "status", "record", "date", "basis"], "additionalProperties": false, "properties": {
+          "route": {"type": "string"}, "status": {"$ref": "common.schema.json#/$defs/status"}, "record": {"type": "string"},
+          "date": {"$ref": "common.schema.json#/$defs/date"}, "basis": {"type": "string"}, "regression": {"const": true}}}},
+        "provenance": {"$ref": "#/$defs/provenance"}
+      }
+    }
+  }
+}

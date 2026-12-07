@@ -1,0 +1,43 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "outer-wilds",
+  "name": "Outer Wilds",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          753640
+        ]
+      }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "nomaivr",
+      "name": "NomaiVR",
+      "type": "dedicated_mod",
+      "editions": [
+        "steam"
+      ],
+      "project": {
+        "repository": "Raicuparta/nomai-vr",
+        "homepage": "https://outerwildsmods.com/mods/nomaivr/"
+      },
+      "requirements": {
+        "loaders": [
+          "OWML"
+        ]
+      },
+      "source_refs": [
+        {
+          "source": "pcvr-mods-hub",
+          "key": "outer-wilds-vr"
+        }
+      ]
+    }
+  ],
+  "engine": {
+    "name": "Unity"
+  }
+}

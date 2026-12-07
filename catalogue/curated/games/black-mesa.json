@@ -1,0 +1,44 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "black-mesa",
+  "name": "Black Mesa",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          362890
+        ]
+      }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "black-mesa-vr",
+      "name": "Black Mesa VR",
+      "type": "dedicated_mod",
+      "editions": [
+        "steam"
+      ],
+      "project": {
+        "repository": "Hochgeschwindigkeitsrennfahrer/black-mesa-vr"
+      },
+      "launch_profiles": [
+        {
+          "kind": "steam-vr-mod",
+          "ref": "blackMesaVR",
+          "note": "Threshold XR recognises the mod's d3d9.dll stand-in in the game folder."
+        }
+      ],
+      "source_refs": [
+        {
+          "source": "pcvr-mods-hub",
+          "key": "black-mesa"
+        }
+      ]
+    }
+  ],
+  "engine": {
+    "name": "Source"
+  }
+}

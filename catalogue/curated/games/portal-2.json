@@ -1,0 +1,18 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "portal-2",
+  "name": "Portal 2",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          620
+        ]
+      }
+    }
+  ],
+  "engine": {
+    "name": "Source"
+  }
+}

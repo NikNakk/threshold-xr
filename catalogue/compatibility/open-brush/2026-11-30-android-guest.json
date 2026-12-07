@@ -1,0 +1,35 @@
+{
+  "schema": "threshold-xr/vr-compatibility-1",
+  "id": "2026-11-30-android-guest",
+  "game": "open-brush",
+  "edition": "android",
+  "implementation": "open-brush/android",
+  "status": "vr_functional",
+  "basis": "observed",
+  "recorded": "2026-11-30",
+  "route": "android-guest",
+  "launch_profile": {
+    "kind": "threshold-runtime-profile",
+    "ref": "openbrush",
+    "repository": "NikNakk/threshold-runtime"
+  },
+  "environment": {
+    "headset": {
+      "model": "PlayStation VR2",
+      "refresh_hz": 90
+    },
+    "xr_api": "openxr"
+  },
+  "results": {
+    "clean_exit": true
+  },
+  "evidence": [
+    {
+      "kind": "document",
+      "ref": "README.md#ps-vr2-hardware-check-30-november-2026",
+      "repository": "NikNakk/threshold-xr",
+      "public": true,
+      "note": "Monado reported the PS VR2 and an active, visible Open Brush session after 7.45 s; the app exited and Monado idled 12.51 s after the stop request."
+    }
+  ]
+}

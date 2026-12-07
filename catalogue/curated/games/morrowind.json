@@ -1,0 +1,41 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "morrowind",
+  "name": "The Elder Scrolls III: Morrowind",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          22320
+        ]
+      }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "openmw-vr",
+      "name": "OpenMW-VR",
+      "type": "engine_replacement",
+      "editions": [
+        "steam"
+      ],
+      "project": {
+        "repository": "madsbuvi/openmw",
+        "documentation": "https://openmw-vr.readthedocs.io/en/latest/manuals/openmw-vr/"
+      },
+      "requirements": {
+        "game_files": "Morrowind's data files from an owned copy."
+      },
+      "source_refs": [
+        {
+          "source": "pcvr-mods-hub",
+          "key": "morrowind-vr"
+        }
+      ]
+    }
+  ],
+  "alt_names": [
+    "Morrowind"
+  ]
+}

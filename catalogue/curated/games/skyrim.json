@@ -1,0 +1,31 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "skyrim",
+  "name": "The Elder Scrolls V: Skyrim",
+  "editions": [
+    {
+      "id": "special-edition",
+      "stores": {
+        "steam": [
+          489830
+        ]
+      },
+      "name": "Skyrim Special Edition",
+      "native_vr": "no"
+    },
+    {
+      "id": "vr",
+      "stores": {
+        "steam": [
+          611670
+        ]
+      },
+      "name": "Skyrim VR",
+      "native_vr": "yes",
+      "notes": "A separate purchase; owning Special Edition does not include it."
+    }
+  ],
+  "alt_names": [
+    "Skyrim"
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "half-life-2",
+  "name": "Half-Life 2",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          220
+        ]
+      }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "hl2vr",
+      "name": "Half-Life 2: VR Mod",
+      "type": "dedicated_mod",
+      "distribution": {
+        "kind": "steam-app",
+        "steam_appid": 658920
+      },
+      "requirements": {
+        "game_files": "Half-Life 2 must be owned on Steam."
+      },
+      "xr": {
+        "motion_controls": "yes"
+      },
+      "source_refs": [
+        {
+          "source": "pcvr-mods-hub",
+          "key": "half-life-2-vr"
+        }
+      ],
+      "references": [
+        {
+          "url": "https://store.steampowered.com/app/658920/",
+          "checked": "2026-12-07"
+        }
+      ]
+    },
+    {
+      "id": "sourcevr",
+      "name": "SourceVR",
+      "type": "engine_replacement",
+      "description": "A Quest (Android) port of Half-Life 2; Threshold XR runs its APK as an Android guest.",
+      "project": {
+        "repository": "tinsarfal/SourceVR"
+      },
+      "distribution": {
+        "kind": "android-apk"
+      },
+      "xr": {
+        "apis": [
+          "openxr"
+        ],
+        "motion_controls": "yes"
+      },
+      "graphics_apis": [
+        "opengles"
+      ],
+      "launch_profiles": [
+        {
+          "kind": "threshold-runtime-profile",
+          "ref": "sourcevr",
+          "repository": "NikNakk/threshold-runtime"
+        }
+      ]
+    }
+  ],
+  "engine": {
+    "name": "Source"
+  }
+}

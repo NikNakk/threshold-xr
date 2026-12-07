@@ -1,0 +1,153 @@
+{
+ "753640": {
+  "success": true,
+  "data": {
+   "steam_appid": 753640,
+   "name": "Outer Wilds",
+   "type": "game",
+   "short_description": "Not kept.",
+   "platforms": {
+    "windows": true,
+    "mac": false,
+    "linux": false
+   },
+   "categories": [
+    {
+     "id": 2
+    }
+   ]
+  }
+ },
+ "264710": {
+  "success": true,
+  "data": {
+   "steam_appid": 264710,
+   "name": "Subnautica",
+   "type": "game",
+   "platforms": {
+    "windows": true,
+    "mac": true,
+    "linux": false
+   },
+   "categories": [
+    {
+     "id": 2
+    },
+    {
+     "id": 31,
+     "description": "VR Support"
+    },
+    {
+     "id": 53
+    }
+   ]
+  }
+ },
+ "611670": {
+  "success": true,
+  "data": {
+   "steam_appid": 611670,
+   "name": "The Elder Scrolls V: Skyrim VR",
+   "type": "game",
+   "platforms": {
+    "windows": true
+   },
+   "categories": [
+    {
+     "id": 54
+    },
+    {
+     "id": 52
+    },
+    {
+     "id": 31
+    }
+   ]
+  }
+ },
+ "489830": {
+  "success": true,
+  "data": {
+   "steam_appid": 489830,
+   "name": "The Elder Scrolls V: Skyrim Special Edition",
+   "type": "game",
+   "platforms": {
+    "windows": true
+   },
+   "categories": [
+    {
+     "id": 2
+    }
+   ]
+  }
+ },
+ "587620": {
+  "success": true,
+  "data": {
+   "steam_appid": 587620,
+   "name": "OKAMI HD / 大神 絶景版",
+   "type": "game",
+   "platforms": {
+    "windows": true
+   },
+   "categories": []
+  }
+ },
+ "3010850": {
+  "success": true,
+  "data": {
+   "steam_appid": 3010850,
+   "name": "Totally Different Racing Game",
+   "type": "game",
+   "platforms": {
+    "windows": true
+   },
+   "categories": []
+  }
+ },
+ "658920": {
+  "success": true,
+  "data": {
+   "steam_appid": 658920,
+   "name": "Half-Life 2: VR Mod",
+   "type": "mod",
+   "platforms": {
+    "windows": true
+   },
+   "categories": [
+    {
+     "id": 54
+    }
+   ]
+  }
+ },
+ "220": {
+  "success": true,
+  "data": {
+   "steam_appid": 220,
+   "name": "Half-Life 2",
+   "type": "game",
+   "platforms": {
+    "windows": true,
+    "mac": true,
+    "linux": true
+   },
+   "categories": []
+  }
+ },
+ "12100": {
+  "success": false
+ },
+ "12110": {
+  "success": true,
+  "data": {
+   "steam_appid": 12110,
+   "name": "Grand Theft Auto: Vice City",
+   "type": "game",
+   "platforms": {
+    "windows": true
+   },
+   "categories": []
+  }
+ }
+}

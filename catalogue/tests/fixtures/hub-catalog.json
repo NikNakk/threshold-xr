@@ -1,0 +1,124 @@
+﻿{
+ "schemaVersion": 1,
+ "games": [
+  {
+   "Id": "outer-wilds-vr",
+   "Title": "Outer Wilds VR",
+   "Mod": "NomaiVR 2.10.0",
+   "Author": "Raicuparta & Artum",
+   "SteamId": "753640",
+   "OriginalGameAppIds": [
+    "753640"
+   ],
+   "Controls": "MC",
+   "Roomscale": true,
+   "Tags": [
+    "outer wilds",
+    "owml",
+    "openxr"
+   ],
+   "InfoUrl": "https://outerwildsmods.com/mods/nomaivr/",
+   "ModReleasedDate": "2026-05-13",
+   "Description": "Full VR with motion controls.",
+   "GameExe": "OuterWilds.exe",
+   "GameInfoText": "Store text that must not be kept.",
+   "ScreenshotUrl": "https://example.invalid/shot.jpg"
+  },
+  {
+   "Id": "subnautica-vr",
+   "Title": "Subnautica VR",
+   "Mod": "SubmersedVR (auto-update)",
+   "SteamId": "264710",
+   "OriginalGameAppIds": [
+    "264710"
+   ],
+   "Controls": "MC",
+   "GithubRepo": "Okabintaro/SubmersedVR",
+   "DownloadUrl": "https://github.com/Okabintaro/SubmersedVR/releases",
+   "TilePill": "OpenXR"
+  },
+  {
+   "Id": "subnautica-real",
+   "Title": "Subnautica VR",
+   "Mod": "R.E.A.L. v2607",
+   "Author": "Luke Ross",
+   "SteamId": "264710",
+   "OriginalGameAppIds": [
+    "264710"
+   ],
+   "Controls": "GP",
+   "TilePill": "R.E.A.L. VR",
+   "InfoUrl": "https://www.patreon.com/realvr"
+  },
+  {
+   "Id": "liberty-city-vr",
+   "Title": "Liberty City VR",
+   "Mod": "Liberty City VR (auto-update)",
+   "SteamId": "12100",
+   "OriginalGameAppIds": [
+    "12110"
+   ],
+   "Controls": "MC",
+   "StandaloneVR": true,
+   "GameExe": "gta3.exe"
+  },
+  {
+   "Id": "half-life-2-vr",
+   "Title": "Half-Life 2 VR",
+   "Mod": "HL2VR Mod",
+   "SteamId": "658920",
+   "OriginalGameAppIds": [
+    "658920"
+   ],
+   "Controls": "MC",
+   "Type": "steam",
+   "Description": "Owning HL2 is required."
+  },
+  {
+   "Id": "okami-vr",
+   "Title": "Ōkami HD VR",
+   "Mod": "Ōkami VR Ünïcödé 1.0",
+   "SteamId": "587620",
+   "OriginalGameAppIds": [
+    "587620"
+   ],
+   "Controls": "VRGP",
+   "GogProductIds": [
+    "1207658930"
+   ]
+  },
+  {
+   "Id": "gears-uevr",
+   "Title": "Gears Example VR",
+   "Mod": "E-Day VR",
+   "SteamId": "3010850",
+   "OriginalGameAppIds": [
+    "3010850"
+   ],
+   "TilePill": "UEVR",
+   "Controls": "BOTH"
+  },
+  {
+   "Id": "rom-port-vr",
+   "Title": "Cartridge Classic VR",
+   "Mod": "PortVR",
+   "RequiresRom": true,
+   "TilePill": "ROM"
+  },
+  {
+   "Id": "skyrim-vr",
+   "Title": "Skyrim VR",
+   "Mod": "Wabbajack Modlist",
+   "SteamId": "611670",
+   "OriginalGameAppIds": [
+    "611670"
+   ],
+   "Controls": "MC",
+   "Pill": "Wabbajack",
+   "Type": "external"
+  },
+  {
+   "Title": "No id at all"
+  }
+ ]
+}

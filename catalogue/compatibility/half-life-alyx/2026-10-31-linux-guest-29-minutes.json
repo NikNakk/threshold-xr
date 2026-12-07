@@ -1,0 +1,60 @@
+{
+  "schema": "threshold-xr/vr-compatibility-1",
+  "id": "2026-10-31-linux-guest-29-minutes",
+  "game": "half-life-alyx",
+  "edition": "steam",
+  "implementation": "half-life-alyx/native",
+  "status": "playable",
+  "basis": "observed",
+  "recorded": "2026-11-15",
+  "observed": "2026-10-31",
+  "duration_seconds": 1750.61,
+  "route": "linux-guest",
+  "launch_profile": {
+    "kind": "threshold-runtime-profile",
+    "ref": "alyx",
+    "repository": "NikNakk/threshold-runtime"
+  },
+  "environment": {
+    "headset": {
+      "model": "PlayStation VR2",
+      "refresh_hz": 90
+    },
+    "graphics_api": "vulkan",
+    "xr_api": "openvr",
+    "cpu_translation": "none",
+    "components": {
+      "host": "Linux ARM64 guest host (alyx-native play)",
+      "xr bridge": "xrizer to OpenXR",
+      "vulkan": "KosmicKrisp"
+    }
+  },
+  "results": {
+    "fps_average": 83.91,
+    "frame_time_ms": {
+      "p50": 11.53,
+      "p95": 16.68,
+      "p99": 23.91
+    },
+    "reused_frames_percent": 23.97,
+    "clean_exit": true,
+    "measured_where": "Application completion trace; reused frames are focused compositor samples that reused the previous application frame."
+  },
+  "evidence": [
+    {
+      "repository": "NikNakk/alyx-native",
+      "public": false,
+      "kind": "document",
+      "ref": "docs/query-compat-performance.md",
+      "note": "Run runs/query-compat-long-20261031-162056; maps a2_hideout and a2_headcrabs_tunnel; launcher exit 0, no guest fault."
+    },
+    {
+      "kind": "document",
+      "ref": "docs/design.md",
+      "repository": "NikNakk/threshold-xr",
+      "public": true,
+      "note": "Cites the 29-minute headset session as the stack evidence."
+    }
+  ],
+  "notes": "Run through the alyx-native play launcher on the installed Monado service, before threshold-runtime took over the profile."
+}

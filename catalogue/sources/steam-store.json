@@ -1,0 +1,3832 @@
+{
+  "records": [
+    {
+      "appid": 70,
+      "key": "70",
+      "listed": true,
+      "name": "Half-Life",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 220,
+      "key": "220",
+      "listed": true,
+      "name": "Half-Life 2",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 380,
+      "key": "380",
+      "listed": true,
+      "name": "Half-Life 2: Episode One",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 420,
+      "key": "420",
+      "listed": true,
+      "name": "Half-Life 2: Episode Two",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 550,
+      "key": "550",
+      "listed": true,
+      "name": "Left 4 Dead 2",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 620,
+      "key": "620",
+      "listed": true,
+      "name": "Portal 2",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1300,
+      "key": "1300",
+      "listed": true,
+      "name": "SiN Episodes: Emergence",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1700,
+      "key": "1700",
+      "listed": true,
+      "name": "Arx Fatalis",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2200,
+      "key": "2200",
+      "listed": true,
+      "name": "Quake III Arena",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2270,
+      "key": "2270",
+      "listed": true,
+      "name": "Wolfenstein 3D",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2280,
+      "key": "2280",
+      "listed": true,
+      "name": "DOOM + DOOM II",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2300,
+      "key": "2300",
+      "listed": true,
+      "name": "DOOM II",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2310,
+      "key": "2310",
+      "listed": true,
+      "name": "Quake",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2320,
+      "key": "2320",
+      "listed": true,
+      "name": "Quake II",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2360,
+      "key": "2360",
+      "listed": true,
+      "name": "Hexen: Beyond Heretic",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2390,
+      "key": "2390",
+      "listed": true,
+      "name": "Heretic: Shadow of the Serpent Riders",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2600,
+      "key": "2600",
+      "listed": true,
+      "name": "Vampire: The Masquerade - Bloodlines",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2620,
+      "key": "2620",
+      "listed": true,
+      "name": "Call of Duty® (2003)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2630,
+      "key": "2630",
+      "listed": true,
+      "name": "Call of Duty® 2",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2640,
+      "key": "2640",
+      "listed": true,
+      "name": "Call of Duty: United Offensive",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2990,
+      "key": "2990",
+      "listed": true,
+      "name": "FlatOut 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3020,
+      "key": "3020",
+      "listed": true,
+      "name": "Call of Juarez",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3270,
+      "key": "3270",
+      "listed": true,
+      "name": "Painkiller Overdose",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3730,
+      "key": "3730",
+      "listed": true,
+      "name": "Aliens versus Predator Classic 2000",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3970,
+      "key": "3970",
+      "listed": true,
+      "name": "Prey",
+      "platforms": [
+        "windows"
+      ],
+      "type": "advertising"
+    },
+    {
+      "appid": 4000,
+      "key": "4000",
+      "listed": true,
+      "name": "Garry's Mod",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 6020,
+      "key": "6020",
+      "listed": true,
+      "name": "STAR WARS™ Jedi Knight - Jedi Academy™",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 6030,
+      "key": "6030",
+      "listed": true,
+      "name": "STAR WARS™ Jedi Knight II - Jedi Outcast™",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 6860,
+      "key": "6860",
+      "listed": true,
+      "name": "Hitman: Blood Money",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 7000,
+      "key": "7000",
+      "listed": true,
+      "name": "Tomb Raider: Legend",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 7200,
+      "key": "7200",
+      "listed": true,
+      "name": "Trackmania United Forever",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 7940,
+      "key": "7940",
+      "listed": true,
+      "name": "Call of Duty® 4: Modern Warfare® (2007)",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 8870,
+      "key": "8870",
+      "listed": true,
+      "name": "BioShock Infinite",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 9010,
+      "key": "9010",
+      "listed": true,
+      "name": "Return to Castle Wolfenstein",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 9060,
+      "key": "9060",
+      "listed": true,
+      "name": "HeXen II",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 10090,
+      "key": "10090",
+      "listed": true,
+      "name": "Call of Duty: World at War",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 11020,
+      "key": "11020",
+      "listed": true,
+      "name": "TrackMania Nations Forever",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 12100,
+      "key": "12100",
+      "listed": true,
+      "name": "Grand Theft Auto III",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 12110,
+      "key": "12110",
+      "listed": true,
+      "name": "Grand Theft Auto: Vice City",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 12140,
+      "key": "12140",
+      "listed": true,
+      "name": "Max Payne",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 12150,
+      "key": "12150",
+      "listed": true,
+      "name": "Max Payne 2: The Fall of Max Payne",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 12210,
+      "key": "12210",
+      "listed": true,
+      "name": "Grand Theft Auto IV: The Complete Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 13520,
+      "key": "13520",
+      "listed": true,
+      "name": "Far Cry®",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 17300,
+      "key": "17300",
+      "listed": true,
+      "name": "Crysis",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 17410,
+      "key": "17410",
+      "listed": true,
+      "name": "Mirror's Edge™",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 17470,
+      "key": "17470",
+      "listed": true,
+      "name": "Dead Space (2008)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 19900,
+      "key": "19900",
+      "listed": true,
+      "name": "Far Cry® 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 20530,
+      "key": "20530",
+      "listed": true,
+      "name": "Red Faction",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 20920,
+      "key": "20920",
+      "listed": true,
+      "name": "The Witcher 2: Assassins of Kings Enhanced Edition",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 21090,
+      "key": "21090",
+      "listed": true,
+      "name": "F.E.A.R.",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 21110,
+      "key": "21110",
+      "listed": true,
+      "name": "F.E.A.R.",
+      "redirects_to": 21090
+    },
+    {
+      "appid": 21120,
+      "key": "21120",
+      "listed": true,
+      "name": "F.E.A.R.",
+      "redirects_to": 21090
+    },
+    {
+      "appid": 21690,
+      "key": "21690",
+      "listed": true,
+      "name": "Resident Evil 5",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 22120,
+      "key": "22120",
+      "listed": true,
+      "name": "Penumbra: Black Plague Gold Edition",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 22140,
+      "key": "22140",
+      "listed": true,
+      "name": "Penumbra: Requiem",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 22180,
+      "key": "22180",
+      "listed": true,
+      "name": "Penumbra Overture",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 22320,
+      "key": "22320",
+      "listed": true,
+      "name": "The Elder Scrolls III: Morrowind® Game of the Year Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 22330,
+      "key": "22330",
+      "listed": true,
+      "name": "The Elder Scrolls IV: Oblivion® Game of the Year Edition (2009)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 22370,
+      "key": "22370",
+      "listed": true,
+      "name": "Fallout 3: Game of the Year Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 22380,
+      "key": "22380",
+      "listed": true,
+      "name": "Fallout: New Vegas",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 39210,
+      "key": "39210",
+      "listed": true,
+      "name": "FINAL FANTASY XIV Online",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 39500,
+      "key": "39500",
+      "listed": true,
+      "name": "Gothic 3 Classic",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 39510,
+      "key": "39510",
+      "listed": true,
+      "name": "Gothic II: Gold Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 39530,
+      "key": "39530",
+      "listed": true,
+      "name": "Painkiller: Black Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 42640,
+      "key": "42640",
+      "listed": true,
+      "name": "Blur",
+      "platforms": [
+        "windows"
+      ],
+      "type": "advertising"
+    },
+    {
+      "appid": 42650,
+      "key": "42650",
+      "listed": false
+    },
+    {
+      "appid": 42670,
+      "key": "42670",
+      "listed": true,
+      "name": "Singularity™",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 42700,
+      "key": "42700",
+      "listed": true,
+      "name": "Call of Duty®: Black Ops",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 47780,
+      "key": "47780",
+      "listed": true,
+      "name": "Dead Space™ 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 50130,
+      "key": "50130",
+      "listed": true,
+      "name": "Mafia II (Classic)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 50300,
+      "key": "50300",
+      "listed": true,
+      "name": "Spec Ops: The Line",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 55230,
+      "key": "55230",
+      "listed": true,
+      "name": "Saints Row: The Third",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 57300,
+      "key": "57300",
+      "listed": true,
+      "name": "Amnesia: The Dark Descent",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 67370,
+      "key": "67370",
+      "listed": true,
+      "name": "The Darkness II",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 107410,
+      "key": "107410",
+      "listed": true,
+      "name": "Arma 3",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 108600,
+      "key": "108600",
+      "listed": true,
+      "name": "Project Zomboid",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 108710,
+      "key": "108710",
+      "listed": true,
+      "name": "Alan Wake",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 205100,
+      "key": "205100",
+      "listed": true,
+      "name": "Dishonored",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 208200,
+      "key": "208200",
+      "listed": true,
+      "name": "DOOM 3",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 208650,
+      "key": "208650",
+      "listed": true,
+      "name": "Batman™: Arkham Knight",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 210970,
+      "key": "210970",
+      "listed": true,
+      "name": "The Witness",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 211600,
+      "key": "211600",
+      "listed": true,
+      "name": "Thief Gold (1999)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 211740,
+      "key": "211740",
+      "listed": true,
+      "name": "Thief II: The Metal Age",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 214490,
+      "key": "214490",
+      "listed": true,
+      "name": "Alien: Isolation",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 217100,
+      "key": "217100",
+      "listed": true,
+      "name": "Dementium II HD",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 220200,
+      "key": "220200",
+      "listed": true,
+      "name": "Kerbal Space Program",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 224960,
+      "key": "224960",
+      "listed": true,
+      "name": "Tomb Raider I (1996)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 225160,
+      "key": "225160",
+      "listed": true,
+      "name": "Shadow Warrior Classic Redux",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 225260,
+      "key": "225260",
+      "listed": true,
+      "name": "Brutal Legend",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 228380,
+      "key": "228380",
+      "listed": true,
+      "name": "Wreckfest",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 232090,
+      "key": "232090",
+      "listed": true,
+      "name": "Killing Floor 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 233270,
+      "key": "233270",
+      "listed": true,
+      "name": "Far Cry 3 - Blood Dragon",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 234190,
+      "key": "234190",
+      "listed": true,
+      "name": "Receiver",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 238010,
+      "key": "238010",
+      "listed": true,
+      "name": "Deus Ex: Human Revolution - Director's Cut",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 238320,
+      "key": "238320",
+      "listed": true,
+      "name": "Outlast",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 239140,
+      "key": "239140",
+      "listed": true,
+      "name": "Dying Light",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 239160,
+      "key": "239160",
+      "listed": true,
+      "name": "Thief",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 242050,
+      "key": "242050",
+      "listed": true,
+      "name": "Assassin’s Creed® IV Black Flag™",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 243470,
+      "key": "243470",
+      "listed": true,
+      "name": "Watch_Dogs™",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 247430,
+      "key": "247430",
+      "listed": true,
+      "name": "Hitman: Contracts",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 250620,
+      "key": "250620",
+      "listed": true,
+      "name": "Among the Sleep - Enhanced Edition",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 251570,
+      "key": "251570",
+      "listed": true,
+      "name": "7 Days to Die",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 261550,
+      "key": "261550",
+      "listed": true,
+      "name": "Mount & Blade II: Bannerlord",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 264710,
+      "key": "264710",
+      "listed": true,
+      "name": "Subnautica",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game",
+      "vr_support": true,
+      "vr_supported": true
+    },
+    {
+      "appid": 271590,
+      "key": "271590",
+      "listed": true,
+      "name": "Grand Theft Auto V Legacy",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 273570,
+      "key": "273570",
+      "listed": true,
+      "name": "Descent",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 273580,
+      "key": "273580",
+      "listed": true,
+      "name": "Descent 2",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 273620,
+      "key": "273620",
+      "listed": true,
+      "name": "Freespace 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 282140,
+      "key": "282140",
+      "listed": true,
+      "name": "SOMA",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 287700,
+      "key": "287700",
+      "listed": true,
+      "name": "METAL GEAR SOLID V: THE PHANTOM PAIN",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 290300,
+      "key": "290300",
+      "listed": true,
+      "name": "Rebel Galaxy",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 292030,
+      "key": "292030",
+      "listed": true,
+      "name": "The Witcher 3: Wild Hunt — Remastered",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 298110,
+      "key": "298110",
+      "listed": true,
+      "name": "Far Cry® 4",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 299030,
+      "key": "299030",
+      "listed": true,
+      "name": "Blood: One Unit Whole Blood",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 300380,
+      "key": "300380",
+      "listed": true,
+      "name": "Road Redemption",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 317040,
+      "key": "317040",
+      "listed": true,
+      "name": "Strife: Veteran Edition",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 329650,
+      "key": "329650",
+      "listed": true,
+      "name": "NAM",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 335300,
+      "key": "335300",
+      "listed": true,
+      "name": "DARK SOULS™ II: Scholar of the First Sin",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 348250,
+      "key": "348250",
+      "listed": true,
+      "name": "Google Earth VR",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_only": true,
+      "vr_support": true
+    },
+    {
+      "appid": 354430,
+      "key": "354430",
+      "listed": true,
+      "name": "STAR WARS™ - X-Wing Special Edition",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 360830,
+      "key": "360830",
+      "listed": true,
+      "name": "Yooka-Laylee",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 361670,
+      "key": "361670",
+      "listed": true,
+      "name": "STAR WARS™ - X-Wing Alliance™",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 362890,
+      "key": "362890",
+      "listed": true,
+      "name": "Black Mesa",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 367500,
+      "key": "367500",
+      "listed": true,
+      "name": "Dragon's Dogma: Dark Arisen",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 367520,
+      "key": "367520",
+      "listed": true,
+      "name": "Hollow Knight",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 371660,
+      "key": "371660",
+      "listed": true,
+      "name": "Far Cry® Primal",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 374320,
+      "key": "374320",
+      "listed": true,
+      "name": "DARK SOULS™ III",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 376750,
+      "key": "376750",
+      "listed": true,
+      "name": "World War II GI",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 379430,
+      "key": "379430",
+      "listed": true,
+      "name": "Kingdom Come: Deliverance",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 379720,
+      "key": "379720",
+      "listed": true,
+      "name": "DOOM",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 383870,
+      "key": "383870",
+      "listed": true,
+      "name": "Firewatch",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 387290,
+      "key": "387290",
+      "listed": true,
+      "name": "Ori and the Blind Forest: Definitive Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 387990,
+      "key": "387990",
+      "listed": true,
+      "name": "Scrap Mechanic",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 389140,
+      "key": "389140",
+      "listed": true,
+      "name": "Horizon Chase Turbo",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 392160,
+      "key": "392160",
+      "listed": true,
+      "name": "X4: Foundations",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 393080,
+      "key": "393080",
+      "listed": true,
+      "name": "Call of Duty®: Modern Warfare® Remastered (2017)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 397540,
+      "key": "397540",
+      "listed": true,
+      "name": "Borderlands 3",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 403640,
+      "key": "403640",
+      "listed": true,
+      "name": "Dishonored 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 405820,
+      "key": "405820",
+      "listed": true,
+      "name": "Turok",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 409710,
+      "key": "409710",
+      "listed": true,
+      "name": "BioShock™ Remastered",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 409720,
+      "key": "409720",
+      "listed": true,
+      "name": "BioShock™ 2 Remastered",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 412020,
+      "key": "412020",
+      "listed": true,
+      "name": "Metro Exodus",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 413150,
+      "key": "413150",
+      "listed": true,
+      "name": "Stardew Valley",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 414700,
+      "key": "414700",
+      "listed": true,
+      "name": "Outlast 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 418370,
+      "key": "418370",
+      "listed": true,
+      "name": "Resident Evil 7 Biohazard",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 421020,
+      "key": "421020",
+      "listed": true,
+      "name": "DiRT 4",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 433340,
+      "key": "433340",
+      "listed": true,
+      "name": "Slime Rancher",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 434050,
+      "key": "434050",
+      "listed": true,
+      "name": "Duke Nukem 3D: 20th Anniversary World Tour",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 440000,
+      "key": "440000",
+      "listed": true,
+      "name": "Portal 2: Community Edition",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "mod"
+    },
+    {
+      "appid": 447040,
+      "key": "447040",
+      "listed": true,
+      "name": "Watch_Dogs® 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 460930,
+      "key": "460930",
+      "listed": true,
+      "name": "Tom Clancy's Ghost Recon® Wildlands",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 489830,
+      "key": "489830",
+      "listed": true,
+      "name": "The Elder Scrolls V: Skyrim Special Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 493520,
+      "key": "493520",
+      "listed": true,
+      "name": "GTFO",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 518790,
+      "key": "518790",
+      "listed": true,
+      "name": "theHunter: Call of the Wild™",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 519860,
+      "key": "519860",
+      "listed": true,
+      "name": "DUSK",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 546560,
+      "key": "546560",
+      "listed": true,
+      "name": "Half-Life: Alyx",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_only": true,
+      "vr_support": true
+    },
+    {
+      "appid": 548430,
+      "key": "548430",
+      "listed": true,
+      "name": "Deep Rock Galactic",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 550320,
+      "key": "550320",
+      "listed": true,
+      "name": "art of rally",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 552440,
+      "key": "552440",
+      "listed": true,
+      "name": "The Talos Principle VR",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_only": true
+    },
+    {
+      "appid": 552520,
+      "key": "552520",
+      "listed": true,
+      "name": "Far Cry® 5",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 554620,
+      "key": "554620",
+      "listed": true,
+      "name": "Life is Strange: Before the Storm",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 565550,
+      "key": "565550",
+      "listed": true,
+      "name": "Redneck Rampage",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 570940,
+      "key": "570940",
+      "listed": true,
+      "name": "DARK SOULS™: REMASTERED",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 573110,
+      "key": "573110",
+      "listed": true,
+      "name": "AWAY: Journey to the Unexpected",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 598980,
+      "key": "598980",
+      "listed": true,
+      "name": "The Coin Game",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 601150,
+      "key": "601150",
+      "listed": true,
+      "name": "Devil May Cry 5",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 601430,
+      "key": "601430",
+      "listed": true,
+      "name": "The Evil Within 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 611660,
+      "key": "611660",
+      "listed": true,
+      "name": "Fallout 4 VR",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_only": true,
+      "vr_support": true
+    },
+    {
+      "appid": 611670,
+      "key": "611670",
+      "listed": true,
+      "name": "The Elder Scrolls V: Skyrim VR",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_only": true,
+      "vr_support": true
+    },
+    {
+      "appid": 622650,
+      "key": "622650",
+      "listed": true,
+      "name": "Bendy and the Ink Machine",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 632360,
+      "key": "632360",
+      "listed": true,
+      "name": "Risk of Rain 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 638230,
+      "key": "638230",
+      "listed": true,
+      "name": "Journey",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 640820,
+      "key": "640820",
+      "listed": true,
+      "name": "Pathfinder: Kingmaker — Enhanced Plus Edition",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 648800,
+      "key": "648800",
+      "listed": true,
+      "name": "Raft",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 650000,
+      "key": "650000",
+      "listed": true,
+      "name": "DOOM VFR",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_only": true,
+      "vr_support": true
+    },
+    {
+      "appid": 658920,
+      "key": "658920",
+      "listed": true,
+      "name": "Half-Life 2: VR Mod",
+      "platforms": [
+        "windows"
+      ],
+      "type": "mod",
+      "vr_only": true
+    },
+    {
+      "appid": 668580,
+      "key": "668580",
+      "listed": true,
+      "name": "Atomic Heart",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 668980,
+      "key": "668980",
+      "listed": true,
+      "name": "Forsaken Remastered",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 681280,
+      "key": "681280",
+      "listed": true,
+      "name": "Descenders",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 703860,
+      "key": "703860",
+      "listed": true,
+      "name": "GRID",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 727850,
+      "key": "727850",
+      "listed": true,
+      "name": "ELDERBORN",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 729040,
+      "key": "729040",
+      "listed": true,
+      "name": "Borderlands Game of the Year Enhanced",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 746850,
+      "key": "746850",
+      "listed": true,
+      "name": "Cloudpunk",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 753640,
+      "key": "753640",
+      "listed": true,
+      "name": "Outer Wilds",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 758330,
+      "key": "758330",
+      "listed": true,
+      "name": "Shenmue I & II",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 780290,
+      "key": "780290",
+      "listed": true,
+      "name": "Gloomhaven",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 782330,
+      "key": "782330",
+      "listed": true,
+      "name": "DOOM Eternal",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 794260,
+      "key": "794260",
+      "listed": true,
+      "name": "Outward Definitive Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 808910,
+      "key": "808910",
+      "listed": true,
+      "name": "STAR WARS™ Episode I Racer",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 812140,
+      "key": "812140",
+      "listed": true,
+      "name": "Assassin's Creed® Odyssey",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 844260,
+      "key": "844260",
+      "listed": true,
+      "name": "Rustler (Grand Theft Horse)",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 848450,
+      "key": "848450",
+      "listed": true,
+      "name": "Subnautica: Below Zero",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 881020,
+      "key": "881020",
+      "listed": true,
+      "name": "Granblue Fantasy: Relink",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 883710,
+      "key": "883710",
+      "listed": true,
+      "name": "Resident Evil 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 892970,
+      "key": "892970",
+      "listed": true,
+      "name": "Valheim",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 934700,
+      "key": "934700",
+      "listed": true,
+      "name": "Dead Island 2",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 939960,
+      "key": "939960",
+      "listed": true,
+      "name": "Far Cry® New Dawn",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 952060,
+      "key": "952060",
+      "listed": true,
+      "name": "Resident Evil 3",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 960990,
+      "key": "960990",
+      "listed": true,
+      "name": "Beyond: Two Souls",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 962130,
+      "key": "962130",
+      "listed": true,
+      "name": "Grounded",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 966330,
+      "key": "966330",
+      "listed": true,
+      "name": "Flower",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 976730,
+      "key": "976730",
+      "listed": true,
+      "name": "Halo: The Master Chief Collection",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 990080,
+      "key": "990080",
+      "listed": true,
+      "name": "Hogwarts Legacy",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1030300,
+      "key": "1030300",
+      "listed": true,
+      "name": "Hollow Knight: Silksong",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1041720,
+      "key": "1041720",
+      "listed": true,
+      "name": "Kingdoms of Amalur: Re-Reckoning",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1049890,
+      "key": "1049890",
+      "listed": true,
+      "name": "Little Witch Nobeta",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1059990,
+      "key": "1059990",
+      "listed": true,
+      "name": "Trombone Champ",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1061910,
+      "key": "1061910",
+      "listed": true,
+      "name": "Metal: Hellsinger",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1062520,
+      "key": "1062520",
+      "listed": true,
+      "name": "Dinkum",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1072300,
+      "key": "1072300",
+      "listed": true,
+      "name": "Echo Generation: Midnight Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1091500,
+      "key": "1091500",
+      "listed": true,
+      "name": "Cyberpunk 2077",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1097130,
+      "key": "1097130",
+      "listed": true,
+      "name": "Circuit Superstars",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1115990,
+      "key": "1115990",
+      "listed": true,
+      "name": "Echo Generation 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1122720,
+      "key": "1122720",
+      "listed": true,
+      "name": "Sayonara Wild Hearts",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1129310,
+      "key": "1129310",
+      "listed": true,
+      "name": "Receiver 2",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1144200,
+      "key": "1144200",
+      "listed": true,
+      "name": "Ready or Not",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1151640,
+      "key": "1151640",
+      "listed": true,
+      "name": "Horizon Zero Dawn™ Complete Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1154790,
+      "key": "1154790",
+      "listed": true,
+      "name": "XIII",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1161580,
+      "key": "1161580",
+      "listed": true,
+      "name": "Hardspace: Shipbreaker",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1167630,
+      "key": "1167630",
+      "listed": true,
+      "name": "Teardown",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1178880,
+      "key": "1178880",
+      "listed": true,
+      "name": "Panzer Dragoon: Remake",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1196590,
+      "key": "1196590",
+      "listed": true,
+      "name": "Resident Evil Village",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1203190,
+      "key": "1203190",
+      "listed": true,
+      "name": "Wreckfest 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1203620,
+      "key": "1203620",
+      "listed": true,
+      "name": "Enshrouded",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1211020,
+      "key": "1211020",
+      "listed": true,
+      "name": "Wobbly Life",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1217060,
+      "key": "1217060",
+      "listed": true,
+      "name": "Gunfire Reborn",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1229490,
+      "key": "1229490",
+      "listed": true,
+      "name": "ULTRAKILL",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1233570,
+      "key": "1233570",
+      "listed": true,
+      "name": "Mirror's Edge™ Catalyst",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1237970,
+      "key": "1237970",
+      "listed": true,
+      "name": "Titanfall® 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1245620,
+      "key": "1245620",
+      "listed": true,
+      "name": "ELDEN RING",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1259420,
+      "key": "1259420",
+      "listed": true,
+      "name": "Days Gone",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1260020,
+      "key": "1260020",
+      "listed": true,
+      "name": "PowerSlave (DOS Classic Edition)",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1262560,
+      "key": "1262560",
+      "listed": true,
+      "name": "Need for Speed™ Most Wanted",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1263240,
+      "key": "1263240",
+      "listed": true,
+      "name": "Skate Story",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1265930,
+      "key": "1265930",
+      "listed": true,
+      "name": "Life is Strange: Before the Storm Remastered",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1286680,
+      "key": "1286680",
+      "listed": true,
+      "name": "Tiny Tina's Wonderlands",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1290000,
+      "key": "1290000",
+      "listed": true,
+      "name": "PowerWash Simulator",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1293830,
+      "key": "1293830",
+      "listed": true,
+      "name": "Forza Horizon 4",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1301230,
+      "key": "1301230",
+      "listed": true,
+      "name": "Astrodogs",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1307710,
+      "key": "1307710",
+      "listed": true,
+      "name": "GRID Legends",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1326470,
+      "key": "1326470",
+      "listed": true,
+      "name": "Sons Of The Forest",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1328660,
+      "key": "1328660",
+      "listed": true,
+      "name": "Need for Speed™ Hot Pursuit Remastered",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1328670,
+      "key": "1328670",
+      "listed": true,
+      "name": "Mass Effect™ Legendary Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1332010,
+      "key": "1332010",
+      "listed": true,
+      "name": "Stray",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1337010,
+      "key": "1337010",
+      "listed": true,
+      "name": "Alba: A Wildlife Adventure",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1350720,
+      "key": "1350720",
+      "listed": true,
+      "name": "PaperKlay",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1353230,
+      "key": "1353230",
+      "listed": true,
+      "name": "Bomb Rush Cyberfunk",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1361210,
+      "key": "1361210",
+      "listed": true,
+      "name": "Warhammer 40,000: Darktide",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1364780,
+      "key": "1364780",
+      "listed": true,
+      "name": "Street Fighter™ 6",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1367590,
+      "key": "1367590",
+      "listed": true,
+      "name": "Tormented Souls",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1375400,
+      "key": "1375400",
+      "listed": true,
+      "name": "Ghosts 'n Goblins Resurrection",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1388770,
+      "key": "1388770",
+      "listed": true,
+      "name": "Cruelty Squad",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1389630,
+      "key": "1389630",
+      "listed": true,
+      "name": "High Entropy: Challenges",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1446780,
+      "key": "1446780",
+      "listed": true,
+      "name": "MONSTER HUNTER RISE",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1449280,
+      "key": "1449280",
+      "listed": true,
+      "name": "Ghostbusters: The Video Game Remastered",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1457320,
+      "key": "1457320",
+      "listed": true,
+      "name": "Techtonica",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1462040,
+      "key": "1462040",
+      "listed": true,
+      "name": "FINAL FANTASY VII REMAKE INTERGRADE",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1465360,
+      "key": "1465360",
+      "listed": true,
+      "name": "SnowRunner",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1475810,
+      "key": "1475810",
+      "listed": true,
+      "name": "Ghostwire: Tokyo",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1478500,
+      "key": "1478500",
+      "listed": true,
+      "name": "Big Walk",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1533420,
+      "key": "1533420",
+      "listed": true,
+      "name": "Neon White",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1536370,
+      "key": "1536370",
+      "listed": true,
+      "name": "Cloudpunk - City of Ghosts",
+      "platforms": [
+        "windows"
+      ],
+      "type": "dlc"
+    },
+    {
+      "appid": 1551360,
+      "key": "1551360",
+      "listed": true,
+      "name": "Forza Horizon 5",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1562430,
+      "key": "1562430",
+      "listed": true,
+      "name": "DREDGE",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1574260,
+      "key": "1574260",
+      "listed": true,
+      "name": "My Friendly Neighborhood",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1574480,
+      "key": "1574480",
+      "listed": true,
+      "name": "Agent 64: Spies Never Die",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1575990,
+      "key": "1575990",
+      "listed": true,
+      "name": "Twisted Tower",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1583230,
+      "key": "1583230",
+      "listed": true,
+      "name": "High On Life",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1587130,
+      "key": "1587130",
+      "listed": true,
+      "name": "Blood West",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1592280,
+      "key": "1592280",
+      "listed": true,
+      "name": "Selaco",
+      "platforms": [
+        "linux",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1592290,
+      "key": "1592290",
+      "listed": true,
+      "name": "Paranoia Place: Escape Together",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1599020,
+      "key": "1599020",
+      "listed": true,
+      "name": "Tinykin",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1605250,
+      "key": "1605250",
+      "listed": true,
+      "name": "Moros Protocol",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1625450,
+      "key": "1625450",
+      "listed": true,
+      "name": "Muck",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1634870,
+      "key": "1634870",
+      "listed": true,
+      "name": "Open Brush",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_supported": true
+    },
+    {
+      "appid": 1659420,
+      "key": "1659420",
+      "listed": true,
+      "name": "UNCHARTED™: Legacy of Thieves Collection",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1687950,
+      "key": "1687950",
+      "listed": true,
+      "name": "Persona 5 Royal",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1694600,
+      "key": "1694600",
+      "listed": true,
+      "name": "THE HOUSE OF THE DEAD: Remake",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1701800,
+      "key": "1701800",
+      "listed": true,
+      "name": "Lunistice",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1703340,
+      "key": "1703340",
+      "listed": true,
+      "name": "The Stanley Parable: Ultra Deluxe",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1710170,
+      "key": "1710170",
+      "listed": true,
+      "name": "Blade of Darkness",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1716740,
+      "key": "1716740",
+      "listed": true,
+      "name": "Starfield",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1745510,
+      "key": "1745510",
+      "listed": true,
+      "name": "Lunacid",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1771300,
+      "key": "1771300",
+      "listed": true,
+      "name": "Kingdom Come: Deliverance II",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1812390,
+      "key": "1812390",
+      "listed": true,
+      "name": "The Elder Scrolls II: Daggerfall",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1817070,
+      "key": "1817070",
+      "listed": true,
+      "name": "Marvel’s Spider-Man Remastered",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1817190,
+      "key": "1817190",
+      "listed": true,
+      "name": "Marvel’s Spider-Man: Miles Morales",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1850570,
+      "key": "1850570",
+      "listed": true,
+      "name": "DEATH STRANDING DIRECTOR'S CUT",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1887840,
+      "key": "1887840",
+      "listed": true,
+      "name": "Another Crab's Treasure",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1888930,
+      "key": "1888930",
+      "listed": true,
+      "name": "The Last of Us™ Part I",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1908720,
+      "key": "1908720",
+      "listed": true,
+      "name": "Half-Life: VR Mod",
+      "platforms": [
+        "windows"
+      ],
+      "type": "mod",
+      "vr_supported": true
+    },
+    {
+      "appid": 1963610,
+      "key": "1963610",
+      "listed": true,
+      "name": "Road to Vostok",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 1966720,
+      "key": "1966720",
+      "listed": true,
+      "name": "Lethal Company",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2050650,
+      "key": "2050650",
+      "listed": true,
+      "name": "Resident Evil 4",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2054970,
+      "key": "2054970",
+      "listed": true,
+      "name": "Dragon's Dogma 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2058180,
+      "key": "2058180",
+      "listed": true,
+      "name": "Judgment",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2124120,
+      "key": "2124120",
+      "listed": true,
+      "name": "SULFUR",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2131640,
+      "key": "2131640",
+      "listed": true,
+      "name": "METAL GEAR SOLID 2: Sons of Liberty - Master Collection Version",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2149420,
+      "key": "2149420",
+      "listed": true,
+      "name": "Dino Trauma",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2168680,
+      "key": "2168680",
+      "listed": true,
+      "name": "Nuclear Option",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2177750,
+      "key": "2177750",
+      "listed": true,
+      "name": "Half-Life 2: VR Mod - Episode One",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "mod",
+      "vr_only": true
+    },
+    {
+      "appid": 2177760,
+      "key": "2177760",
+      "listed": true,
+      "name": "Half-Life 2: VR Mod - Episode Two",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "mod",
+      "vr_only": true
+    },
+    {
+      "appid": 2186680,
+      "key": "2186680",
+      "listed": true,
+      "name": "Warhammer 40,000: Rogue Trader",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2187220,
+      "key": "2187220",
+      "listed": true,
+      "name": "Apollo Justice: Ace Attorney Trilogy",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2206270,
+      "key": "2206270",
+      "listed": true,
+      "name": "Vampire Hunters",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2208920,
+      "key": "2208920",
+      "listed": true,
+      "name": "Assassin's Creed Valhalla",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2215430,
+      "key": "2215430",
+      "listed": true,
+      "name": "Ghost of Tsushima DIRECTOR'S CUT",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2217580,
+      "key": "2217580",
+      "listed": true,
+      "name": "New Star™ GP",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2223700,
+      "key": "2223700",
+      "listed": true,
+      "name": "Driftwood",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2239550,
+      "key": "2239550",
+      "listed": true,
+      "name": "Watch Dogs®: Legion",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2246340,
+      "key": "2246340",
+      "listed": true,
+      "name": "Monster Hunter Wilds",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2291060,
+      "key": "2291060",
+      "listed": true,
+      "name": "EARTH DEFENSE FORCE 6",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2369390,
+      "key": "2369390",
+      "listed": true,
+      "name": "Far Cry® 6",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2379780,
+      "key": "2379780",
+      "listed": true,
+      "name": "Balatro",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2380050,
+      "key": "2380050",
+      "listed": true,
+      "name": "Star Trucker",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2416450,
+      "key": "2416450",
+      "listed": true,
+      "name": "MOUSE: P.I. For Hire",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2420110,
+      "key": "2420110",
+      "listed": true,
+      "name": "Horizon Forbidden West™ Complete Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2427950,
+      "key": "2427950",
+      "listed": true,
+      "name": "Decimate Drive",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2478970,
+      "key": "2478970",
+      "listed": true,
+      "name": "Tomb Raider I-III Remastered Starring Lara Croft",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2483190,
+      "key": "2483190",
+      "listed": true,
+      "name": "Forza Horizon 6",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2492670,
+      "key": "2492670",
+      "listed": true,
+      "name": "METAL GEAR SOLID 4: Guns of the Patriots - Master Collection Version",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2510710,
+      "key": "2510710",
+      "listed": true,
+      "name": "Kunitsu-Gami: Path of the Goddess",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2523720,
+      "key": "2523720",
+      "listed": true,
+      "name": "Gears of War: Reloaded",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2527500,
+      "key": "2527500",
+      "listed": true,
+      "name": "MiSide",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2531310,
+      "key": "2531310",
+      "listed": true,
+      "name": "The Last of Us™ Part II Remastered",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2536520,
+      "key": "2536520",
+      "listed": true,
+      "name": "Diablo II: Resurrected – Infernal Edition",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2561580,
+      "key": "2561580",
+      "listed": true,
+      "name": "Horizon Zero Dawn™ Remastered",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2604490,
+      "key": "2604490",
+      "listed": true,
+      "name": "I Hate This Place",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2607870,
+      "key": "2607870",
+      "listed": true,
+      "name": "Slyders",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2616460,
+      "key": "2616460",
+      "listed": true,
+      "name": "Dungeon Keeper™ 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2626120,
+      "key": "2626120",
+      "listed": true,
+      "name": "Star Racer",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2651280,
+      "key": "2651280",
+      "listed": true,
+      "name": "Marvel's Spider-Man 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2668510,
+      "key": "2668510",
+      "listed": true,
+      "name": "Red Dead Redemption",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2670800,
+      "key": "2670800",
+      "listed": true,
+      "name": "Sunrise GP",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2677660,
+      "key": "2677660",
+      "listed": true,
+      "name": "Indiana Jones and the Great Circle",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2681030,
+      "key": "2681030",
+      "listed": true,
+      "name": "Outbound",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2707870,
+      "key": "2707870",
+      "listed": true,
+      "name": "Streetdog BMX",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2719060,
+      "key": "2719060",
+      "listed": true,
+      "name": "Mirage Feathers",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2732960,
+      "key": "2732960",
+      "listed": true,
+      "name": "Command & Conquer™ Generals Zero Hour",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2784620,
+      "key": "2784620",
+      "listed": true,
+      "name": "ROGUE FLIGHT",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2827200,
+      "key": "2827200",
+      "listed": true,
+      "name": "MIMESIS",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2840770,
+      "key": "2840770",
+      "listed": true,
+      "name": "Avatar: Frontiers of Pandora™",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2842040,
+      "key": "2842040",
+      "listed": true,
+      "name": "Star Wars Outlaws",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2852190,
+      "key": "2852190",
+      "listed": true,
+      "name": "Monster Hunter Stories 3: Twisted Reflection",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2881650,
+      "key": "2881650",
+      "listed": true,
+      "name": "Content Warning",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2909400,
+      "key": "2909400",
+      "listed": true,
+      "name": "FINAL FANTASY VII REBIRTH",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2968420,
+      "key": "2968420",
+      "listed": true,
+      "name": "PowerWash Simulator 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2980260,
+      "key": "2980260",
+      "listed": true,
+      "name": "Hypogea",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 2990060,
+      "key": "2990060",
+      "listed": true,
+      "name": "Moto Rush Reborn",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3010850,
+      "key": "3010850",
+      "listed": true,
+      "name": "Gears of War: E-Day",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3035570,
+      "key": "3035570",
+      "listed": true,
+      "name": "Assassin's Creed Mirage",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3046600,
+      "key": "3046600",
+      "listed": true,
+      "name": "Onimusha 2: Samurai's Destiny",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3195790,
+      "key": "3195790",
+      "listed": true,
+      "name": "White Knuckle",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3241660,
+      "key": "3241660",
+      "listed": true,
+      "name": "R.E.P.O.",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3331000,
+      "key": "3331000",
+      "listed": true,
+      "name": "Retrowave 2",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3357650,
+      "key": "3357650",
+      "listed": true,
+      "name": "PRAGMATA",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3376690,
+      "key": "3376690",
+      "listed": true,
+      "name": "THE HOUSE OF THE DEAD 2: Remake",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3500390,
+      "key": "3500390",
+      "listed": true,
+      "name": "Mega Man Star Force Legacy Collection",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3527290,
+      "key": "3527290",
+      "listed": true,
+      "name": "PEAK",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3528970,
+      "key": "3528970",
+      "listed": true,
+      "name": "Unmourned",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3716600,
+      "key": "3716600",
+      "listed": true,
+      "name": "Mage Arena",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3764200,
+      "key": "3764200",
+      "listed": true,
+      "name": "Resident Evil Requiem",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3932890,
+      "key": "3932890",
+      "listed": true,
+      "name": "Escape from Tarkov",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 3962020,
+      "key": "3962020",
+      "listed": true,
+      "name": "EXD - Extra Dimensional",
+      "platforms": [
+        "windows"
+      ],
+      "tracked_controllers": true,
+      "type": "game",
+      "vr_only": true
+    },
+    {
+      "appid": 4001890,
+      "key": "4001890",
+      "listed": true,
+      "name": "How to Fish",
+      "platforms": [
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 4450800,
+      "key": "4450800",
+      "listed": true,
+      "name": "Idols of Ash",
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    },
+    {
+      "appid": 5335510,
+      "key": "5335510",
+      "listed": true,
+      "name": "Moon Sweepers",
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "type": "game"
+    }
+  ],
+  "revision": null,
+  "schema": "threshold-xr/vr-catalogue-source-1",
+  "source": "steam-store"
+}

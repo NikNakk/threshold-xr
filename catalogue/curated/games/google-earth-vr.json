@@ -1,0 +1,29 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "google-earth-vr",
+  "name": "Google Earth VR",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          348250
+        ]
+      }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "native",
+      "name": "Built-in VR",
+      "type": "native",
+      "editions": [
+        "steam"
+      ],
+      "distribution": {
+        "kind": "built-in",
+        "steam_appid": 348250
+      }
+    }
+  ]
+}
