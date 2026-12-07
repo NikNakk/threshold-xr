@@ -74,6 +74,47 @@ struct StackActivationTests {
         #expect(selected.native.runtimeJSON == fixture.runtime.path)
     }
 
+    @Test func releasedRunnerGetsTheProfilesOfTheRunnerItReplaces() async throws {
+        let fixture = try Fixture()
+        let root = ReleaseInstaller.defaultRoot(home: fixture.home.url)
+        func write(_ path: String, _ text: String, in base: URL, executable: Bool = false) throws -> URL {
+            let url = base.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+            if executable { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
+            return url
+        }
+        let profile = #"{"schema":"threshold-runtime/app-profile-1","id":"demo","title":"Demo","guest":"linux","components":{},"shared_components":["host"],"linux":{"root":"/root","libs":"/libs"}}"#
+        let oldRunner = try write("Code/threshold-runtime/bin/threshold-run", "runner", in: fixture.home.url, executable: true)
+        _ = try write("Code/threshold-runtime/profiles/demo.json", profile, in: fixture.home.url)
+        try LaunchStack(id: "local", monadoBuildTag: fixture.tag, native: .init(components: [:], runtimeJSON: "/prior.json"),
+                        frameworkRunner: oldRunner.path).write(to: fixture.selection)
+
+        let manifest = ComponentRelease(schema: "threshold-xr/release-1", component: "threshold-runtime", version: "test",
+            repository: "NikNakk/threshold-runtime", commit: String(repeating: "a", count: 40), built: "2026-12-07T10:00:00Z",
+            workflowRun: "https://github.com/NikNakk/threshold-runtime/actions/runs/1",
+            provides: ["android_host": "bin/quest_host", "linux_host": "bin/alyx_host", "apk_backed": "1",
+                       "framework_runner": "bin/threshold-run"],
+            artifacts: [.init(name: "threshold-runtime-test-macos-arm64.tar.xz", platform: "macos-arm64",
+                sha256: String(repeating: "a", count: 64), size: 100, role: "native-hosts")])
+        let bytes = try JSONEncoder().encode(manifest)
+        _ = try write("threshold-runtime/test/threshold-release.json", String(decoding: bytes, as: UTF8.self), in: root)
+        for name in ["quest_host", "alyx_host", "threshold-run"] {
+            _ = try write("threshold-runtime/test/macos-arm64/bin/\(name)", "binary", in: root, executable: true)
+        }
+        _ = try write("kosmickrisp/test/macos-arm64/zink/src/egl/libEGL.dylib", "egl", in: root)
+        var release = fixture.release
+        release.stack.releases.append(.init(component: "threshold-runtime", repository: manifest.repository,
+            tag: "threshold-test", manifestSHA256: ReleaseRepository.digest(bytes)))
+
+        _ = try await fixture.activation.activate(release: release, composition: nil)
+        let profiles = fixture.home.url.appending(path: "Library/Application Support/Threshold XR/Profiles")
+        #expect(FileManager.default.fileExists(atPath: profiles.appending(path: "demo.json").path))
+        let selected = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: fixture.selection))
+        #expect(selected.frameworkRunner == root.appending(path: "threshold-runtime/test/macos-arm64/bin/threshold-run").path)
+        #expect(ApplicationEditing.profileDirectory(context: fixture.home.context()).path == profiles.path)
+    }
+
     @Test func curatedSetupActivatesAnInstalledStackWithoutDownloading() async throws {
         let fixture = try Fixture()
         try fixture.recordInstalledStack(fixture.release.stack)

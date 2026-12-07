@@ -93,7 +93,13 @@ public struct StackActivation: Sendable {
     public func activate(release: InstalledReleaseStack, composition: URL?) async throws -> Receipt {
         try await activate(composition: composition) {
             var stack = try LaunchStack.resolve(release, root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
-            stack.keepRuntimeHosts(from: selection)
+            if stack.frameworkRunner == nil {
+                stack.keepRuntimeHosts(from: selection)
+            } else {
+                // A released runner reads profiles only from the user's folder; seed it
+                // from the current runner's profiles before the runner changes.
+                try ApplicationEditing.ensureUserProfileDirectory(context: context)
+            }
             return stack
         }
     }
