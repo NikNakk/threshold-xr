@@ -40,6 +40,14 @@ final class INSVRenderer {
     }
 
     private let pipeline: any MTLRenderPipelineState
+    private let library: any MTLLibrary
+    private let pixelFormat: MTLPixelFormat
+    /// Fragment pipelines specialised for one colour format (function constants 0 and 1), lens
+    /// preview mode (2) and target encoding (3): the
+    /// shader then carries one transfer function instead of every one, and decodes SDR video
+    /// in half precision. Keyed by fragment name, transfer and BT.2020 primaries.
+    private struct Specialisation: Hashable { let fragment: String; let transfer: Int; let wide: Bool; let previewLens: UInt32 }
+    private var specialised: [Specialisation: any MTLRenderPipelineState] = [:]
     private let stereoPipeline: (any MTLRenderPipelineState)?
     private let offsetPipeline: any MTLRenderPipelineState
     private let depthRangePipeline: (any MTLComputePipelineState)?
@@ -52,19 +60,25 @@ final class INSVRenderer {
 
     init(device: any MTLDevice, pixelFormat: MTLPixelFormat, enableStereo: Bool = false) throws {
         let library = try device.makeLibrary(source: Self.shaderSource, options: nil)
+        self.library = library
+        self.pixelFormat = pixelFormat
+        // Functions that refer to the colour-format constants must be created through constant
+        // values even when unspecialised; with none set they read the format from the uniforms.
+        let general = MTLFunctionConstantValues()
+        func function(_ name: String) -> (any MTLFunction)? { try? library.makeFunction(name: name, constantValues: general) }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.label = "INSV direct fisheye"
-        descriptor.vertexFunction = library.makeFunction(name: "insv_vertex")
-        descriptor.fragmentFunction = library.makeFunction(name: "insv_fragment")
+        descriptor.vertexFunction = function("insv_vertex")
+        descriptor.fragmentFunction = function("insv_fragment")
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
         pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         descriptor.label = "INSV fisheye along depth-warped rays"
-        descriptor.fragmentFunction = library.makeFunction(name: "insv_offset_fragment")
+        descriptor.fragmentFunction = function("insv_offset_fragment")
         offsetPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
-        descriptor.fragmentFunction = library.makeFunction(name: "insv_fragment")
+        descriptor.fragmentFunction = function("insv_fragment")
         if enableStereo {
-            guard let fragment = library.makeFunction(name: "insv_stereo_fragment"),
-                  let depthRange = library.makeFunction(name: "insv_depth_range") else {
+            guard let fragment = function("insv_stereo_fragment"),
+                  let depthRange = function("insv_depth_range") else {
                 throw VideoRendererError.shaderFunctionMissing("INSV stereo shaders")
             }
             descriptor.label = "INSV stereo fisheye"
@@ -75,7 +89,7 @@ final class INSVRenderer {
             stereoPipeline = nil
             depthRangePipeline = nil
         }
-        guard let matcher = library.makeFunction(name: "insv_match_exposure"),
+        guard let matcher = function("insv_match_exposure"),
               let gain = device.makeBuffer(length: MemoryLayout<Float>.stride, options: .storageModePrivate) else {
             throw VideoRendererError.shaderFunctionMissing("insv_match_exposure")
         }
@@ -89,6 +103,39 @@ final class INSVRenderer {
             throw VideoRendererError.samplerCreationFailed
         }
         self.sampler = sampler
+        // The common SDR formats up front, so the first frame does not compile a pipeline.
+        for fragment in ["insv_fragment", "insv_offset_fragment"] {
+            for transfer in [0, 1] { _ = try? specialisedPipeline(fragment, transfer: transfer, wide: false, previewLens: 0) }
+        }
+    }
+
+    private func specialisedPipeline(_ fragment: String, transfer: Int, wide: Bool,
+                                     previewLens: UInt32) throws -> any MTLRenderPipelineState {
+        let key = Specialisation(fragment: fragment, transfer: transfer, wide: wide, previewLens: previewLens)
+        if let state = specialised[key] { return state }
+        let constants = MTLFunctionConstantValues()
+        var t = Int32(transfer), w = wide
+        constants.setConstantValue(&t, type: .int, index: 0)
+        constants.setConstantValue(&w, type: .bool, index: 1)
+        var lens = Int32(previewLens), srgb = srgbTarget
+        constants.setConstantValue(&lens, type: .int, index: 2)
+        constants.setConstantValue(&srgb, type: .bool, index: 3)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.label = "\(fragment) (transfer \(transfer)\(wide ? ", BT.2020" : ""))"
+        descriptor.vertexFunction = library.makeFunction(name: "insv_vertex")
+        descriptor.fragmentFunction = try library.makeFunction(name: fragment, constantValues: constants)
+        descriptor.colorAttachments[0].pixelFormat = pixelFormat
+        let state = try library.device.makeRenderPipelineState(descriptor: descriptor)
+        specialised[key] = state
+        return state
+    }
+
+    /// A specialised pipeline when both lenses share one colour format, otherwise the general one.
+    private func pipeline(_ fragment: String, pair: INSVFramePair, previewLens: UInt32,
+                          general: any MTLRenderPipelineState) -> any MTLRenderPipelineState {
+        let a = pair.front.color.matrix, b = pair.back.color.matrix
+        guard a == b else { return general }
+        return (try? specialisedPipeline(fragment, transfer: Int(a.z), wide: a.w > 0, previewLens: previewLens)) ?? general
     }
 
     /// Estimate a restrained luminance correction once per decoded pair. Encoders
@@ -153,7 +200,7 @@ final class INSVRenderer {
         if !panorama, let rayOffsets {
             // Depth reprojection: each pixel samples the lenses along the ray the depth warp found
             // for it (DepthReprojectionCore's source-ray offsets), at the lenses' full resolution.
-            encoder.setRenderPipelineState(offsetPipeline)
+            encoder.setRenderPipelineState(pipeline("insv_offset_fragment", pair: pair, previewLens: previewLens, general: offsetPipeline))
             var atlasToBody = rayOffsets.atlasToBody
             encoder.setFragmentBytes(&atlasToBody, length: MemoryLayout<simd_float3x3>.stride, index: 2)
             encoder.setFragmentTexture(rayOffsets.texture, index: 4)
@@ -164,7 +211,7 @@ final class INSVRenderer {
             encoder.setFragmentBuffer(stereo.range, offset: 0, index: 3)
             encoder.setFragmentTexture(stereo.depth, index: 4)
         } else {
-            encoder.setRenderPipelineState(pipeline)
+            encoder.setRenderPipelineState(pipeline("insv_fragment", pair: pair, previewLens: previewLens, general: pipeline))
         }
         encoder.setCullMode(.none)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
@@ -192,6 +239,18 @@ final class INSVRenderer {
         Lens front, back;
     };
     struct Projection { float2 uv; float weight; };
+
+    // Colour-format specialisation (INSVRenderer.specialisedPipeline). Unspecialised functions
+    // (kTransfer -1) read the transfer and primaries from the lens uniforms per pixel.
+    constant int kTransferConstant [[function_constant(0)]];
+    constant bool kWideConstant [[function_constant(1)]];
+    constant int kTransfer = is_function_constant_defined(kTransferConstant) ? kTransferConstant : -1;
+    constant bool kWide = is_function_constant_defined(kWideConstant) && kWideConstant;
+    // SDR sources (BT.709, sRGB, linear) decode in half precision: 8- or 10-bit video into an
+    // 8-bit sRGB target needs no more, and Apple GPUs run half arithmetic at twice the rate.
+    constant bool kHalfColour = kTransfer == 0 || kTransfer == 1 || kTransfer == 4;
+    constant int kPreviewLensConstant [[function_constant(2)]];
+    constant bool kSRGBTargetConstant [[function_constant(3)]];
 
     vertex Vertex insv_vertex(uint id [[vertex_id]]) {
         const float2 points[] = { float2(-1, -1), float2(3, -1), float2(-1, 3) };
@@ -250,7 +309,7 @@ final class INSVRenderer {
         const float g = (luma - kr * r - kb * b) / (1 - kr - kb);
         const float3 rgb = clamp(float3(r, g, b), 0.0, 1.0);
         float3 linear = rgb;
-        const int transfer = int(lens.color.z);
+        const int transfer = kTransfer >= 0 ? kTransfer : int(lens.color.z);
         if (transfer == 0) {
             linear = select(pow((rgb + 0.099) / 1.099, float3(1.0 / 0.45)), rgb / 4.5, rgb < 0.081);
         } else if (transfer == 1) {
@@ -264,7 +323,7 @@ final class INSVRenderer {
             linear = pow(max(p - 0.8359375, 0.0) / (18.8515625 - 18.6875 * p),
                          float3(1.0 / 0.1593017578)) * 100;
         }
-        if (lens.color.w > 0) {
+        if (kTransfer >= 0 ? kWide : lens.color.w > 0) {
             const float3x3 to709 = float3x3(float3(1.6605, -0.1246, -0.0182),
                                            float3(-0.5876, 1.1329, -0.1006),
                                            float3(-0.0728, -0.0083, 1.1187));
@@ -276,6 +335,57 @@ final class INSVRenderer {
             linear *= (1 + peak / 16) / (1 + peak);
         }
         return linear;
+    }
+
+    half3 sample_sdr(texture2d<float> y, texture2d<float> uv, sampler sampling,
+                     float2 position, constant Lens &lens) {
+        const half4 range = half4(lens.range);
+        const half luma = (half(y.sample(sampling, position).r) - range.x) * range.y;
+        const half2 chroma = (half2(uv.sample(sampling, position).rg) - range.z) * range.w;
+        const half kr = half(lens.color.x), kb = half(lens.color.y);
+        const half r = luma + (2 - 2 * kr) * chroma.y;
+        const half b = luma + (2 - 2 * kb) * chroma.x;
+        const half g = (luma - kr * r - kb * b) / (1 - kr - kb);
+        const half3 rgb = clamp(half3(r, g, b), 0.0h, 1.0h);
+        half3 linear = rgb;
+        if (kTransfer == 0) {
+            linear = select(pow((rgb + 0.099h) / 1.099h, half3(1.0h / 0.45h)), rgb / 4.5h, rgb < 0.081h);
+        } else if (kTransfer == 1) {
+            linear = select(pow((rgb + 0.055h) / 1.055h, half3(2.4h)), rgb / 12.92h, rgb <= 0.04045h);
+        }
+        if (kWide) {
+            const half3x3 to709 = half3x3(half3(1.6605h, -0.1246h, -0.0182h),
+                                          half3(-0.5876h, 1.1329h, -0.1006h),
+                                          half3(-0.0728h, -0.0083h, 1.1187h));
+            linear = max(to709 * linear, 0.0h);
+        }
+        return linear;
+    }
+
+    // insv_colour_body for SDR video, in half precision.
+    float4 insv_colour_half(float3 ray, constant Uniforms &u, float gain,
+                            texture2d<float> y0, texture2d<float> uv0,
+                            texture2d<float> y1, texture2d<float> uv1, sampler sampling) {
+        const Projection a = project(ray, u.front), b = project(ray, u.back);
+        const half match = half(exp2(gain));
+        // Specialised pipelines always set constants 2 and 3.
+        const uint previewLens = is_function_constant_defined(kPreviewLensConstant) ? uint(kPreviewLensConstant) : u.options.w;
+        const bool srgbTarget = is_function_constant_defined(kSRGBTargetConstant) ? kSRGBTargetConstant : u.options.y != 0;
+        if (previewLens == 1) {
+            const half3 rgb = a.weight > 0 ? sample_sdr(y0, uv0, sampling, a.uv, u.front) / match : half3(0);
+            return float4(float3(clamp(rgb, 0.0h, 1.0h)), a.weight);
+        }
+        if (previewLens == 2) {
+            const half3 rgb = b.weight > 0 ? sample_sdr(y1, uv1, sampling, b.uv, u.back) * match : half3(0);
+            return float4(float3(clamp(rgb, 0.0h, 1.0h)), b.weight);
+        }
+        if (a.weight + b.weight <= 1e-6) return float4(0, 0, 0, 1);
+        half3 rgb = half3(0);
+        if (a.weight > 0) rgb += (half(a.weight) / match) * sample_sdr(y0, uv0, sampling, a.uv, u.front);
+        if (b.weight > 0) rgb += (half(b.weight) * match) * sample_sdr(y1, uv1, sampling, b.uv, u.back);
+        float3 colour = float3(rgb) / (a.weight + b.weight);
+        if (u.options.x != 0 && a.weight > 0 && b.weight > 0) colour = mix(colour, float3(1, 0.15, 0), 0.5);
+        return float4(clamp(srgbTarget ? colour : srgb_encode(colour), 0.0, 1.0), 1);
     }
 
     kernel void insv_match_exposure(constant Lens &front [[buffer(0)]], constant Lens &back [[buffer(1)]],
@@ -323,6 +433,7 @@ final class INSVRenderer {
     float4 insv_colour_body(float3 ray, constant Uniforms &u, float gain,
                             texture2d<float> y0, texture2d<float> uv0,
                             texture2d<float> y1, texture2d<float> uv1, sampler sampling) {
+        if (kHalfColour) return insv_colour_half(ray, u, gain, y0, uv0, y1, uv1, sampling);
         const Projection a = project(ray, u.front), b = project(ray, u.back);
         if (u.options.w == 1) {
             const float3 rgb = a.weight > 0 ? exp2(-gain) * sample_linear(y0, uv0, sampling, a.uv, u.front) : float3(0);
