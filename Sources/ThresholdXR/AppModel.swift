@@ -186,6 +186,8 @@ final class AppModel {
         await refreshSetup()
     }
     let buildCatalogue = BuildCatalogueController()
+    /// The VR game catalogue page's data.
+    let vrCatalogue = VRCatalogueController()
     let steamBridgeBuild = SteamBridgeBuildController()
     var wineSetup = WineSetupController()
 

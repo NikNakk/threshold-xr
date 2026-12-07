@@ -5,11 +5,11 @@ enum SidebarItem: RawRepresentable, CaseIterable, Identifiable, Hashable {
     case home, applications
     /// The Applications page showing one source only.
     case applicationsFrom(ApplicationCatalog.Source)
-    case components, headset, settings, diagnostics
+    case vrCatalogue, components, headset, settings, diagnostics
 
     static let allCases: [SidebarItem] =
         [.home, .applications] + ApplicationCatalog.Source.allCases.map(SidebarItem.applicationsFrom)
-        + [.components, .headset, .settings, .diagnostics]
+        + [.vrCatalogue, .components, .headset, .settings, .diagnostics]
 
     /// Saved as the window's selection, so these must stay stable.
     var rawValue: String {
@@ -17,6 +17,7 @@ enum SidebarItem: RawRepresentable, CaseIterable, Identifiable, Hashable {
         case .home: "home"
         case .applications: "applications"
         case .applicationsFrom(let source): "applications-\(source.rawValue)"
+        case .vrCatalogue: "vr-catalogue"
         case .components: "components"
         case .headset: "headset"
         case .settings: "settings"
@@ -41,6 +42,7 @@ enum SidebarItem: RawRepresentable, CaseIterable, Identifiable, Hashable {
         case .home: "Home"
         case .applications: "Applications"
         case .applicationsFrom(let source): source.title
+        case .vrCatalogue: "VR Catalogue"
         case .components: "Components"
         case .headset: "Headset"
         case .settings: "Settings"
@@ -56,6 +58,7 @@ enum SidebarItem: RawRepresentable, CaseIterable, Identifiable, Hashable {
         case .applicationsFrom(.framework): "cube"
         case .applicationsFrom(.native): "macwindow"
         case .applicationsFrom(.steam): "gamecontroller"
+        case .vrCatalogue: "books.vertical"
         case .components: "shippingbox"
         case .headset: "visionpro"
         case .settings: "gearshape"
@@ -134,6 +137,7 @@ struct SidebarDetail: View {
         case .home: HomeView(selection: $selection)
         case .applications: ApplicationsView()
         case .applicationsFrom(let source): ApplicationsView(source: source).id(source)
+        case .vrCatalogue: VRCatalogueView()
         case .components: ComponentsView()
         case .headset: HeadsetView()
         case .settings: SettingsView()

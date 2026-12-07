@@ -7,10 +7,7 @@
 - UEVR and other injectors
 - engine replacements
 
-It also records what Threshold XR has actually run. This first phase is data only:
-
-- The app does not read it yet.
-- Nothing in it installs a mod, downloads a binary or runs a script.
+It also records what Threshold XR has actually run. The app shows it on its VR Catalogue page (see [In the app](#in-the-app)). Nothing in it installs a mod, downloads a binary or runs a script.
 
 ## Layout
 
@@ -290,10 +287,32 @@ Do not scrape web pages when a source has no stable machine-readable form. Curat
 - **Editions from the hub:** imported games get one `steam` edition. Game versions supported by a mod (for example "Outer Wilds 1.1.10 or newer") are not parsed out of free text.
 - **Threshold XR records:** they cover the games Threshold XR has run so far. Hub entries have no Threshold XR record and show as `untested`. Most Windows mods depend on DLL injection, .NET or Windows-only tools, so each one needs a NotProton or Wine run before it is any more than that.
 
-## Integrating with the app
+## In the app
 
-- **Read the catalogue:** ship `catalogue.json`, or a trimmed copy, as an app resource, and decode it in ThresholdCore next to `SteamLibrary` and `SteamVRMod`.
-- **Match installed games:** match installed Steam apps by AppID. This covers macOS Steam, NotProton prefixes and CrossOver bottles, read from `libraryfolders.vdf` and `appmanifest_*.acf` inside each prefix. Add GOG and Epic markers next.
+`scripts/make-app.zsh` copies `catalogue.json` into the app as `Contents/Resources/vr-catalogue.json`, with the hub's MIT licence. The app reads the copy it ships and never fetches one, so a release carries the catalogue as last reviewed on `main`. `THRESHOLD_VR_CATALOGUE` points a development build at another file. `VRCatalogue` (ThresholdCore) decodes only the fields the page shows and rejects any other `schema`.
+
+The VR Catalogue page has two lists:
+
+- **Your games**: the games you have that the catalogue knows a route for, with how you have each (installed, in your Steam library, or from an imported list) and a filter for installed games only.
+- **All games**: every catalogue game, searchable, filtered by implementation type or to those Threshold XR has tested.
+
+Each route shows its type, XR APIs, motion controls and best Threshold XR status, with each route's result and date on hover. Its link opens the project's homepage or GitHub repository; only https links are offered.
+
+### Your Steam library
+
+The page reads which games are in Steam's library on this Mac from Steam's own files, with no sign-in, Steam Web API key or export, and nothing leaves the Mac (`SteamLibrary.libraryApps`):
+
+- `appcache/librarycache/<appid>/`: Steam caches library artwork for every app its library has shown on this Mac
+- `userdata/<account>/config/localconfig.vdf`: each signed-in account's app list (`UserLocalConfigStore/Software/Valve/Steam/apps`)
+- `steamapps/appmanifest_*.acf` in every library folder: what is installed
+
+Steam's app info cache leaves out DLC, tools and soundtracks and supplies names. Steam's licence cache (`userdata/<account>/config/licensecache`) is encrypted and is not read, so this is what Steam's library has shown on this Mac rather than a list of purchases: it includes every account that has signed in here, and it may miss games Steam's library has not shown on this Mac. Opening Steam's library usually fills that in.
+
+**Import Game List…** adds games from elsewhere: a Steam library export (for an account not signed in on this Mac) or a `threshold-xr/game-library-1` list for GOG, Epic and other stores. Only store, ID and name are saved, as `~/Library/Application Support/Threshold XR/VR Catalogue/library.json`; account IDs and export times are dropped. **Forget Imported List** deletes it.
+
+## Integrating further
+
+- **Match Windows installs:** NotProton prefixes and CrossOver bottles have their own `libraryfolders.vdf` and `appmanifest_*.acf`; GOG Galaxy and Heroic keep their own install records.
 - **Show routes per game:** in Applications, show each implementation's type, XR APIs, controls and Threshold XR status. Link existing launch profiles rather than duplicating them.
 - **Report results:** let the app write a draft compatibility record (`basis: observed`) from a session recording, for a person to review and commit. A community version would need its own review queue and must never be merged unreviewed.
 - **Install declaratively:** the `install` recipe (`threshold-xr/vr-install-recipe-1`) is reserved for this, with pinned versions, SHA-256 checksums, backups and an uninstall policy. Nothing reads it yet.

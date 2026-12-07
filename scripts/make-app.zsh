@@ -91,6 +91,10 @@ cp "$bin_path/threshold-xr-service" "$app/Contents/Helpers/"
 codesign "${sign_options[@]}" "$app/Contents/Helpers/threshold-xr-service"
 cp -R "$bin_path/ThresholdXR_ThresholdCore.bundle" "$app/Contents/Resources/"
 cp -R "$bin_path/ThresholdXR_ThresholdXRService.bundle" "$app/Contents/Resources/"
+# The VR game catalogue (catalogue/catalogue.json, built by catalogue/vrcat.py) and the
+# licence of the community list it imports from.
+cp "$repo/catalogue/catalogue.json" "$app/Contents/Resources/vr-catalogue.json"
+cp "$repo/docs/third-party/PCVR-Mods-Installer-Hub-MIT.txt" "$app/Contents/Resources/"
 
 # Every standard macOS icon size from 1024px artwork
 # (Resources/AppIcon.png and ThresholdHome/Resources/AppIcon.png).

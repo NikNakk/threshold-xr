@@ -247,7 +247,7 @@ action for Monado session marks and KosmicKrisp diagnostics.
 
 For a native OpenXR check without a headset, run the [developer smoke test](docs/developer-smoke.md).
 
-The [VR game catalogue](docs/vr-catalogue.md) (`catalogue/`) lists native VR games, flat-to-VR mods and injectors with their sources and licences. It also holds Threshold XR's own compatibility results and a tool that matches a game library against it. The app does not read it yet.
+The [VR game catalogue](docs/vr-catalogue.md) (`catalogue/`) lists native VR games, flat-to-VR mods and injectors with their sources and licences. It also holds Threshold XR's own compatibility results. The app's VR Catalogue page matches it against the games in Steam's library on this Mac, read offline from Steam's own files, and against an imported list for games bought elsewhere.
 
 See [desktop releases and Windows setup](docs/distribution.md) for independent
 desktop builds, CI, and the Developer ID release procedure.
