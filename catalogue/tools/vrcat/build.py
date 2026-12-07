@@ -77,6 +77,25 @@ def title_key(name: str) -> str:
     return ''.join(re.findall(r'[^\W_]+', plain(name)))
 
 
+def link_keys(repository: str | None, *urls: str | None) -> set[str]:
+    """What a route's links point at, in a comparable form: a GitHub repository (from its
+    own field or any github.com link), a Steam app, or the link without its query,
+    fragment, trailing slash or ``www.``."""
+    keys = {f'github:{repository.lower()}'} if repository else set()
+    for url in urls:
+        if not url:
+            continue
+        github = re.match(r'^https://(?:www\.)?github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#]|$)', url)
+        steam = re.match(r'^https://store\.steampowered\.com/app/(\d+)', url)
+        if github:
+            keys.add(f'github:{github.group(1).lower()}')
+        elif steam:
+            keys.add(f'steam:{steam.group(1)}')
+        else:
+            keys.add(re.sub(r'^https://(?:www\.)?', '', re.split(r'[?#]', url)[0]).rstrip('/').lower())
+    return keys
+
+
 def slug(text: str) -> str:
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', text.casefold())).strip('-') or 'unnamed'
 
@@ -496,17 +515,23 @@ class Builder:
         return pending
 
     def same_route(self, game_id: str, fields: dict) -> Entity | None:
-        """An implementation of this game that is the same port: same repository, same
-        download or project page, or the same name."""
+        """An implementation of this game that is the same port: the same repository, or,
+        when the two do not name different repositories, the same download or project page
+        or the same name. Different repositories are different ports (often a fork), even
+        when the names match."""
         repository = (fields.get('project.repository') or '').lower()
-        links = {fields.get('project.download'), fields.get('project.homepage')} - {None}
+        links = link_keys(fields.get('project.repository'), fields.get('project.homepage'), fields.get('project.download'))
         name = title_key(fields['name'])
-        for impl_id, impl in sorted(self.implementations.items()):
-            if impl.value['game'] != game_id or impl.value.get('type') == 'native':
-                continue
+        candidates = [impl for _, impl in sorted(self.implementations.items())
+                      if impl.value['game'] == game_id and impl.value.get('type') != 'native']
+        for impl in candidates:
             if repository and (impl.get('project.repository') or '').lower() == repository:
                 return impl
-            if links & ({impl.get('project.download'), impl.get('project.homepage')} - {None}):
+        for impl in candidates:
+            other = (impl.get('project.repository') or '').lower()
+            if repository and other and other != repository:
+                continue
+            if links & link_keys(impl.get('project.repository'), impl.get('project.homepage'), impl.get('project.download')):
                 return impl
             if name and title_key(impl.get('name') or '') == name:
                 return impl

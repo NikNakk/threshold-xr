@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / 'fixtures'
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from vrcat.build import BuildError, build, same_title, summarise  # noqa: E402
+from vrcat.build import BuildError, build, link_keys, same_title, summarise  # noqa: E402
 from vrcat.diff import diff, markdown  # noqa: E402
 from vrcat.jsonschema import SchemaStore  # noqa: E402
 from vrcat.match import match, text  # noqa: E402
@@ -497,6 +497,23 @@ class Flat2VRTests(Catalogue):
         review = {u['key'] for u in catalogue['unresolved'] if u['source'] == 'awesome-flat2vr'}
         self.assertEqual(review, {'nomai-port', 'quake-vr.quake-ii'}, 'matched and excluded ports leave the list')
         self.assertFalse([c for c in catalogue['conflicts'] if c['kind'] == 'name-mismatch' and c['subject'] == 'steam-264710'])
+
+    def test_a_fork_with_the_same_name_stays_a_route_of_its_own(self):
+        snapshot = load(self.layout.source('awesome-flat2vr'))
+        nomai = next(r for r in snapshot['records'] if r['key'] == 'nomai-port')
+        nomai.update(repository='someone/nomai-vr-fork', source_url='https://github.com/someone/nomai-vr-fork')
+        nomai.pop('download_url')
+        write(self.layout.source('awesome-flat2vr'), snapshot)
+        self.overrides(self.match('nomai-port', game='outer-wilds'))
+        implementations = self.implementations(self.built())
+        self.assertIn('awesome-flat2vr:nomai-port', implementations)
+        self.assertNotIn('aliases', implementations['awesome-flat2vr:nomai-port'])
+
+    def test_links_compare_by_what_they_point_at(self):
+        self.assertEqual(link_keys(None, 'https://store.steampowered.com/app/1908720/HalfLife_VR_Mod/'),
+                         link_keys(None, 'https://store.steampowered.com/app/1908720'))
+        self.assertEqual(link_keys('praydog/REFramework'), link_keys(None, 'https://github.com/praydog/reframework/releases'))
+        self.assertEqual(link_keys(None, 'https://www.example.com/mod/?ref=x'), {'example.com/mod'})
 
     def test_a_decision_must_name_the_game_or_exclude(self):
         self.overrides(self.match('skyrim-port', set={'maturity': 'stable'}))
