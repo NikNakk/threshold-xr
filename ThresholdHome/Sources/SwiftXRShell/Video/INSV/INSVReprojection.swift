@@ -21,6 +21,16 @@ final class INSVReprojection {
         self.atlasToBody = atlasToBody
         self.encoding = .inverseDepth(measure: .radial, scale: scale, offset: offset)
         engine = try ReprojectionEngine(device: device)
+        // Sidecar depth comes from a monocular model, whose edges are ramps two or three texels wide.
+        // The engine's default tear threshold (0.06, for exact depth) cuts such a ramp in several
+        // places and leaves loose pieces at in-between depths, seen as fragments around near objects.
+        // 0.18 keeps the ramp whole (depth project, docs/04-results.md section 41).
+        engine.connectivityOptions.tearThreshold = 0.18
+        // Diagnostic overrides of how ingest tears depth edges, for comparing settings on real footage.
+        let environment = ProcessInfo.processInfo.environment
+        if let r = environment["THRESHOLD_INSV_SNAP_RADIUS"].flatMap(Int.init) { engine.connectivityOptions.snapRadius = r }
+        if let t = environment["THRESHOLD_INSV_SNAP_THRESHOLD"].flatMap(Float.init) { engine.connectivityOptions.snapThreshold = t }
+        if let t = environment["THRESHOLD_INSV_TEAR_THRESHOLD"].flatMap(Float.init) { engine.connectivityOptions.tearThreshold = t }
         stitcher = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm_srgb)
         let linearOutput = destinationFormat == .bgra8Unorm_srgb || destinationFormat == .rgba8Unorm_srgb
         let library = try device.makeLibrary(source: """
