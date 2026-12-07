@@ -114,7 +114,7 @@ enum INSVDepthSidecar {
                 from: Data(contentsOf: destination.appendingPathComponent("manifest.json")))
             guard !previous.isComplete else { throw INSVError.invalid("Depth output is already complete") }
             print("Checking the recording and model of the incomplete depth output")
-            let video = try await Task.detached(priority: .utility) { try contentHash(sourceURL: sourceURL) }.value
+            let video = try await Task.detached(priority: .utility) { try cachedContentHash(sourceURL: sourceURL) }.value
             let model = try await Task.detached(priority: .utility) { try contentHash(sourceURL: modelURL) }.value
             guard previous.videoSHA256 == video, previous.modelSHA256 == model, previous.sourceFrameStride == stride,
                   previous.width == width, previous.height == height,
@@ -148,7 +148,7 @@ enum INSVDepthSidecar {
         // Hash the original on disk once, alongside inference. Sidecars can be matched after renaming,
         // and a different model package cannot silently reuse these predictions.
         let hashing = identity.value != nil ? nil : Task.detached(priority: .utility) {
-            (video: try contentHash(sourceURL: sourceURL), model: try contentHash(sourceURL: modelURL))
+            (video: try cachedContentHash(sourceURL: sourceURL), model: try contentHash(sourceURL: modelURL))
         }
         defer { hashing?.cancel() }
         if let hashing { Task { identity.value = try? await hashing.value } }
@@ -283,6 +283,33 @@ enum INSVDepthSidecar {
             throw INSVError.invalid("Could not create \(name)")
         }
         return try FileHandle(forWritingTo: file)
+    }
+
+    /// `contentHash` of a recording, remembered by path, size and modification time in the user's
+    /// caches, so reopening or resuming depth for a large file does not reread all of it (about 25 s
+    /// for a 1.7 GB A1 original on an external drive). Directories (model packages) are not cached.
+    nonisolated static func cachedContentHash(sourceURL: URL) throws -> String {
+        let url = sourceURL.standardizedFileURL.resolvingSymlinksInPath()
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
+        guard values.isRegularFile == true, let size = values.fileSize, let modified = values.contentModificationDate else {
+            return try contentHash(sourceURL: url)
+        }
+        struct Entry: Codable { let size: Int; let modified: Double; let sha256: String }
+        let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("SwiftXRShell", isDirectory: true).appendingPathComponent("content-hashes.json")
+        func load() -> [String: Entry] {
+            (try? JSONDecoder().decode([String: Entry].self, from: Data(contentsOf: cache))) ?? [:]
+        }
+        if let entry = load()[url.path], entry.size == size, entry.modified == modified.timeIntervalSince1970 {
+            return entry.sha256
+        }
+        let hash = try contentHash(sourceURL: url)
+        // Reread just before writing, so entries other processes added meanwhile are kept.
+        var entries = load()
+        entries[url.path] = Entry(size: size, modified: modified.timeIntervalSince1970, sha256: hash)
+        try? FileManager.default.createDirectory(at: cache.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(entries).write(to: cache, options: .atomic)
+        return hash
     }
 
     nonisolated static func contentHash(sourceURL: URL) throws -> String {

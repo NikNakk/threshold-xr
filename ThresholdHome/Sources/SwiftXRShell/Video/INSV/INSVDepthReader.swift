@@ -34,7 +34,7 @@ actor INSVDepthReader {
     }
 
     nonisolated func verifyRecording(_ recording: URL) async throws {
-        let hashTask = Task.detached(priority: .utility) { try INSVDepthSidecar.contentHash(sourceURL: recording) }
+        let hashTask = Task.detached(priority: .utility) { try INSVDepthSidecar.cachedContentHash(sourceURL: recording) }
         let hash = try await withTaskCancellationHandler { try await hashTask.value } onCancel: { hashTask.cancel() }
         guard hash == manifest.videoSHA256 else { throw INSVError.invalid("Spherical depth belongs to a different recording") }
     }

@@ -153,8 +153,14 @@ final class INSVReprojection {
 @MainActor
 final class INSVReprojectionPlayback {
     let renderer: INSVReprojection
-    private let reader: INSVDepthReader
+    private var reader: INSVDepthReader
+    private let directory: URL
     private let tolerance: Double
+    /// A sidecar still being generated (or rescaled by its scale track) is reread when its manifest
+    /// changes; frames it does not list yet play as direct video.
+    private var manifestDate: Date?
+    private var nextManifestCheck = 0.0
+    private var reload: Task<Void, Never>?
     private var load: Task<Void, Never>?
     private var requestedTime: Double?
     private var generation: Int?
@@ -162,13 +168,55 @@ final class INSVReprojectionPlayback {
     private var cached: (time: Double, prepared: PreparedObservation, command: MTLCommandBuffer)?
     private var origin: SIMD3<Float>?
 
-    private init(renderer: INSVReprojection, reader: INSVDepthReader, tolerance: Double) {
+    private init(renderer: INSVReprojection, reader: INSVDepthReader, directory: URL, tolerance: Double) {
         self.renderer = renderer
         self.reader = reader
+        self.directory = directory
         self.tolerance = tolerance
+        manifestDate = Self.manifestDate(directory)
     }
 
-    deinit { load?.cancel() }
+    deinit {
+        load?.cancel()
+        reload?.cancel()
+    }
+
+    private nonisolated static func manifestDate(_ directory: URL) -> Date? {
+        try? directory.appendingPathComponent("manifest.json").resourceValues(forKeys: [.contentModificationDateKey])
+            .contentModificationDate
+    }
+
+    /// At most every 2 s, off the render thread: reopen the sidecar if its manifest changed, keeping
+    /// the new reader only if it describes the same recording and layout.
+    private func reloadIfChanged() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard reload == nil, now >= nextManifestCheck else { return }
+        nextManifestCheck = now + 2
+        let directory = self.directory, known = manifestDate, current = reader.manifest
+        reload = Task { [weak self] in
+            let result = await Task.detached(priority: .utility) { () -> (INSVDepthReader, Date)? in
+                guard let date = Self.manifestDate(directory), date != known,
+                      let fresh = try? INSVDepthReader(directory: directory) else { return nil }
+                let m = fresh.manifest
+                guard m.videoSHA256 == current.videoSHA256, m.valueFormat == current.valueFormat,
+                      m.width == current.width, m.height == current.height,
+                      m.atlasToCameraQuaternionXYZW == current.atlasToCameraQuaternionXYZW else {
+                    print("[INSV] Spherical depth sidecar changed to another recording or layout; keeping the earlier one")
+                    return nil
+                }
+                return (fresh, date)
+            }.value
+            guard let self else { return }
+            if let (fresh, date) = result {
+                if fresh.manifest.frames.count != self.reader.manifest.frames.count {
+                    print("[INSV] Spherical depth sidecar now lists \(fresh.manifest.frames.count) frames\(fresh.manifest.isComplete ? " (complete)" : "")")
+                }
+                self.reader = fresh
+                self.manifestDate = date
+            }
+            self.reload = nil
+        }
+    }
 
     static func openIfRequested(source: INSVPlayback, device: MTLDevice, destinationFormat: MTLPixelFormat) async throws -> INSVReprojectionPlayback? {
         let env = ProcessInfo.processInfo.environment
@@ -185,13 +233,15 @@ final class INSVReprojectionPlayback {
         let renderer = try INSVReprojection(device: device, destinationFormat: destinationFormat, motion: motion,
                                             atlasToBody: reader.atlasToBody, scale: scale, offset: offset,
                                             tearThreshold: reader.manifest.tearThreshold)
-        return INSVReprojectionPlayback(renderer: renderer, reader: reader, tolerance: 0.45 * source.frameInterval)
+        return INSVReprojectionPlayback(renderer: renderer, reader: reader, directory: URL(fileURLWithPath: path, isDirectory: true),
+                                        tolerance: 0.45 * source.frameInterval)
     }
 
     func recenter() { origin = nil }
 
     func prepare(_ pair: INSVFramePair, calibration: INSVCalibration, seekGeneration: Int,
                  command: MTLCommandBuffer) throws -> PreparedObservation? {
+        reloadIfChanged()
         if generation != seekGeneration {
             load?.cancel()
             load = nil
