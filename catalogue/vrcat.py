@@ -7,6 +7,7 @@
   vrcat.py diff OLD.json [NEW.json] [--json] [--exit-code]
   vrcat.py match LIBRARY.json [--json] [--type uevr] [--status playable] ...
   vrcat.py import-results [FOLDER] [--dry-run]
+  vrcat.py pointer OUT_DIR
 
 Run from anywhere with the system Python 3.9 or later; no packages are needed.
 See docs/vr-catalogue.md.
@@ -24,6 +25,7 @@ from vrcat.build import BuildError, build  # noqa: E402
 from vrcat.diff import diff, markdown  # noqa: E402
 from vrcat.jsonschema import SchemaStore  # noqa: E402
 from vrcat.match import FILTERS, match, text  # noqa: E402
+from vrcat.pointer import pointer  # noqa: E402
 from vrcat.refresh import refresh  # noqa: E402
 from vrcat.results import default_folder, import_results  # noqa: E402
 from vrcat.sources import SOURCES, http_from_environment  # noqa: E402
@@ -135,6 +137,18 @@ def command_import_results(args, layout):
     return 1 if any(e['action'] == 'rejected' for e in report) else 0
 
 
+def command_pointer(args, layout):
+    try:
+        value = pointer(layout)
+    except (ValueError, OSError) as error:
+        print(f'pointer: {error}', file=sys.stderr)
+        return 1
+    out = Path(args.out) / 'catalogue' / 'latest.json'
+    write(out, value)
+    print(f'wrote {out} ({value["commit"][:7]}, {value["date"]})')
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--root', type=Path, default=Layout().root, help='catalogue folder (default: this one)')
@@ -167,10 +181,13 @@ def main(argv=None) -> int:
     p.add_argument('folder', type=Path, nargs='?',
                    help='the app\'s results folder (default: ~/Library/Application Support/Threshold XR/VR Catalogue/Results)')
     p.add_argument('--dry-run', action='store_true', help='check and report without copying anything')
+    p = commands.add_parser('pointer', help='write catalogue/latest.json, the pointer the app checks, into a folder for GitHub Pages')
+    p.add_argument('out', type=Path)
     args = parser.parse_args(argv)
     layout = Layout(args.root)
     return {'refresh': command_refresh, 'build': command_build, 'validate': command_validate,
-            'diff': command_diff, 'match': command_match, 'import-results': command_import_results}[args.command](args, layout)
+            'diff': command_diff, 'match': command_match, 'import-results': command_import_results,
+            'pointer': command_pointer}[args.command](args, layout)
 
 
 if __name__ == '__main__':

@@ -16,6 +16,7 @@ from vrcat.diff import diff, markdown  # noqa: E402
 from vrcat.jsonschema import SchemaStore  # noqa: E402
 from vrcat.match import match, text  # noqa: E402
 from vrcat.refresh import refresh, refresh_source  # noqa: E402
+from vrcat.pointer import pointer  # noqa: E402
 from vrcat.results import import_results  # noqa: E402
 from vrcat.sources import SOURCES, GitHubReleases, PCVRModsHub, SourceError, SteamStore  # noqa: E402
 from vrcat.store import Layout, dumps, load, write  # noqa: E402
@@ -553,6 +554,35 @@ class ImportResultsTests(Catalogue):
                        issues=[{'summary': 'Low frame rate on Timber Hearth'}], notes='Played the first loop.',
                        evidence=[{'kind': 'report', 'ref': 'Threshold XR app', 'note': 'Recorded in Threshold XR on 2026-12-07.'}])
         self.assertEqual(SchemaStore(self.layout.schema).validate(value, 'compatibility.schema.json'), [])
+
+
+class PointerTests(unittest.TestCase):
+    def test_pointer_names_the_commit_hash_and_size_of_the_committed_catalogue(self):
+        import hashlib
+        import subprocess
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            git = lambda *args: subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args],
+                                               check=True, capture_output=True, text=True).stdout.strip()
+            git('init', '-q')
+            layout = Layout(repo / 'catalogue')
+            write(layout.catalogue, {'schema': 'threshold-xr/vr-catalogue-1', 'games': []})
+            git('add', '.')
+            git('commit', '-q', '-m', 'catalogue')
+            catalogue_commit = git('rev-parse', 'HEAD')
+            (repo / 'README').write_text('later', encoding='utf-8')
+            git('add', '.')
+            git('commit', '-q', '-m', 'unrelated')
+            value = pointer(layout)
+            data = layout.catalogue.read_bytes()
+            self.assertEqual(value['commit'], catalogue_commit, 'the commit that last changed the catalogue')
+            self.assertEqual(value['sha256'], hashlib.sha256(data).hexdigest())
+            self.assertEqual(value['bytes'], len(data))
+            self.assertEqual(value['path'], 'catalogue/catalogue.json')
+            self.assertEqual(value['catalogue_schema'], 'threshold-xr/vr-catalogue-1')
+            write(layout.catalogue, {'schema': 'threshold-xr/vr-catalogue-1', 'games': [1]})
+            with self.assertRaisesRegex(ValueError, 'uncommitted'):
+                pointer(layout)
 
 
 class SummaryTests(unittest.TestCase):

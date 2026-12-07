@@ -296,14 +296,17 @@ Do not scrape web pages when a source has no stable machine-readable form. Curat
 
 The page can use a newer catalogue than the app shipped with, without a new app version (`VRCatalogueUpdate`):
 
-1. It asks GitHub's API for the latest commit on `main` that changed `catalogue/catalogue.json` (`/repos/NikNakk/threshold-xr/commits?sha=main&path=catalogue/catalogue.json&per_page=1`).
-2. If that commit is later than the catalogue in use, it downloads `catalogue.json` at that exact commit from `raw.githubusercontent.com`.
-3. The download is used only if it is under 16 MB, decodes as `threshold-xr/vr-catalogue-1`, and lists at least 100 games. It is saved as `~/Library/Application Support/Threshold XR/VR Catalogue/catalogue.json`, with its commit in `catalogue-update.json`.
+1. The **vr-catalogue-pages** workflow (`.github/workflows/vr-catalogue-pages.yml`) runs whenever `catalogue/catalogue.json` changes on `main`. It publishes a pointer, `https://niknakk.github.io/threshold-xr/catalogue/latest.json` (`vrcat.py pointer`), naming the commit that last changed the catalogue, its date, the file's SHA-256 and size, and its schema.
+2. The app reads the pointer. If the commit is later than the catalogue in use, it downloads `catalogue.json` at that exact commit from `raw.githubusercontent.com`.
+3. The download is used only if its size and SHA-256 match the pointer, and it decodes as `threshold-xr/vr-catalogue-1` and lists at least 100 games. It is saved as `~/Library/Application Support/Threshold XR/VR Catalogue/catalogue.json`, with its commit in `catalogue-update.json`. A pointer for a newer catalogue schema is left alone: that catalogue needs a newer app.
+
+Neither request uses GitHub's API, so its limit of 60 requests an hour per network does not apply. The pointer only says where to look: the content is pinned to a reviewed commit and checked against the hash.
+
+The repository's Pages source must be set to **GitHub Actions** (Settings → Pages) once. The deploy job alone has `pages: write` and `id-token: write`; no secret is used. Until the first deploy, the app keeps its built-in catalogue. To publish without a catalogue change, run the workflow by hand.
 
 Whichever of the built-in and downloaded copies comes from the later commit is used, so updating the app never leaves an older download in place. A download that stops reading falls back to the built-in copy, as does **Use Built-in Catalogue**. A catalogue from `THRESHOLD_VR_CATALOGUE`, or a development build's catalogue with uncommitted changes, is never replaced.
 
-The page checks by itself at most once a day (**Check daily**, on by default) and quietly keeps what it has if GitHub can't be reached; **Check for Updates** reports what happened. The requests send no account, library or result data: GitHub sees only the address they come from. Unauthenticated API calls are limited to 60 an hour, far more than this uses.
-
+The page checks by itself at most once a day (**Check daily**, on by default) and quietly keeps what it has if GitHub can't be reached; **Check for Updates** reports what happened. The requests send no account, library or result data: GitHub sees only the address they come from.
 Everything on `main` has been reviewed in a pull request, and the catalogue is data the page only shows: nothing in it is run, and links are offered only when they are https. That changes if the catalogue ever drives downloads or installs (the `install` recipe below): before that, downloaded catalogues must be signed and the app must check the signature.
 
 The VR Catalogue page has two lists:

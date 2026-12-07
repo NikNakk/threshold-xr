@@ -1,0 +1,62 @@
+name: VR catalogue pointer
+
+# Publishes catalogue/latest.json on GitHub Pages whenever catalogue/catalogue.json
+# changes on the default branch. The app reads it to find the latest reviewed catalogue
+# without GitHub's rate-limited API: it names the commit, SHA-256 and size, and the app
+# downloads catalogue.json at that commit from raw.githubusercontent.com and checks both.
+# Only the pointer is published; nothing is built or run from the catalogue.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - catalogue/catalogue.json
+      - catalogue/tools/vrcat/pointer.py
+      - .github/workflows/vr-catalogue-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vr-catalogue-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The pointer names the commit that last changed catalogue.json, so history is needed.
+          fetch-depth: 0
+
+      - name: Check the catalogue is up to date
+        run: python3 -B catalogue/vrcat.py build --check
+
+      - name: Write the pointer
+        run: |
+          python3 -B catalogue/vrcat.py pointer "$RUNNER_TEMP/site"
+          touch "$RUNNER_TEMP/site/.nojekyll"
+          cat "$RUNNER_TEMP/site/catalogue/latest.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

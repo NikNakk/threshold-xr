@@ -11,17 +11,25 @@ struct VRCatalogueUpdateTests {
         return #"{"schema": "threshold-xr/vr-catalogue-1", "games": [\#(list.joined(separator: ","))], "implementations": []}"#
     }
 
-    /// GitHub's API and raw files, answered from memory.
+    /// The Pages pointer and raw files, answered from memory.
     final class FakeGitHub: VRCatalogueUpdate.Fetching, @unchecked Sendable {
         var commit = VRCatalogueUpdateTests.newCommit
         var date = "2026-12-10T09:00:00Z"
         var catalogue = VRCatalogueUpdateTests.catalogueJSON(games: 150, marker: "new")
+        /// What the pointer claims; nil to describe `catalogue` truthfully.
+        var pointedSHA256: String?
+        var catalogueSchema = "threshold-xr/vr-catalogue-1"
         var requested: [URL] = []
 
         func get(_ url: URL, accept: String) async throws -> Data {
             requested.append(url)
-            if url.host == "api.github.com" {
-                return Data(#"[{"sha": "\#(commit)", "commit": {"committer": {"date": "\#(date)"}}}]"#.utf8)
+            if url == VRCatalogueUpdate.pointerURL {
+                let data = Data(catalogue.utf8)
+                let pointer: [String: Any] = [
+                    "schema": "threshold-xr/vr-catalogue-pointer-1", "catalogue_schema": catalogueSchema,
+                    "path": "catalogue/catalogue.json", "commit": commit, "date": date,
+                    "sha256": pointedSHA256 ?? VRCatalogueUpdate.sha256(data), "bytes": data.count]
+                return try JSONSerialization.data(withJSONObject: pointer)
             }
             #expect(url.absoluteString == "https://raw.githubusercontent.com/NikNakk/threshold-xr/\(commit)/catalogue/catalogue.json")
             return Data(catalogue.utf8)
@@ -66,7 +74,7 @@ struct VRCatalogueUpdateTests {
         github.date = "2026-12-01T00:00:00Z"
         let outcome = try await VRCatalogueUpdate.check(context: home.context(), bundle: bundle, fetcher: github)
         #expect(outcome == .upToDate(.init(commit: Self.builtInCommit, date: "2026-12-07T14:22:01Z")))
-        #expect(github.requested.count == 1, "only the commit was looked up")
+        #expect(github.requested == [VRCatalogueUpdate.pointerURL], "only the pointer was read")
     }
 
     @Test func aNewerAppCatalogueWinsOverAnOlderDownload() async throws {
@@ -99,6 +107,30 @@ struct VRCatalogueUpdateTests {
         await #expect(throws: VRCatalogueUpdate.UpdateError.self) {
             try await VRCatalogueUpdate.check(context: context, bundle: bundle, fetcher: github)
         }
+        #expect(github.requested == [VRCatalogueUpdate.pointerURL], "a malformed pointer leads nowhere")
+    }
+
+    @Test func aDownloadMustMatchThePublishedHash() async throws {
+        let (home, bundle) = try setUp()
+        let github = FakeGitHub()
+        github.pointedSHA256 = String(repeating: "0", count: 64)
+        await #expect(throws: VRCatalogueUpdate.UpdateError.self) {
+            try await VRCatalogueUpdate.check(context: home.context(), bundle: bundle, fetcher: github)
+        }
+        guard case .builtIn = VRCatalogueUpdate.source(context: home.context(), bundle: bundle) else {
+            Issue.record("a mismatched download must not be used"); return
+        }
+    }
+
+    @Test func aCatalogueForANewerAppIsNotDownloaded() async throws {
+        let (home, bundle) = try setUp()
+        let github = FakeGitHub()
+        github.catalogueSchema = "threshold-xr/vr-catalogue-2"
+        let error = await #expect(throws: VRCatalogueUpdate.UpdateError.self) {
+            try await VRCatalogueUpdate.check(context: home.context(), bundle: bundle, fetcher: github)
+        }
+        #expect(error?.errorDescription?.contains("newer version") == true)
+        #expect(github.requested == [VRCatalogueUpdate.pointerURL])
     }
 
     @Test func neverReplacesAnOverrideOrADevelopersOwnCatalogue() async throws {

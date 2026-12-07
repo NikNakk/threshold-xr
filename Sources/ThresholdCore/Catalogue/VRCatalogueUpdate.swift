@@ -1,13 +1,16 @@
+import CryptoKit
 import Foundation
 
 /// Keeps the VR catalogue current without a new app version: the app can download
 /// `catalogue/catalogue.json` from the Threshold XR repository's `main` branch, where
 /// every change has been reviewed in a pull request.
 ///
-/// The download is data only. It is fetched over https from a fixed address, pinned
-/// to the commit GitHub reports, held to a size limit, and used only if it decodes as
-/// the catalogue schema with a plausible number of games; otherwise the copy the app
-/// shipped with stays in use. No identifiers are sent. Of the two copies, the one from
+/// A small pointer on GitHub Pages (`catalogue/latest.json`, published by the
+/// vr-catalogue-pages workflow) names the commit that last changed the catalogue, with
+/// the file's SHA-256 and size. Neither request uses GitHub's rate-limited API. The
+/// catalogue is downloaded at that commit from raw.githubusercontent.com and used only
+/// if its hash and size match the pointer and it decodes as the catalogue schema with a
+/// plausible number of games; otherwise the copy the app shipped with stays in use. No identifiers are sent. Of the two copies, the one from
 /// the later commit is used, so an app update with a newer catalogue is never hidden
 /// by an older download.
 ///
@@ -16,6 +19,9 @@ import Foundation
 /// the page shows.
 public enum VRCatalogueUpdate {
     public static let repository = "NikNakk/threshold-xr"
+    /// Published by .github/workflows/vr-catalogue-pages.yml.
+    public static let pointerURL = URL(string: "https://niknakk.github.io/threshold-xr/catalogue/latest.json")!
+    static let pointerSchema = "threshold-xr/vr-catalogue-pointer-1"
     public static let branch = "main"
     public static let path = "catalogue/catalogue.json"
     /// The catalogue is under 1 MB; anything far larger is not one.
@@ -95,10 +101,10 @@ public enum VRCatalogueUpdate {
             guard let http = response as? HTTPURLResponse else { throw UpdateError("GitHub did not answer.") }
             guard http.statusCode == 200 else {
                 if http.statusCode == 403 || http.statusCode == 429 {
-                    // GitHub allows 60 unauthenticated API requests an hour per network address.
-                    let reset = http.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(TimeInterval.init)
-                        .map { Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) }
-                    throw UpdateError("GitHub is limiting requests from this network\(reset.map { " until \($0)" } ?? ""). Try again then.")
+                    throw UpdateError("GitHub is limiting requests from this network. Try again later.")
+                }
+                if http.statusCode == 404, url == VRCatalogueUpdate.pointerURL {
+                    throw UpdateError("No catalogue has been published for updates yet.")
                 }
                 throw UpdateError("GitHub answered with status \(http.statusCode).")
             }
@@ -181,9 +187,8 @@ public enum VRCatalogueUpdate {
 
     // MARK: Checking
 
-    /// Asks GitHub for the latest commit that changed the catalogue on `main` and, if it
-    /// is newer than the catalogue in use, downloads that commit's copy, checks it and
-    /// keeps it. Throws, leaving everything as it was, when anything fails.
+    /// Reads the published pointer and, if it names a newer commit than the catalogue in
+    /// use, downloads that commit's copy, checks it against the pointer and keeps it. Throws, leaving everything as it was, when anything fails.
     public static func check(context: DiscoveryContext, bundle: Bundle = .main,
                              fetcher: Fetching = URLSessionFetcher(), now: Date = Date()) async throws -> Outcome {
         let inUse = source(context: context, bundle: bundle)
@@ -195,7 +200,8 @@ public enum VRCatalogueUpdate {
         default: break
         }
         var state = state(context: context)
-        let latest = try await latestVersion(fetcher: fetcher)
+        let pointer = try await latestPointer(fetcher: fetcher)
+        let latest = pointer.version
         state.checked = now
         let current = inUse?.version
         // No catalogue at all (a build without one) takes any valid download.
@@ -204,6 +210,9 @@ public enum VRCatalogueUpdate {
             return .upToDate(current ?? latest)
         }
         let data = try await fetcher.get(rawURL(commit: latest.commit), accept: "application/json")
+        guard data.count == pointer.bytes, sha256(data) == pointer.sha256 else {
+            throw UpdateError("The downloaded catalogue does not match the published one, so it was not used.")
+        }
         _ = try validate(data)
         let destination = downloadedURL(context: context)
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -221,30 +230,40 @@ public enum VRCatalogueUpdate {
         }
     }
 
-    static func commitsURL() -> URL {
-        var components = URLComponents(string: "https://api.github.com/repos/\(repository)/commits")!
-        components.queryItems = [URLQueryItem(name: "sha", value: branch),
-                                 URLQueryItem(name: "path", value: path),
-                                 URLQueryItem(name: "per_page", value: "1")]
-        return components.url!
-    }
-
     static func rawURL(commit: String) -> URL {
         URL(string: "https://raw.githubusercontent.com/\(repository)/\(commit)/\(path)")!
     }
 
-    static func latestVersion(fetcher: Fetching) async throws -> Version {
-        let data = try await fetcher.get(commitsURL(), accept: "application/vnd.github+json")
-        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-              let first = list.first,
-              let sha = first["sha"] as? String,
-              sha.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil,
-              let commit = first["commit"] as? [String: Any],
-              let committer = commit["committer"] as? [String: Any],
-              let date = committer["date"] as? String,
-              ISO8601DateFormatter().date(from: date) != nil
-        else { throw UpdateError("GitHub's answer did not name a catalogue commit.") }
-        return Version(commit: sha, date: date)
+    /// What `catalogue/latest.json` says.
+    struct Pointer {
+        var version: Version
+        var sha256: String
+        var bytes: Int
+    }
+
+    static func latestPointer(fetcher: Fetching) async throws -> Pointer {
+        let data = try await fetcher.get(pointerURL, accept: "application/json")
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              object["schema"] as? String == pointerSchema
+        else { throw UpdateError("The published catalogue pointer is not in a form this version of Threshold XR reads.") }
+        guard object["catalogue_schema"] as? String == VRCatalogue.schema else {
+            throw UpdateError("The latest catalogue needs a newer version of Threshold XR.")
+        }
+        guard object["path"] as? String == path,
+              let commit = object["commit"] as? String, matches(commit, "^[0-9a-f]{40}$"),
+              let date = object["date"] as? String, ISO8601DateFormatter().date(from: date) != nil,
+              let hash = object["sha256"] as? String, matches(hash, "^[0-9a-f]{64}$"),
+              let bytes = object["bytes"] as? Int, bytes > 0, bytes <= maxBytes
+        else { throw UpdateError("The published catalogue pointer is incomplete.") }
+        return Pointer(version: Version(commit: commit, date: date), sha256: hash, bytes: bytes)
+    }
+
+    private static func matches(_ text: String, _ pattern: String) -> Bool {
+        text.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     /// The download must be a catalogue this app reads, with a plausible number of games.
