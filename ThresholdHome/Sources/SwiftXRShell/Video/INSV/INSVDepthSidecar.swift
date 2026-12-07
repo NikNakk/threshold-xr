@@ -40,6 +40,8 @@ enum INSVDepthSidecar {
         var tearThreshold: Float?
         /// False while frames are still being added; nil in sidecars written before partial output.
         var complete: Bool?
+        /// How the per-frame scales were fitted, once `INSVScaleTrack` has run.
+        var scaleTrack: ScaleTrackSummary?
         var frames: [Frame]
 
         struct Frame: Codable, Sendable {
@@ -54,6 +56,17 @@ enum INSVDepthSidecar {
         }
 
         var isComplete: Bool { complete ?? true }
+    }
+
+    struct ScaleTrackSummary: Codable, Sendable {
+        let samples: Int
+        let sampleStride: Int
+        let gpsRows: Int
+        let gpsDownweighted: Int
+        let relativeRows: Int
+        let relativeDownweighted: Int
+        let minimumScale: Double
+        let maximumScale: Double
     }
 
     struct Block: Codable, Sendable {
@@ -147,7 +160,7 @@ enum INSVDepthSidecar {
                 valueFormat: panoramic ? scaledInverseDepth : relativeInverseRange,
                 confidenceFormat: "uint8-overlap-agreement", compression: "lzfse-per-frame", width: width, height: height,
                 videoSHA256: hashes.video, modelName: modelURL.lastPathComponent, modelSHA256: hashes.model,
-                sourceFrameStride: stride, tearThreshold: modelTearThreshold, complete: complete, frames: frames)
+                sourceFrameStride: stride, tearThreshold: modelTearThreshold, complete: complete, scaleTrack: nil, frames: frames)
         }
         func write(_ manifest: Manifest) throws {
             let encoder = JSONEncoder()
@@ -250,7 +263,7 @@ enum INSVDepthSidecar {
         return out
     }
 
-    private static func frame(_ source: INSVPlayback, at target: Double, after previous: Double) async throws -> INSVFramePair {
+    static func frame(_ source: INSVPlayback, at target: Double, after previous: Double) async throws -> INSVFramePair {
         let deadline = CACurrentMediaTime() + 15
         let tolerance = source.frameInterval * (previous.isFinite ? 0.5 : 1.1)
         while CACurrentMediaTime() < deadline {

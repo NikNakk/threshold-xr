@@ -65,6 +65,19 @@ enum INSVCommand {
                 start: start, count: allFrames ? nil : count, stride: stride, device: device)
             return
         }
+        if args[0] == "--scale-track-insv" {
+            // Fit a DA360 sidecar's metric scale to the recording's GPS; rewrites the sidecar's manifest.
+            #if canImport(DepthReprojectionCore)
+            guard (3...4).contains(args.count), let stride = args.count > 3 ? Int(args[3]) : 5, (1...1000).contains(stride) else {
+                throw INSVError.invalid("Usage: --scale-track-insv FILE SIDECAR [sample-stride]")
+            }
+            try await INSVScaleTrack.run(source: source, sidecar: URL(fileURLWithPath: args[2], isDirectory: true),
+                                         stride: stride, device: device)
+            return
+            #else
+            throw INSVError.invalid("Build Threshold Home with THRESHOLD_DEPTH_CORE_PATH to fit scale tracks")
+            #endif
+        }
         if args[0] == "--stereo-preview-insv" {
             guard (4...6).contains(args.count) else {
                 throw INSVError.invalid("Usage: --stereo-preview-insv FILE MODEL PNG [seconds] [disparity]")
