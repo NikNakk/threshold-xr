@@ -350,12 +350,38 @@
           "summary": "Performance was not good; no frame rates were recorded."
         }
       ],
-      "notes": "Installed with the Outer Wilds Mod Manager. The Wine setup and headset were not recorded.",
+      "notes": "Installed with the Outer Wilds Mod Manager. Run before NotProton was set up, in the earlier Wine setup outside macOS Steam (its exact configuration and the headset were not recorded). Not yet tried through NotProton.",
       "observed": "2026-11-22",
       "recorded": "2026-12-07",
       "route": "wine",
       "schema": "threshold-xr/vr-compatibility-1",
       "status": "vr_functional"
+    },
+    {
+      "basis": "proposed",
+      "edition": "steam",
+      "environment": {
+        "components": {
+          "loader": "OWML (Outer Wilds Mod Manager)",
+          "mod": "NomaiVR 2.10.0"
+        },
+        "xr_api": "openvr"
+      },
+      "evidence": [
+        {
+          "kind": "report",
+          "note": "2026-12-07: the earlier Wine run predates NotProton, so it needs testing through NotProton too.",
+          "ref": "maintainer"
+        }
+      ],
+      "game": "outer-wilds",
+      "id": "2026-12-07-notproton-nomaivr-proposed",
+      "implementation": "outer-wilds/nomaivr",
+      "notes": "To test: Outer Wilds is Windows-only on Steam, so through macOS Steam it runs with the NotProton compatibility tool. Compare performance with the earlier Wine run.",
+      "recorded": "2026-12-07",
+      "route": "notproton",
+      "schema": "threshold-xr/vr-compatibility-1",
+      "status": "untested"
     },
     {
       "basis": "observed",
@@ -13149,6 +13175,13 @@
         ]
       },
       "txr": [
+        {
+          "basis": "proposed",
+          "date": "2026-12-07",
+          "record": "outer-wilds/2026-12-07-notproton-nomaivr-proposed",
+          "route": "notproton",
+          "status": "untested"
+        },
         {
           "basis": "observed",
           "date": "2026-11-22",
