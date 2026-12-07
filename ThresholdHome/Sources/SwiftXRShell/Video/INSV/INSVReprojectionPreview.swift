@@ -29,7 +29,8 @@ enum INSVReprojectionPreview {
         let width = eye?.count == 2 ? eye![0] : 1024, height = eye?.count == 2 ? eye![1] : 1024
         let renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm_srgb)
         let reprojection = try INSVReprojection(device: device, destinationFormat: .bgra8Unorm_srgb,
-                                                motion: motion, atlasToBody: sidecar.atlasToBody, scale: scale, offset: offset)
+                                                motion: motion, atlasToBody: sidecar.atlasToBody, scale: scale, offset: offset,
+                                                tearThreshold: sidecar.manifest.tearThreshold)
         let output = try texture(device, width: width * 2, height: height * 3)
         guard let queue = device.makeCommandQueue(), let ingest = queue.makeCommandBuffer() else {
             throw INSVError.invalid("Could not create the preview command queue")
@@ -38,7 +39,8 @@ enum INSVReprojectionPreview {
         let orientation = simd_normalize(reprojection.physicalOrientation(at: pair.time) * yawRotation)
         let tangents = SIMD4<Float>(-1, 1, -1, 1)
         let prepared = try reprojection.prepare(pair, calibration: source.calibration, depth: depths.depth,
-                                                confidence: depths.confidence, stitchColor: true, command: ingest)
+                                                confidence: depths.confidence, inverseDepthScale: depth.inverseDepthScale ?? 1,
+                                                stitchColor: true, command: ingest)
         try await INSVDepthInference.complete(ingest)
         var prepareTimes: [Bool: [Double]] = [true: [], false: []]
         var lensPrepared = prepared
@@ -46,7 +48,8 @@ enum INSVReprojectionPreview {
             for stitch in [true, false] {
                 guard let command = queue.makeCommandBuffer() else { throw INSVError.invalid("Could not time preparation") }
                 let p = try reprojection.prepare(pair, calibration: source.calibration, depth: depths.depth,
-                                                 confidence: depths.confidence, stitchColor: stitch, command: command)
+                                                 confidence: depths.confidence, inverseDepthScale: depth.inverseDepthScale ?? 1,
+                                                 stitchColor: stitch, command: command)
                 try await INSVDepthInference.complete(command)
                 if run >= 10 { prepareTimes[stitch]!.append(gpuMS(command)) }
                 if !stitch { lensPrepared = p }

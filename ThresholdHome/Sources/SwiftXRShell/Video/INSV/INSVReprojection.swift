@@ -12,20 +12,22 @@ final class INSVReprojection {
     let engine: ReprojectionEngine
     let stitcher: INSVRenderer
     private let motion: INSVMotion
-    private let encoding: DepthEncoding
+    private let scale: Float
+    private let offset: Float
     private let overlay: MTLRenderPipelineState
 
     init(device: MTLDevice, destinationFormat: MTLPixelFormat, motion: INSVMotion, atlasToBody: simd_quatf,
-         scale: Float, offset: Float) throws {
+         scale: Float, offset: Float, tearThreshold: Float?) throws {
         self.motion = motion
         self.atlasToBody = atlasToBody
-        self.encoding = .inverseDepth(measure: .radial, scale: scale, offset: offset)
+        self.scale = scale
+        self.offset = offset
         engine = try ReprojectionEngine(device: device)
         // Sidecar depth comes from a monocular model, whose edges are ramps two or three texels wide.
         // The engine's default tear threshold (0.06, for exact depth) cuts such a ramp in several
         // places and leaves loose pieces at in-between depths, seen as fragments around near objects.
-        // 0.18 keeps the ramp whole (depth project, docs/04-results.md section 41).
-        engine.connectivityOptions.tearThreshold = 0.18
+        // Sidecars record the threshold that suits their depth; ones that predate it are all model depth.
+        engine.connectivityOptions.tearThreshold = tearThreshold ?? INSVDepthSidecar.modelTearThreshold
         // Diagnostic overrides of how ingest tears depth edges, for comparing settings on real footage.
         let environment = ProcessInfo.processInfo.environment
         if let r = environment["THRESHOLD_INSV_SNAP_RADIUS"].flatMap(Int.init) { engine.connectivityOptions.snapRadius = r }
@@ -83,8 +85,10 @@ final class INSVReprojection {
         return engine.device.makeTexture(descriptor: descriptor)!
     }()
 
+    /// `inverseDepthScale` is the sidecar frame's own scale, applied before the playback scale and offset.
     func prepare(_ pair: INSVFramePair, calibration: INSVCalibration, depth: MTLTexture, confidence: MTLTexture,
-                 stitchColor: Bool? = nil, command: MTLCommandBuffer) throws -> PreparedObservation {
+                 inverseDepthScale: Float = 1, stitchColor: Bool? = nil, command: MTLCommandBuffer) throws -> PreparedObservation {
+        let encoding = DepthEncoding.inverseDepth(measure: .radial, scale: scale * inverseDepthScale, offset: offset)
         let atlas = try (stitchColor ?? !rayOffsets) ? stitch(pair, calibration: calibration, command: command) : placeholderColor
         let basis = simd_quatf(ix: 1, iy: 0, iz: 0, r: 0)
         let uprightFromAtlas = basis * motion.mounting.inverse * atlasToBody
@@ -154,7 +158,7 @@ final class INSVReprojectionPlayback {
     private var load: Task<Void, Never>?
     private var requestedTime: Double?
     private var generation: Int?
-    private var ready: (time: Double, depth: MTLTexture, confidence: MTLTexture)?
+    private var ready: (time: Double, depth: MTLTexture, confidence: MTLTexture, scale: Float)?
     private var cached: (time: Double, prepared: PreparedObservation, command: MTLCommandBuffer)?
     private var origin: SIMD3<Float>?
 
@@ -169,15 +173,18 @@ final class INSVReprojectionPlayback {
     static func openIfRequested(source: INSVPlayback, device: MTLDevice, destinationFormat: MTLPixelFormat) async throws -> INSVReprojectionPlayback? {
         let env = ProcessInfo.processInfo.environment
         guard let path = env["THRESHOLD_INSV_DEPTH_SIDECAR"] else { return nil }
-        guard let scale = env["THRESHOLD_INSV_DEPTH_SCALE"].flatMap(Float.init), scale.isFinite, scale > 0,
-              let offset = env["THRESHOLD_INSV_DEPTH_OFFSET"].flatMap(Float.init), offset.isFinite,
-              let motion = source.motion else {
-            throw INSVError.invalid("INSV reprojection needs physical motion and an explicit inverse-depth scale and offset")
-        }
         let reader = try INSVDepthReader(directory: URL(fileURLWithPath: path, isDirectory: true))
+        // Scaled sidecars carry their own inverse-depth scale; the variables then default to no change.
+        let scaled = reader.manifest.valueFormat == INSVDepthSidecar.scaledInverseDepth
+        guard let scale = env["THRESHOLD_INSV_DEPTH_SCALE"].flatMap(Float.init) ?? (scaled ? 1 : nil), scale.isFinite, scale > 0,
+              let offset = env["THRESHOLD_INSV_DEPTH_OFFSET"].flatMap(Float.init) ?? (scaled ? 0 : nil), offset.isFinite,
+              let motion = source.motion else {
+            throw INSVError.invalid("INSV reprojection needs physical motion and, for this sidecar, an explicit inverse-depth scale and offset")
+        }
         try await reader.verifyRecording(source.metadata.url)
         let renderer = try INSVReprojection(device: device, destinationFormat: destinationFormat, motion: motion,
-                                            atlasToBody: reader.atlasToBody, scale: scale, offset: offset)
+                                            atlasToBody: reader.atlasToBody, scale: scale, offset: offset,
+                                            tearThreshold: reader.manifest.tearThreshold)
         return INSVReprojectionPlayback(renderer: renderer, reader: reader, tolerance: 0.45 * source.frameInterval)
     }
 
@@ -199,7 +206,8 @@ final class INSVReprojectionPlayback {
         }
         guard let entry = reader.nearestFrame(to: pair.time, tolerance: tolerance) else { return nil }
         if let ready, ready.time == entry.ptsSeconds {
-            let prepared = try renderer.prepare(pair, calibration: calibration, depth: ready.depth, confidence: ready.confidence, command: command)
+            let prepared = try renderer.prepare(pair, calibration: calibration, depth: ready.depth, confidence: ready.confidence,
+                                                inverseDepthScale: ready.scale, command: command)
             cached = (pair.time, prepared, command)
             if let next = reader.following(entry) { request(next, seekGeneration: seekGeneration) }
             return prepared
@@ -217,7 +225,7 @@ final class INSVReprojectionPlayback {
                 let samples = try await reader.read(entry)
                 guard !Task.isCancelled, let self, self.generation == seekGeneration else { return }
                 let loaded = try samples.textures(on: device)
-                self.ready = (entry.ptsSeconds, loaded.depth, loaded.confidence)
+                self.ready = (entry.ptsSeconds, loaded.depth, loaded.confidence, entry.inverseDepthScale ?? 1)
             } catch {
                 if !Task.isCancelled { print("[INSV] Spherical depth frame unavailable: \(error)") }
             }
