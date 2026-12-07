@@ -1,0 +1,52 @@
+{
+  "basis": "observed",
+  "edition": "steam",
+  "environment": {
+    "components": {
+      "d3d11": "DXMT (patched)",
+      "injector": "UEVR"
+    },
+    "graphics_api": "d3d11",
+    "headset": {
+      "model": "PlayStation VR2"
+    },
+    "wine": {
+      "distribution": "macos-wine-xr Steam Play runner (WoW64 runtime)"
+    },
+    "xr_api": "openxr"
+  },
+  "evidence": [
+    {
+      "kind": "document",
+      "note": "Four headset runs with UEVR, two with gaze foveation and two without; the game was playable in the headset.",
+      "public": true,
+      "ref": "docs/uevr.md#headset-runs-2026-11-16",
+      "repository": "NikNakk/macos-wine-xr"
+    }
+  ],
+  "game": "the-turing-test",
+  "id": "2026-11-16-wine-uevr",
+  "implementation": "the-turing-test/uevr",
+  "issues": [
+    {
+      "summary": "The player's arms are drawn in the left eye only (UEVR's default Native Stereo rendering).",
+      "workaround": "UEVR's Native Stereo Fix, or its Synchronized Sequential rendering method (not yet tried)."
+    },
+    {
+      "summary": "The game crashes on quit every run (access violation in TheTuringTest.exe during exit)."
+    },
+    {
+      "summary": "With gaze foveation, parts of the image stay in the warped layout."
+    },
+    {
+      "summary": "The crash on quit left the Mac's display unscaled.",
+      "workaround": "The runner now restores the display modes on exit."
+    }
+  ],
+  "notes": "Threshold XR's first UEVR game under Wine. Controllers through UEVR's bindings and frame rate were not recorded.",
+  "observed": "2026-11-16",
+  "recorded": "2026-12-07",
+  "route": "wine",
+  "schema": "threshold-xr/vr-compatibility-1",
+  "status": "vr_functional"
+}

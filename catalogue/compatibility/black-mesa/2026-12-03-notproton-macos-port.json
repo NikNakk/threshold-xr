@@ -1,0 +1,43 @@
+{
+  "basis": "observed",
+  "edition": "steam",
+  "environment": {
+    "components": {
+      "d3d9": "DXVK",
+      "vulkan": "KosmicKrisp",
+      "xr bridge": "wineopenxr"
+    },
+    "foveation": {
+      "mode": "eye-tracked",
+      "profile": "threshold-foveation 0.6 (KosmicKrisp implicit foveation)"
+    },
+    "graphics_api": "d3d9",
+    "wine": {
+      "distribution": "CrossOver (NotProton tool)",
+      "version": "26.3"
+    },
+    "xr_api": "openxr"
+  },
+  "evidence": [
+    {
+      "kind": "commit",
+      "note": "Local development checkout: Run on macOS through OpenXR (Monado, KosmicKrisp, NotProton); eye-tracked foveation verified in the headset. Setup in its docs/MACOS.md.",
+      "public": false,
+      "ref": "b699b85"
+    },
+    {
+      "kind": "report",
+      "note": "Reported on 2026-12-07: working reasonably well.",
+      "ref": "maintainer"
+    }
+  ],
+  "game": "black-mesa",
+  "id": "2026-12-03-notproton-macos-port",
+  "implementation": "black-mesa/black-mesa-vr-macos",
+  "notes": "A development build based on the upstream Black Mesa VR mod, not yet published.",
+  "observed": "2026-12-03",
+  "recorded": "2026-12-07",
+  "route": "notproton",
+  "schema": "threshold-xr/vr-compatibility-1",
+  "status": "playable"
+}

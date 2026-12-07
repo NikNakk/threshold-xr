@@ -1,0 +1,38 @@
+{
+  "basis": "observed",
+  "edition": "steam",
+  "environment": {
+    "components": {
+      "loader": "OWML (Outer Wilds Mod Manager)",
+      "mod": "NomaiVR 2.10.0"
+    },
+    "xr_api": "openvr"
+  },
+  "evidence": [
+    {
+      "kind": "report",
+      "note": "Reported on 2026-12-07: works, but performance wasn't great at the last test.",
+      "ref": "maintainer"
+    },
+    {
+      "kind": "log",
+      "note": "NomaiVR 2.10.0 loaded under Wine and patched SteamVR's renderer; the game started at 00:16 and quit at 00:27.",
+      "public": false,
+      "ref": "OWML.Log.2026-11-22T00.01.17.txt"
+    }
+  ],
+  "game": "outer-wilds",
+  "id": "2026-11-22-wine-nomaivr",
+  "implementation": "outer-wilds/nomaivr",
+  "issues": [
+    {
+      "summary": "Performance was not good; no frame rates were recorded."
+    }
+  ],
+  "notes": "Installed with the Outer Wilds Mod Manager. The Wine setup and headset were not recorded.",
+  "observed": "2026-11-22",
+  "recorded": "2026-12-07",
+  "route": "wine",
+  "schema": "threshold-xr/vr-compatibility-1",
+  "status": "vr_functional"
+}

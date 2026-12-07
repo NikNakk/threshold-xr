@@ -1,0 +1,51 @@
+{
+  "editions": [
+    {
+      "executables": [
+        {
+          "path": "TheTuringTest.exe"
+        }
+      ],
+      "id": "steam",
+      "stores": {
+        "steam": [
+          499520
+        ]
+      }
+    }
+  ],
+  "engine": {
+    "name": "Unreal Engine",
+    "version": "4"
+  },
+  "id": "the-turing-test",
+  "implementations": [
+    {
+      "description": "praydog's Unreal Engine VR injector, with a profile for this game.",
+      "editions": [
+        "steam"
+      ],
+      "id": "uevr",
+      "launch_profiles": [
+        {
+          "kind": "steam-vr-mod",
+          "note": "Threshold XR recognises UEVR set up for the game; its profile folder is TheTuringTest.",
+          "ref": "uevr"
+        }
+      ],
+      "name": "UEVR",
+      "project": {
+        "repository": "praydog/UEVR"
+      },
+      "type": "uevr",
+      "xr": {
+        "apis": [
+          "openxr",
+          "openvr"
+        ]
+      }
+    }
+  ],
+  "name": "The Turing Test",
+  "schema": "threshold-xr/vr-catalogue-game-1"
+}

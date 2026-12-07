@@ -208,6 +208,7 @@ Rules for records:
 
 - **`basis`**: `observed` means someone ran it. `inferred` and `proposed` are for configurations nobody has run yet; they never count as a result.
 - **Dates**: `recorded` is when the record was written; `observed` is when the run happened, if known.
+- **Evidence**: at least one of `document`, `run`, `log`, `issue`, `commit` or `report`. A `report` is the account of the person who ran it, for a run nobody wrote up; its `note` says who reported what, and when. Prefer a document or log where one exists, and add it alongside.
 - **Measurements**: copy numbers only from a log or document, and say where they were measured (`results.measured_where`). Do not round them or fill gaps.
 - **Other platforms**: a result on Windows or Linux is not a Threshold XR result.
 - **Launch configuration**: refer to the existing launch configuration under `launch_profile` instead of copying it:
