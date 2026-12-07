@@ -7,10 +7,7 @@
 - UEVR and other injectors
 - engine replacements
 
-It also records what Threshold XR has actually run. This first phase is data only:
-
-- The app does not read it yet.
-- Nothing in it installs a mod, downloads a binary or runs a script.
+It also records what Threshold XR has actually run. The app shows it on its VR Catalogue page (see [In the app](#in-the-app)). Nothing in it installs a mod, downloads a binary or runs a script.
 
 ## Layout
 
@@ -195,7 +192,7 @@ An override whose record has gone upstream is reported as `stale-override`.
 
 ## Recording a Threshold XR result
 
-Add `catalogue/compatibility/<game>/<id>.json` (schema `threshold-xr/vr-compatibility-1`). Name it by date and configuration, for example `2026-11-24-notproton-foveation`.
+Add `catalogue/compatibility/<game>/<id>.json` (schema `threshold-xr/vr-compatibility-1`). Name it by date and configuration, for example `2026-11-24-notproton-foveation`. The app's **Record Result** form writes these for you (see [Recording results in the app](#recording-results-in-the-app)).
 
 | Status | Meaning |
 | --- | --- |
@@ -211,6 +208,7 @@ Rules for records:
 
 - **`basis`**: `observed` means someone ran it. `inferred` and `proposed` are for configurations nobody has run yet; they never count as a result.
 - **Dates**: `recorded` is when the record was written; `observed` is when the run happened, if known.
+- **Evidence**: at least one of `document`, `run`, `log`, `issue`, `commit` or `report`. A `report` is the account of the person who ran it, for a run nobody wrote up; its `note` says who reported what, and when. Prefer a document or log where one exists, and add it alongside.
 - **Measurements**: copy numbers only from a log or document, and say where they were measured (`results.measured_where`). Do not round them or fill gaps.
 - **Other platforms**: a result on Windows or Linux is not a Threshold XR result.
 - **Launch configuration**: refer to the existing launch configuration under `launch_profile` instead of copying it:
@@ -290,10 +288,77 @@ Do not scrape web pages when a source has no stable machine-readable form. Curat
 - **Editions from the hub:** imported games get one `steam` edition. Game versions supported by a mod (for example "Outer Wilds 1.1.10 or newer") are not parsed out of free text.
 - **Threshold XR records:** they cover the games Threshold XR has run so far. Hub entries have no Threshold XR record and show as `untested`. Most Windows mods depend on DLL injection, .NET or Windows-only tools, so each one needs a NotProton or Wine run before it is any more than that.
 
-## Integrating with the app
+## In the app
 
-- **Read the catalogue:** ship `catalogue.json`, or a trimmed copy, as an app resource, and decode it in ThresholdCore next to `SteamLibrary` and `SteamVRMod`.
-- **Match installed games:** match installed Steam apps by AppID. This covers macOS Steam, NotProton prefixes and CrossOver bottles, read from `libraryfolders.vdf` and `appmanifest_*.acf` inside each prefix. Add GOG and Epic markers next.
+`scripts/make-app.zsh` copies `catalogue.json` into the app as `Contents/Resources/vr-catalogue.json`, with the hub's MIT licence, and records the commit it comes from in `vr-catalogue-version.json` (`{}` when `catalogue.json` has uncommitted changes). `THRESHOLD_VR_CATALOGUE` points a development build at another file. `VRCatalogue` (ThresholdCore) decodes only the fields the page shows and rejects any other `schema`.
+
+### Catalogue updates
+
+The page can use a newer catalogue than the app shipped with, without a new app version (`VRCatalogueUpdate`):
+
+1. The **vr-catalogue-pages** workflow (`.github/workflows/vr-catalogue-pages.yml`) runs whenever `catalogue/catalogue.json` changes on `main`. It publishes a pointer, `https://niknakk.github.io/threshold-xr/catalogue/latest.json` (`vrcat.py pointer`), naming the commit that last changed the catalogue, its date, the file's SHA-256 and size, and its schema.
+2. The app reads the pointer. If the commit is later than the catalogue in use, it downloads `catalogue.json` at that exact commit from `raw.githubusercontent.com`.
+3. The download is used only if its size and SHA-256 match the pointer, and it decodes as `threshold-xr/vr-catalogue-1` and lists at least 100 games. It is saved as `~/Library/Application Support/Threshold XR/VR Catalogue/catalogue.json`, with its commit in `catalogue-update.json`. A pointer for a newer catalogue schema is left alone: that catalogue needs a newer app.
+
+Neither request uses GitHub's API, so its limit of 60 requests an hour per network does not apply. The pointer only says where to look: the content is pinned to a reviewed commit and checked against the hash.
+
+The repository's Pages source must be set to **GitHub Actions** (Settings → Pages) once. The deploy job alone has `pages: write` and `id-token: write`; no secret is used. Until the first deploy, the app keeps its built-in catalogue. To publish without a catalogue change, run the workflow by hand.
+
+Whichever of the built-in and downloaded copies comes from the later commit is used, so updating the app never leaves an older download in place. A download that stops reading falls back to the built-in copy, as does **Use Built-in Catalogue**. A catalogue from `THRESHOLD_VR_CATALOGUE`, or a development build's catalogue with uncommitted changes, is never replaced.
+
+The page checks by itself at most once a day (**Check daily**, on by default) and quietly keeps what it has if GitHub can't be reached; **Check for Updates** reports what happened. The requests send no account, library or result data: GitHub sees only the address they come from.
+Everything on `main` has been reviewed in a pull request, and the catalogue is data the page only shows: nothing in it is run, and links are offered only when they are https. That changes if the catalogue ever drives downloads or installs (the `install` recipe below): before that, downloaded catalogues must be signed and the app must check the signature.
+
+The VR Catalogue page has two lists:
+
+- **Your games**: the games you have that the catalogue knows a route for, with how you have each (installed, in your Steam library, or from an imported list) and a filter for installed games only.
+- **All games**: every catalogue game, searchable, filtered by implementation type or to those Threshold XR has tested.
+
+Each route shows its type, XR APIs, motion controls and best Threshold XR status, with each route's result and date on hover. Its link opens the project's homepage or GitHub repository; only https links are offered.
+
+Each game shows its Steam header image, from Steam's library cache on this Mac when it has one, else from Steam's store. A game Threshold XR can start has **Show in Applications**, which opens its row there. A game in Steam's library on this Mac, installed or not, has **Show in Steam**, which opens its page in Steam's library (`steam://nav/games/details/<appid>`), the same page as Applications' Manage in Steam.
+
+### Your Steam library
+
+The page reads which games are in Steam's library on this Mac from Steam's own files, with no sign-in, Steam Web API key or export, and nothing leaves the Mac (`SteamLibrary.libraryApps`):
+
+- `appcache/librarycache/<appid>/`: Steam caches library artwork for every app its library has shown on this Mac
+- `userdata/<account>/config/localconfig.vdf`: each signed-in account's app list (`UserLocalConfigStore/Software/Valve/Steam/apps`)
+- `steamapps/appmanifest_*.acf` in every library folder: what is installed
+
+Steam's app info cache leaves out DLC, tools and soundtracks and supplies names. Steam's licence cache (`userdata/<account>/config/licensecache`) is encrypted and is not read, so this is what Steam's library has shown on this Mac rather than a list of purchases: it includes every account that has signed in here, and it may miss games Steam's library has not shown on this Mac. Opening Steam's library usually fills that in.
+
+### Recording results in the app
+
+Each route has a **Record Result** button (the pencil). The form asks for:
+
+- the route, suggested from Steam's compatibility tool for the game (NotProton), else the Mac build for built-in VR, else NotProton
+- the result, with each status's meaning
+- the day you played, and optionally the session length
+- optionally the headset and foveation mode; the headset is remembered for next time
+- problems (one per line) and notes
+
+Saving writes a `threshold-xr/vr-compatibility-1` record with `basis: observed` and `report` evidence naming the app, its version and the date, plus the macOS version and Mac model. It is saved as `~/Library/Application Support/Threshold XR/VR Catalogue/Results/<game>/<id>.json`, with an ID like `2026-12-07-notproton-black-mesa-vr-macos`. Nothing is sent anywhere.
+
+The page shows your results at once, merged with the catalogue's in the same way as the build: per route, the latest observed run wins, and one that ranks below an earlier result is marked as a regression. Routes with one of your results say **Your result**. Opening the form again for a route loads your latest result for it to update or delete; **Record a New Run Instead** starts another. A result already in the shipped catalogue (by `game/id`) is not counted twice.
+
+To add results to the catalogue:
+
+```bash
+python3 catalogue/vrcat.py import-results --dry-run
+python3 catalogue/vrcat.py import-results
+python3 catalogue/vrcat.py build
+```
+
+`import-results` reads the app's folder (or a folder you name) as data only. A file is copied into `compatibility/` only if it is JSON that passes the schema, is filed under its own game and ID, and leaves the catalogue buildable (a known game and implementation); anything else is reported and left out. It reports each file as imported, updated, unchanged or rejected, and exits 1 if any were rejected. Review the records, especially notes, before committing them in a pull request.
+
+The same files are the route to community results later: anyone can send theirs for review in a pull request, and nothing is merged unreviewed.
+
+**Import Game List…** adds games from elsewhere: a Steam library export (for an account not signed in on this Mac) or a `threshold-xr/game-library-1` list for GOG, Epic and other stores. Only store, ID and name are saved, as `~/Library/Application Support/Threshold XR/VR Catalogue/library.json`; account IDs and export times are dropped. **Forget Imported List** deletes it.
+
+## Integrating further
+
+- **Match Windows installs:** NotProton prefixes and CrossOver bottles have their own `libraryfolders.vdf` and `appmanifest_*.acf`; GOG Galaxy and Heroic keep their own install records.
 - **Show routes per game:** in Applications, show each implementation's type, XR APIs, controls and Threshold XR status. Link existing launch profiles rather than duplicating them.
-- **Report results:** let the app write a draft compatibility record (`basis: observed`) from a session recording, for a person to review and commit. A community version would need its own review queue and must never be merged unreviewed.
-- **Install declaratively:** the `install` recipe (`threshold-xr/vr-install-recipe-1`) is reserved for this, with pinned versions, SHA-256 checksums, backups and an uninstall policy. Nothing reads it yet.
+- **Report results from sessions:** prefill Record Result from a session recording (duration, frame timing measured by the runtime). Community results would need a submission path (such as an issue form a workflow turns into a draft pull request) and a review queue, and must never be merged unreviewed.
+- **Install declaratively:** the `install` recipe (`threshold-xr/vr-install-recipe-1`) is reserved for this, with pinned versions, SHA-256 checksums, backups and an uninstall policy. Nothing reads it yet. Since the app can update its catalogue from GitHub, reading it requires signed catalogues first (see [Catalogue updates](#catalogue-updates)).

@@ -62,7 +62,7 @@
     "issues": {"type": "array", "items": {"type": "object", "required": ["summary"], "additionalProperties": false, "properties": {
       "summary": {"$ref": "common.schema.json#/$defs/text"}, "workaround": {"$ref": "common.schema.json#/$defs/text"}}}},
     "evidence": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["kind", "ref"], "additionalProperties": false, "properties": {
-      "kind": {"enum": ["document", "run", "log", "issue", "commit"]},
+      "kind": {"description": "report: a person's own account of a run they did, with who and when in note.", "enum": ["document", "run", "log", "issue", "commit", "report"]},
       "ref": {"$ref": "common.schema.json#/$defs/text"},
       "repository": {"$ref": "common.schema.json#/$defs/repository"},
       "public": {"type": "boolean"},

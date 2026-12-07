@@ -6,6 +6,8 @@
   vrcat.py validate
   vrcat.py diff OLD.json [NEW.json] [--json] [--exit-code]
   vrcat.py match LIBRARY.json [--json] [--type uevr] [--status playable] ...
+  vrcat.py import-results [FOLDER] [--dry-run]
+  vrcat.py pointer OUT_DIR
 
 Run from anywhere with the system Python 3.9 or later; no packages are needed.
 See docs/vr-catalogue.md.
@@ -23,7 +25,9 @@ from vrcat.build import BuildError, build  # noqa: E402
 from vrcat.diff import diff, markdown  # noqa: E402
 from vrcat.jsonschema import SchemaStore  # noqa: E402
 from vrcat.match import FILTERS, match, text  # noqa: E402
+from vrcat.pointer import pointer  # noqa: E402
 from vrcat.refresh import refresh  # noqa: E402
+from vrcat.results import default_folder, import_results  # noqa: E402
 from vrcat.sources import SOURCES, http_from_environment  # noqa: E402
 from vrcat.store import Layout, dumps, load, write  # noqa: E402
 
@@ -109,6 +113,42 @@ def command_match(args, layout):
     return 0
 
 
+def command_import_results(args, layout):
+    folder = args.folder or default_folder()
+    if args.folder is None and not folder.exists():
+        print(f'no results recorded in the app yet ({folder})')
+        return 0
+    try:
+        report = import_results(layout, folder, dry_run=args.dry_run)
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        return 1
+    if not report:
+        print(f'no results in {folder}')
+        return 0
+    for entry in report:
+        line = f'{entry["action"]:9} {entry.get("record") or entry["file"]}'
+        if entry.get('reason'):
+            line += f' - {entry["reason"]}'
+        print(line)
+    changed = [e for e in report if e['action'] in ('imported', 'updated')]
+    if changed and not args.dry_run:
+        print('Run catalogue/vrcat.py build, then review the changes in a pull request.')
+    return 1 if any(e['action'] == 'rejected' for e in report) else 0
+
+
+def command_pointer(args, layout):
+    try:
+        value = pointer(layout)
+    except (ValueError, OSError) as error:
+        print(f'pointer: {error}', file=sys.stderr)
+        return 1
+    out = Path(args.out) / 'catalogue' / 'latest.json'
+    write(out, value)
+    print(f'wrote {out} ({value["commit"][:7]}, {value["date"]})')
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--root', type=Path, default=Layout().root, help='catalogue folder (default: this one)')
@@ -137,10 +177,17 @@ def main(argv=None) -> int:
     p.add_argument('--xr-api', dest='xr_api', action='append', choices=['openxr', 'openvr', 'oculus', 'other'])
     p.add_argument('--motion-controls', dest='motion_controls', action='append', choices=['yes', 'no', 'partial', 'unknown'])
     p.add_argument('--architecture', action='append', choices=['x86', 'x86_64', 'arm64', 'arm64ec', 'universal', 'unknown'])
+    p = commands.add_parser('import-results', help='copy results recorded in the app into compatibility/')
+    p.add_argument('folder', type=Path, nargs='?',
+                   help='the app\'s results folder (default: ~/Library/Application Support/Threshold XR/VR Catalogue/Results)')
+    p.add_argument('--dry-run', action='store_true', help='check and report without copying anything')
+    p = commands.add_parser('pointer', help='write catalogue/latest.json, the pointer the app checks, into a folder for GitHub Pages')
+    p.add_argument('out', type=Path)
     args = parser.parse_args(argv)
     layout = Layout(args.root)
     return {'refresh': command_refresh, 'build': command_build, 'validate': command_validate,
-            'diff': command_diff, 'match': command_match}[args.command](args, layout)
+            'diff': command_diff, 'match': command_match, 'import-results': command_import_results,
+            'pointer': command_pointer}[args.command](args, layout)
 
 
 if __name__ == '__main__':

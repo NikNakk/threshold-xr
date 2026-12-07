@@ -4,6 +4,49 @@
       "basis": "observed",
       "edition": "steam",
       "environment": {
+        "components": {
+          "d3d9": "DXVK",
+          "vulkan": "KosmicKrisp",
+          "xr bridge": "wineopenxr"
+        },
+        "foveation": {
+          "mode": "eye-tracked",
+          "profile": "threshold-foveation 0.6 (KosmicKrisp implicit foveation)"
+        },
+        "graphics_api": "d3d9",
+        "wine": {
+          "distribution": "CrossOver (NotProton tool)",
+          "version": "26.3"
+        },
+        "xr_api": "openxr"
+      },
+      "evidence": [
+        {
+          "kind": "commit",
+          "note": "Local development checkout: Run on macOS through OpenXR (Monado, KosmicKrisp, NotProton); eye-tracked foveation verified in the headset. Setup in its docs/MACOS.md.",
+          "public": false,
+          "ref": "b699b85"
+        },
+        {
+          "kind": "report",
+          "note": "Reported on 2026-12-07: working reasonably well.",
+          "ref": "maintainer"
+        }
+      ],
+      "game": "black-mesa",
+      "id": "2026-12-03-notproton-macos-port",
+      "implementation": "black-mesa/black-mesa-vr-macos",
+      "notes": "A development build based on the upstream Black Mesa VR mod, not yet published.",
+      "observed": "2026-12-03",
+      "recorded": "2026-12-07",
+      "route": "notproton",
+      "schema": "threshold-xr/vr-compatibility-1",
+      "status": "playable"
+    },
+    {
+      "basis": "observed",
+      "edition": "steam",
+      "environment": {
         "cpu_translation": "none",
         "graphics_api": "metal",
         "headset": {
@@ -280,6 +323,70 @@
       "basis": "observed",
       "edition": "steam",
       "environment": {
+        "components": {
+          "loader": "OWML (Outer Wilds Mod Manager)",
+          "mod": "NomaiVR 2.10.0"
+        },
+        "xr_api": "openvr"
+      },
+      "evidence": [
+        {
+          "kind": "report",
+          "note": "Reported on 2026-12-07: works, but performance wasn't great at the last test.",
+          "ref": "maintainer"
+        },
+        {
+          "kind": "log",
+          "note": "NomaiVR 2.10.0 loaded under Wine and patched SteamVR's renderer; the game started at 00:16 and quit at 00:27.",
+          "public": false,
+          "ref": "OWML.Log.2026-11-22T00.01.17.txt"
+        }
+      ],
+      "game": "outer-wilds",
+      "id": "2026-11-22-wine-nomaivr",
+      "implementation": "outer-wilds/nomaivr",
+      "issues": [
+        {
+          "summary": "Performance was not good; no frame rates were recorded."
+        }
+      ],
+      "notes": "Installed with the Outer Wilds Mod Manager. Run before NotProton was set up, in the earlier Wine setup outside macOS Steam (its exact configuration and the headset were not recorded). Not yet tried through NotProton.",
+      "observed": "2026-11-22",
+      "recorded": "2026-12-07",
+      "route": "wine",
+      "schema": "threshold-xr/vr-compatibility-1",
+      "status": "vr_functional"
+    },
+    {
+      "basis": "proposed",
+      "edition": "steam",
+      "environment": {
+        "components": {
+          "loader": "OWML (Outer Wilds Mod Manager)",
+          "mod": "NomaiVR 2.10.0"
+        },
+        "xr_api": "openvr"
+      },
+      "evidence": [
+        {
+          "kind": "report",
+          "note": "2026-12-07: the earlier Wine run predates NotProton, so it needs testing through NotProton too.",
+          "ref": "maintainer"
+        }
+      ],
+      "game": "outer-wilds",
+      "id": "2026-12-07-notproton-nomaivr-proposed",
+      "implementation": "outer-wilds/nomaivr",
+      "notes": "To test: Outer Wilds is Windows-only on Steam, so through macOS Steam it runs with the NotProton compatibility tool. Compare performance with the earlier Wine run.",
+      "recorded": "2026-12-07",
+      "route": "notproton",
+      "schema": "threshold-xr/vr-compatibility-1",
+      "status": "untested"
+    },
+    {
+      "basis": "observed",
+      "edition": "steam",
+      "environment": {
         "cpu_translation": "none",
         "graphics_api": "metal",
         "headset": {
@@ -428,6 +535,58 @@
       "route": "steam-launcher",
       "schema": "threshold-xr/vr-compatibility-1",
       "status": "launches"
+    },
+    {
+      "basis": "observed",
+      "edition": "steam",
+      "environment": {
+        "components": {
+          "d3d11": "DXMT (patched)",
+          "injector": "UEVR"
+        },
+        "graphics_api": "d3d11",
+        "headset": {
+          "model": "PlayStation VR2"
+        },
+        "wine": {
+          "distribution": "macos-wine-xr Steam Play runner (WoW64 runtime)"
+        },
+        "xr_api": "openxr"
+      },
+      "evidence": [
+        {
+          "kind": "document",
+          "note": "Four headset runs with UEVR, two with gaze foveation and two without; the game was playable in the headset.",
+          "public": true,
+          "ref": "docs/uevr.md#headset-runs-2026-11-16",
+          "repository": "NikNakk/macos-wine-xr"
+        }
+      ],
+      "game": "the-turing-test",
+      "id": "2026-11-16-wine-uevr",
+      "implementation": "the-turing-test/uevr",
+      "issues": [
+        {
+          "summary": "The player's arms are drawn in the left eye only (UEVR's default Native Stereo rendering).",
+          "workaround": "UEVR's Native Stereo Fix, or its Synchronized Sequential rendering method (not yet tried)."
+        },
+        {
+          "summary": "The game crashes on quit every run (access violation in TheTuringTest.exe during exit)."
+        },
+        {
+          "summary": "With gaze foveation, parts of the image stay in the warped layout."
+        },
+        {
+          "summary": "The crash on quit left the Mac's display unscaled.",
+          "workaround": "The runner now restores the display modes on exit."
+        }
+      ],
+      "notes": "Threshold XR's first UEVR game under Wine. Controllers through UEVR's bindings and frame rate were not recorded.",
+      "observed": "2026-11-16",
+      "recorded": "2026-12-07",
+      "route": "wine",
+      "schema": "threshold-xr/vr-compatibility-1",
+      "status": "vr_functional"
     }
   ],
   "conflicts": [
@@ -12394,6 +12553,38 @@
     {
       "editions": [
         {
+          "executables": [
+            {
+              "path": "TheTuringTest.exe"
+            }
+          ],
+          "id": "steam",
+          "stores": {
+            "steam": [
+              499520
+            ]
+          }
+        }
+      ],
+      "engine": {
+        "name": "Unreal Engine",
+        "version": "4"
+      },
+      "id": "the-turing-test",
+      "name": "The Turing Test",
+      "provenance": {
+        "editions": "curated",
+        "engine.name": "curated",
+        "engine.version": "curated",
+        "id": "curated",
+        "name": "curated",
+        "schema": "curated"
+      },
+      "schema": "threshold-xr/vr-catalogue-game-1"
+    },
+    {
+      "editions": [
+        {
           "id": "steam",
           "native_vr": "no",
           "platforms": [
@@ -12479,6 +12670,47 @@
         ],
         "motion_controls": "yes",
         "room_scale": "yes"
+      }
+    },
+    {
+      "description": "A development build of Black Mesa VR for Threshold XR: the Windows game runs under NotProton (DXVK on KosmicKrisp) and a helper submits the eyes through wineopenxr to Monado. Not published yet.",
+      "editions": [
+        "steam"
+      ],
+      "game": "black-mesa",
+      "graphics_apis": [
+        "d3d9"
+      ],
+      "id": "black-mesa/black-mesa-vr-macos",
+      "maturity": "wip",
+      "name": "Black Mesa VR for macOS (in development)",
+      "provenance": {
+        "description": "curated",
+        "editions": "curated",
+        "game": "curated",
+        "graphics_apis": "curated",
+        "id": "curated",
+        "maturity": "curated",
+        "name": "curated",
+        "type": "curated",
+        "xr.apis": "curated",
+        "xr.motion_controls": "curated"
+      },
+      "txr": [
+        {
+          "basis": "observed",
+          "date": "2026-12-03",
+          "record": "black-mesa/2026-12-03-notproton-macos-port",
+          "route": "notproton",
+          "status": "playable"
+        }
+      ],
+      "type": "dedicated_mod",
+      "xr": {
+        "apis": [
+          "openxr"
+        ],
+        "motion_controls": "yes"
       }
     },
     {
@@ -12942,6 +13174,22 @@
           "OWML"
         ]
       },
+      "txr": [
+        {
+          "basis": "proposed",
+          "date": "2026-12-07",
+          "record": "outer-wilds/2026-12-07-notproton-nomaivr-proposed",
+          "route": "notproton",
+          "status": "untested"
+        },
+        {
+          "basis": "observed",
+          "date": "2026-11-22",
+          "record": "outer-wilds/2026-11-22-wine-nomaivr",
+          "route": "wine",
+          "status": "vr_functional"
+        }
+      ],
       "type": "dedicated_mod",
       "xr": {
         "motion_controls": "yes",
@@ -31156,6 +31404,52 @@
       "type": "native",
       "xr": {
         "apis": [
+          "openvr"
+        ]
+      }
+    },
+    {
+      "description": "praydog's Unreal Engine VR injector, with a profile for this game.",
+      "editions": [
+        "steam"
+      ],
+      "game": "the-turing-test",
+      "id": "the-turing-test/uevr",
+      "launch_profiles": [
+        {
+          "kind": "steam-vr-mod",
+          "note": "Threshold XR recognises UEVR set up for the game; its profile folder is TheTuringTest.",
+          "ref": "uevr"
+        }
+      ],
+      "name": "UEVR",
+      "project": {
+        "repository": "praydog/UEVR"
+      },
+      "provenance": {
+        "description": "curated",
+        "editions": "curated",
+        "game": "curated",
+        "id": "curated",
+        "launch_profiles": "curated",
+        "name": "curated",
+        "project.repository": "curated",
+        "type": "curated",
+        "xr.apis": "curated"
+      },
+      "txr": [
+        {
+          "basis": "observed",
+          "date": "2026-11-16",
+          "record": "the-turing-test/2026-11-16-wine-uevr",
+          "route": "wine",
+          "status": "vr_functional"
+        }
+      ],
+      "type": "uevr",
+      "xr": {
+        "apis": [
+          "openxr",
           "openvr"
         ]
       }

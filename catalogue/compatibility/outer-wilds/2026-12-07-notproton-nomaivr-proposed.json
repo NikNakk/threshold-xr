@@ -1,0 +1,26 @@
+{
+  "basis": "proposed",
+  "edition": "steam",
+  "environment": {
+    "components": {
+      "loader": "OWML (Outer Wilds Mod Manager)",
+      "mod": "NomaiVR 2.10.0"
+    },
+    "xr_api": "openvr"
+  },
+  "evidence": [
+    {
+      "kind": "report",
+      "note": "2026-12-07: the earlier Wine run predates NotProton, so it needs testing through NotProton too.",
+      "ref": "maintainer"
+    }
+  ],
+  "game": "outer-wilds",
+  "id": "2026-12-07-notproton-nomaivr-proposed",
+  "implementation": "outer-wilds/nomaivr",
+  "notes": "To test: Outer Wilds is Windows-only on Steam, so through macOS Steam it runs with the NotProton compatibility tool. Compare performance with the earlier Wine run.",
+  "recorded": "2026-12-07",
+  "route": "notproton",
+  "schema": "threshold-xr/vr-compatibility-1",
+  "status": "untested"
+}

@@ -91,6 +91,18 @@ cp "$bin_path/threshold-xr-service" "$app/Contents/Helpers/"
 codesign "${sign_options[@]}" "$app/Contents/Helpers/threshold-xr-service"
 cp -R "$bin_path/ThresholdXR_ThresholdCore.bundle" "$app/Contents/Resources/"
 cp -R "$bin_path/ThresholdXR_ThresholdXRService.bundle" "$app/Contents/Resources/"
+# The VR game catalogue (catalogue/catalogue.json, built by catalogue/vrcat.py) and the
+# licence of the community list it imports from.
+cp "$repo/catalogue/catalogue.json" "$app/Contents/Resources/vr-catalogue.json"
+# Which commit the copy comes from, so the app can tell whether a catalogue it downloads
+# from GitHub is newer (VRCatalogueUpdate). A catalogue with uncommitted changes has none.
+catalogue_commit=""
+if git -C "$repo" diff --quiet HEAD -- catalogue/catalogue.json 2>/dev/null; then
+  catalogue_commit=$(git -C "$repo" log -1 --format='{"commit": "%H", "date": "%cI"}' -- catalogue/catalogue.json 2>/dev/null || true)
+fi
+[[ -n "$catalogue_commit" ]] || catalogue_commit='{}'
+print -r -- "$catalogue_commit" > "$app/Contents/Resources/vr-catalogue-version.json"
+cp "$repo/docs/third-party/PCVR-Mods-Installer-Hub-MIT.txt" "$app/Contents/Resources/"
 
 # Every standard macOS icon size from 1024px artwork
 # (Resources/AppIcon.png and ThresholdHome/Resources/AppIcon.png).

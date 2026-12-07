@@ -16,6 +16,8 @@ from vrcat.diff import diff, markdown  # noqa: E402
 from vrcat.jsonschema import SchemaStore  # noqa: E402
 from vrcat.match import match, text  # noqa: E402
 from vrcat.refresh import refresh, refresh_source  # noqa: E402
+from vrcat.pointer import pointer  # noqa: E402
+from vrcat.results import import_results  # noqa: E402
 from vrcat.sources import SOURCES, GitHubReleases, PCVRModsHub, SourceError, SteamStore  # noqa: E402
 from vrcat.store import Layout, dumps, load, write  # noqa: E402
 
@@ -501,6 +503,86 @@ class DiffTests(Catalogue):
         result = diff(old, new)
         self.assertEqual(result['compatibility']['changed'],
                          [{'id': 'outer-wilds/2026-12-01-test', 'from': 'launches', 'to': 'playable'}])
+
+
+class ImportResultsTests(Catalogue):
+    def setUp(self):
+        super().setUp()
+        self.game(curated_outer_wilds())
+        self.refreshed()
+        self.app = Path(self.temporary.name) / 'app-results'
+
+    def saved(self, value, name=None):
+        path = self.app / value['game'] / f'{name or value["id"]}.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value), encoding='utf-8')
+        return path
+
+    def test_imports_valid_results_and_reports_the_rest(self):
+        self.saved(record(id='2026-12-07-notproton-nomaivr', status='playable',
+                          evidence=[{'kind': 'report', 'ref': 'Threshold XR app'}]))
+        self.saved(record(id='2026-12-06-wrong-place'), name='2026-12-06-other-name')
+        self.saved(record(id='2026-12-05-made-up', implementation='outer-wilds/imaginary'))
+        self.saved(record(id='2026-12-04-bad', status='amazing', extra=True))
+        (self.app / 'outer-wilds' / 'not-json.json').write_text('{', encoding='utf-8')
+        report = {e['file']: e for e in import_results(self.layout, self.app)}
+        self.assertEqual(report['outer-wilds/2026-12-07-notproton-nomaivr.json']['action'], 'imported')
+        for name in ('2026-12-06-other-name', '2026-12-05-made-up', '2026-12-04-bad', 'not-json'):
+            self.assertEqual(report[f'outer-wilds/{name}.json']['action'], 'rejected', name)
+        self.assertIn('unknown implementation', report['outer-wilds/2026-12-05-made-up.json']['reason'])
+        imported = sorted(p.name for p in self.layout.compatibility.glob('*/*.json'))
+        self.assertEqual(imported, ['2026-12-07-notproton-nomaivr.json'], 'rejected results are not left behind')
+        nomai = self.implementations(self.built())['outer-wilds/nomaivr']
+        self.assertEqual(nomai['txr'][0]['status'], 'playable')
+
+    def test_importing_again_changes_nothing_and_edits_update(self):
+        value = record(id='2026-12-07-notproton-nomaivr')
+        self.saved(value)
+        import_results(self.layout, self.app)
+        self.assertEqual([e['action'] for e in import_results(self.layout, self.app)], ['unchanged'])
+        self.saved(dict(value, status='playable'))
+        self.assertEqual([e['action'] for e in import_results(self.layout, self.app, dry_run=True)], ['updated'])
+        self.assertEqual(load(self.layout.compatibility / 'outer-wilds' / '2026-12-07-notproton-nomaivr.json')['status'],
+                         'launches', 'a dry run copies nothing')
+
+    def test_the_app_and_the_catalogue_agree_on_the_record_format(self):
+        # The shape CompatibilityRecord writes, with every field the app can set.
+        value = record(id='2026-12-07-notproton-nomaivr', edition='steam', observed='2026-12-07', duration_seconds=1800,
+                       environment={'threshold_xr': {'version': '0.9 (177)'}, 'macos': 'macOS 27.2 (Build 27C5)',
+                                    'mac': 'Mac16,8', 'headset': {'model': 'Apple Vision Pro'},
+                                    'foveation': {'mode': 'eye-tracked'}},
+                       issues=[{'summary': 'Low frame rate on Timber Hearth'}], notes='Played the first loop.',
+                       evidence=[{'kind': 'report', 'ref': 'Threshold XR app', 'note': 'Recorded in Threshold XR on 2026-12-07.'}])
+        self.assertEqual(SchemaStore(self.layout.schema).validate(value, 'compatibility.schema.json'), [])
+
+
+class PointerTests(unittest.TestCase):
+    def test_pointer_names_the_commit_hash_and_size_of_the_committed_catalogue(self):
+        import hashlib
+        import subprocess
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            git = lambda *args: subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args],
+                                               check=True, capture_output=True, text=True).stdout.strip()
+            git('init', '-q')
+            layout = Layout(repo / 'catalogue')
+            write(layout.catalogue, {'schema': 'threshold-xr/vr-catalogue-1', 'games': []})
+            git('add', '.')
+            git('commit', '-q', '-m', 'catalogue')
+            catalogue_commit = git('rev-parse', 'HEAD')
+            (repo / 'README').write_text('later', encoding='utf-8')
+            git('add', '.')
+            git('commit', '-q', '-m', 'unrelated')
+            value = pointer(layout)
+            data = layout.catalogue.read_bytes()
+            self.assertEqual(value['commit'], catalogue_commit, 'the commit that last changed the catalogue')
+            self.assertEqual(value['sha256'], hashlib.sha256(data).hexdigest())
+            self.assertEqual(value['bytes'], len(data))
+            self.assertEqual(value['path'], 'catalogue/catalogue.json')
+            self.assertEqual(value['catalogue_schema'], 'threshold-xr/vr-catalogue-1')
+            write(layout.catalogue, {'schema': 'threshold-xr/vr-catalogue-1', 'games': [1]})
+            with self.assertRaisesRegex(ValueError, 'uncommitted'):
+                pointer(layout)
 
 
 class SummaryTests(unittest.TestCase):

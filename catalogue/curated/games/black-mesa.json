@@ -1,7 +1,4 @@
 {
-  "schema": "threshold-xr/vr-catalogue-game-1",
-  "id": "black-mesa",
-  "name": "Black Mesa",
   "editions": [
     {
       "id": "steam",
@@ -12,33 +9,55 @@
       }
     }
   ],
+  "engine": {
+    "name": "Source"
+  },
+  "id": "black-mesa",
   "implementations": [
     {
-      "id": "black-mesa-vr",
-      "name": "Black Mesa VR",
-      "type": "dedicated_mod",
       "editions": [
         "steam"
       ],
-      "project": {
-        "repository": "Hochgeschwindigkeitsrennfahrer/black-mesa-vr"
-      },
+      "id": "black-mesa-vr",
       "launch_profiles": [
         {
           "kind": "steam-vr-mod",
-          "ref": "blackMesaVR",
-          "note": "Threshold XR recognises the mod's d3d9.dll stand-in in the game folder."
+          "note": "Threshold XR recognises the mod's d3d9.dll stand-in in the game folder.",
+          "ref": "blackMesaVR"
         }
       ],
+      "name": "Black Mesa VR",
+      "project": {
+        "repository": "Hochgeschwindigkeitsrennfahrer/black-mesa-vr"
+      },
       "source_refs": [
         {
-          "source": "pcvr-mods-hub",
-          "key": "black-mesa"
+          "key": "black-mesa",
+          "source": "pcvr-mods-hub"
         }
-      ]
+      ],
+      "type": "dedicated_mod"
+    },
+    {
+      "description": "A development build of Black Mesa VR for Threshold XR: the Windows game runs under NotProton (DXVK on KosmicKrisp) and a helper submits the eyes through wineopenxr to Monado. Not published yet.",
+      "editions": [
+        "steam"
+      ],
+      "graphics_apis": [
+        "d3d9"
+      ],
+      "id": "black-mesa-vr-macos",
+      "maturity": "wip",
+      "name": "Black Mesa VR for macOS (in development)",
+      "type": "dedicated_mod",
+      "xr": {
+        "apis": [
+          "openxr"
+        ],
+        "motion_controls": "yes"
+      }
     }
   ],
-  "engine": {
-    "name": "Source"
-  }
+  "name": "Black Mesa",
+  "schema": "threshold-xr/vr-catalogue-game-1"
 }

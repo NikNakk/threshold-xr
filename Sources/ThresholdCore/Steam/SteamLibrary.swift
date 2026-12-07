@@ -87,7 +87,7 @@ public enum SteamLibrary {
         let errorDescription: String?
     }
 
-    private static func metadata(for apps: Set<UInt32>, in cache: URL) -> [UInt32: KeyValue] {
+    static func metadata(for apps: Set<UInt32>, in cache: URL) -> [UInt32: KeyValue] {
         func read(_ file: URL, apps: Set<UInt32>) -> [UInt32: KeyValue] {
             (try? KeyValues.appInfo(Data(contentsOf: file), apps: apps)) ?? [:]
         }
@@ -166,5 +166,50 @@ public enum SteamLibrary {
 
     static func launchEntries(_ info: KeyValue) -> [KeyValue] {
         info["config"]?["launch"]?.children.sorted { $0.key < $1.key }.map(\.value) ?? []
+    }
+}
+
+extension SteamLibrary {
+    /// An app in the Steam library on this Mac.
+    public struct LibraryApp: Sendable, Hashable {
+        public var appID: UInt32
+        public var name: String?
+    }
+
+    /// The apps in macOS Steam's library on this Mac, installed or not: those Steam has
+    /// cached library artwork for (`appcache/librarycache/<appid>`), those in each local
+    /// account's `localconfig.vdf`, and those installed. Steam's licence cache is
+    /// encrypted and is not read, so this is what Steam's library has shown here rather
+    /// than a complete list of purchases; every account that has signed in on this Mac
+    /// is included. DLC, tools and soundtracks are left out when Steam's app info cache
+    /// says what they are; apps it has no information on are kept, by ID.
+    public static func libraryApps(context: DiscoveryContext) -> [LibraryApp] {
+        let steam = root(context: context)
+        var apps = Set<UInt32>()
+        for folder in FileProbe.directoryContents(steam.appending(path: "appcache/librarycache")) {
+            if let appID = UInt32(folder.lastPathComponent) { apps.insert(appID) }
+        }
+        for user in FileProbe.directoryContents(steam.appending(path: "userdata")) {
+            let file = user.appending(path: "config/localconfig.vdf")
+            guard let text = try? String(contentsOf: file, encoding: .utf8),
+                  let store = try? KeyValues.parse(text)["UserLocalConfigStore"]
+            else { continue }
+            for key in (store["Software"]?["Valve"]?["Steam"]?["apps"]?.children ?? [:]).keys {
+                if let appID = UInt32(key) { apps.insert(appID) }
+            }
+        }
+        let installed = installedApps(steam: steam)
+        apps.formUnion(installed.keys)
+        apps.subtract(tools)
+        apps.remove(0)
+        let info = metadata(for: apps, in: steam.appending(path: "appcache"))
+        return apps.compactMap { appID -> LibraryApp? in
+            if let entry = info[appID] {
+                guard isGame(entry) else { return nil }
+                return LibraryApp(appID: appID, name: entry["common"]?["name"]?.string ?? installed[appID]?.name)
+            }
+            return LibraryApp(appID: appID, name: installed[appID]?.name)
+        }
+        .sorted { $0.appID < $1.appID }
     }
 }
