@@ -82,7 +82,7 @@
   },
   "threshold-runtime": {
     "repository": "NikNakk/threshold-runtime",
-    "base": "main",
+    "base": "foveation-source-branches",
     "artifacts": [
       {
         "platform": "macos-arm64",

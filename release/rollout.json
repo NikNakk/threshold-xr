@@ -176,5 +176,20 @@
       "html_url": "https://github.com/NikNakk/macos-wine-xr/actions/runs/43942046279",
       "event": "push"
     }
+  },
+  "threshold-runtime": {
+    "repository": "NikNakk/threshold-runtime",
+    "base": "foveation-source-branches",
+    "base_commit": "e5bdeae3f6a45e8eb4b88b513f2f3d3228a0aef7",
+    "branch": "codex/threshold-releases",
+    "commit": "cd8cdbbb34e31c7d33ab228dd2b9069aa811b0d6",
+    "url": "https://github.com/NikNakk/threshold-runtime/tree/codex/threshold-releases",
+    "ci": {
+      "html_url": "https://github.com/NikNakk/threshold-runtime/actions/runs/47792469443",
+      "status": "completed",
+      "conclusion": "success",
+      "id": 47792469443,
+      "event": "push"
+    }
   }
 }
