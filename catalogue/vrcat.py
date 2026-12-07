@@ -4,7 +4,7 @@
   vrcat.py refresh [--source NAME ...] [--allow-shrink] [--report FILE]
   vrcat.py build [--check]
   vrcat.py validate
-  vrcat.py diff OLD.json [NEW.json] [--json]
+  vrcat.py diff OLD.json [NEW.json] [--json] [--exit-code]
   vrcat.py match LIBRARY.json [--json] [--type uevr] [--status playable] ...
 
 Run from anywhere with the system Python 3.9 or later; no packages are needed.
@@ -90,6 +90,9 @@ def command_diff(args, layout):
     new = load(args.new) if args.new else load(layout.catalogue)
     result = diff(old, new)
     print(dumps(result) if args.json else markdown(result, old, new), end='')
+    if args.exit_code:
+        # Like git diff --exit-code: 1 when something substantive changed.
+        return 1 if result['meaningful'] else 0
     return 0
 
 
@@ -121,6 +124,9 @@ def main(argv=None) -> int:
     p.add_argument('old', type=Path)
     p.add_argument('new', type=Path, nargs='?')
     p.add_argument('--json', action='store_true')
+    p.add_argument('--exit-code', action='store_true',
+                   help='exit 1 when games, implementations, compatibility, unresolved records or '
+                        'conflicts changed; 0 when only revisions, releases or provenance moved')
     p = commands.add_parser('match', help='list VR routes for the games in a library export')
     p.add_argument('library', type=Path)
     p.add_argument('--catalogue', type=Path)

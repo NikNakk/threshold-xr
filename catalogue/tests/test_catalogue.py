@@ -473,6 +473,22 @@ class DiffTests(Catalogue):
         result = diff(old, new)
         self.assertFalse(result['meaningful'])
         self.assertIn('Nothing substantive changed.', markdown(result, old, new))
+        self.assertEqual(self.diff_exit_code(old, new), 0, 'the weekly workflow leaves its pull request alone')
+        del new['implementations'][0]
+        self.assertEqual(self.diff_exit_code(old, new), 1)
+
+    def diff_exit_code(self, old, new):
+        import contextlib
+        import importlib.util
+        import io
+        spec = importlib.util.spec_from_file_location('vrcat_cli', ROOT / 'vrcat.py')
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        paths = [self.layout.root / 'old.json', self.layout.root / 'new.json']
+        for path, value in zip(paths, (old, new)):
+            path.write_text(dumps(value), encoding='utf-8')
+        with contextlib.redirect_stdout(io.StringIO()):
+            return cli.main(['--root', str(self.layout.root), 'diff', *map(str, paths), '--exit-code'])
 
     def test_removed_and_status_changes(self):
         self.game(curated_outer_wilds())

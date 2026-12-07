@@ -140,11 +140,16 @@ python3 -m unittest discover -s catalogue/tests
 
 The snapshots hold no retrieval times, so a weekly run with nothing new changes no files.
 
-`build --check` fails when `catalogue.json` is not what `build` would write. The tests include the same check. `diff OLD.json` prints a Markdown summary of games, implementations, compatibility records, unresolved records and conflicts that were added, removed or changed. Release and provenance-only changes are counted separately as minor.
+`build --check` fails when `catalogue.json` is not what `build` would write. The tests include the same check. `diff OLD.json` prints a Markdown summary of games, implementations, compatibility records, unresolved records and conflicts that were added, removed or changed. Release and provenance-only changes are counted separately as minor. With `--exit-code` it exits 1 when something substantive changed and 0 when only minor changes did, like `git diff --exit-code`.
 
 ### Weekly workflow
 
-`.github/workflows/vr-catalogue.yml` runs every Monday and can also be started by hand. It refreshes, builds, tests and summarises. When anything under `catalogue/` changed, it force-pushes `automation/vr-catalogue-refresh` and opens or updates one pull request with the summary as its body.
+`.github/workflows/vr-catalogue.yml` runs every Monday and can also be started by hand. It refreshes, builds, tests and summarises. When something substantive changed, it force-pushes `automation/vr-catalogue-refresh` and opens or updates one pull request with the summary as its body. Substantive means:
+- a game or implementation was added, removed or changed outside its release, provenance, aliases, description, authors or project
+- a compatibility record was added, removed or changed status
+- an unresolved record or conflict appeared or went away
+
+A week with only new mod releases or other minor changes leaves the pull request alone; those changes are included the next time something substantive happens. The branch is rebuilt from the default branch every time, so there is only ever one pull request, it always shows everything since the last merge, and it can stay open for as long as you like. While nobody merges it, the default branch keeps the last catalogue someone reviewed.
 
 - It uses only the workflow token, with `contents: write` and `pull-requests: write`.
 - It never merges anything.
