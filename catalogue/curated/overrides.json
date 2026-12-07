@@ -2,6 +2,69 @@
   "overrides": [
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: 007 First Light R.E.A.L. VR is for 007 First Light, Steam AppID 3768760",
+      "steam_appid": 3768760,
+      "target": {
+        "key": "007-first-light-r-e-a-l-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: A.A.U. Black Site VR is for A.A.U. Black Site, Steam AppID 3607440",
+      "steam_appid": 3607440,
+      "target": {
+        "key": "a-a-u-black-site-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: A Monster's Expedition VR is for A Monster's Expedition, Steam AppID 1052990",
+      "steam_appid": 1052990,
+      "target": {
+        "key": "a-monsters-expedition-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Abiotic Factor VR is for Abiotic Factor, Steam AppID 427410",
+      "steam_appid": 427410,
+      "target": {
+        "key": "abiotic-factor-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: AC1-VR-MOD is for Assassin's Creed (2007), Steam AppID 15100",
+      "steam_appid": 15100,
+      "target": {
+        "key": "ac1-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: ACE COMBAT 8 UEVR Profile (HUD fix) is for ACE COMBAT 8, Steam AppID 2288340",
+      "steam_appid": 2288340,
+      "target": {
+        "key": "ace-combat-8-uevr-profile-hud-fix",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: ACSyndicateVR is for Assassin's Creed Syndicate, Steam AppID 368500",
+      "steam_appid": 368500,
+      "target": {
+        "key": "acsyndicatevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Agent 64: Spies Never Die VR Mod is for Agent 64: Spies Never Die",
       "steam_appid": 1574480,
       "target": {
@@ -11,10 +74,82 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: AI Limit VR is for AI LIMIT, Steam AppID 2407270",
+      "steam_appid": 2407270,
+      "target": {
+        "key": "ai-limit-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Alan Wake VR is for Alan Wake",
       "steam_appid": 108710,
       "target": {
         "key": "alan-wake-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Aliens Versus Predator VR is for Aliens Versus Predator (1999) / Aliens versus Predator Classic 2000, Steam AppID 3730",
+      "steam_appid": 3730,
+      "target": {
+        "key": "aliens-versus-predator-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Amnesia: A Machine for Pigs VR is for Amnesia: A Machine for Pigs, Steam AppID 239200",
+      "steam_appid": 239200,
+      "target": {
+        "key": "amnesia-a-machine-for-pigs-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Anger Foot VR is for Anger Foot, Steam AppID 1978590",
+      "steam_appid": 1978590,
+      "target": {
+        "key": "anger-foot-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: ANOMALITH-VR is for ANOMALITH, Steam AppID 4017880",
+      "steam_appid": 4017880,
+      "target": {
+        "key": "anomalith-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Antichamber VR is for Antichamber, Steam AppID 219890",
+      "steam_appid": 219890,
+      "target": {
+        "key": "antichamber-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Apple Crumble VR is for Apple Crumble, Steam AppID 4110770",
+      "steam_appid": 4110770,
+      "target": {
+        "key": "apple-crumble-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Arctic Drive VR is for Arctic Drive, Steam AppID 4009490",
+      "steam_appid": 4009490,
+      "target": {
+        "key": "arctic-drive-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -47,10 +182,55 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Assassin's Creed Origins VR is for Assassin's Creed Origins, Steam AppID 582160",
+      "steam_appid": 582160,
+      "target": {
+        "key": "assassins-creed-origins-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "hub-banjo-kazooie-vr",
       "reason": "Reviewed: Banjo-Kazooie VR is for Banjo-Kazooie",
       "target": {
         "key": "banjo-kazooie-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Battlefield 3 VR: The Great Destroyer is for Battlefield 3, Steam AppID 1238820",
+      "steam_appid": 1238820,
+      "target": {
+        "key": "battlefield-3-vr-the-great-destroyer",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BC2VR is for Battlefield: Bad Company 2, Steam AppID 24960",
+      "steam_appid": 24960,
+      "target": {
+        "key": "bc2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Beat-For-Speed-VR is for Beat For Speed, Steam AppID 4430260",
+      "steam_appid": 4430260,
+      "target": {
+        "key": "beat-for-speed-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Before Your Frames is for Before Your Eyes, Steam AppID 1082430",
+      "steam_appid": 1082430,
+      "target": {
+        "key": "before-your-frames",
         "source": "awesome-flat2vr"
       }
     },
@@ -87,6 +267,24 @@
       "reason": "Reviewed: BF2142VR is for Battlefield 2142",
       "target": {
         "key": "bf2142vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BF2VR Improved is for Star Wars Battlefront II (2017), Steam AppID 1237950",
+      "steam_appid": 1237950,
+      "target": {
+        "key": "bf2vr-improved",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BF4-VR is for Battlefield 4, Steam AppID 1238860",
+      "steam_appid": 1238860,
+      "target": {
+        "key": "bf4-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -146,10 +344,37 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: BL2VR Enhanced is for Borderlands 2 VR, Steam AppID 991260",
+      "steam_appid": 991260,
+      "target": {
+        "key": "bl2vr-enhanced",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "black-mesa",
       "reason": "Reviewed: Black Mesa VR is for Black Mesa",
       "target": {
         "key": "black-mesa-vr.black-mesa",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "black-mesa",
+      "reason": "Reviewed: Black Mesa VR is for Black Mesa",
+      "target": {
+        "key": "black-mesa-vr.black-mesa-blue-shift",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Black Ops VR is for Call of Duty: Black Ops (2010), Steam AppID 42700",
+      "steam_appid": 42700,
+      "target": {
+        "key": "black-ops-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -164,6 +389,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: BladeVR is for Severance: Blade of Darkness, Steam AppID 1710170",
+      "steam_appid": 1710170,
+      "target": {
+        "key": "bladevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Blood Dragon VR is for Far Cry 3 - Blood Dragon",
       "steam_appid": 233270,
       "target": {
@@ -173,10 +407,73 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Blue Estate VR is for Blue Estate, Steam AppID 305380",
+      "steam_appid": 305380,
+      "target": {
+        "key": "blue-estate-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Breakpoint-VR is for Tom Clancy's Ghost Recon Breakpoint, Steam AppID 2231380",
+      "steam_appid": 2231380,
+      "target": {
+        "key": "breakpoint-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Buckshot Roulette VR is for Buckshot Roulette, Steam AppID 2835570",
+      "steam_appid": 2835570,
+      "target": {
+        "key": "buckshot-roulette-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BunkerVR is for Amnesia: The Bunker, Steam AppID 1944430",
+      "steam_appid": 1944430,
+      "target": {
+        "key": "bunkervr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "hub-black-white-vr",
       "reason": "Reviewed: BW1-VR is for Black & White",
       "target": {
         "key": "bw1-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Call of Pripyat VR is for S.T.A.L.K.E.R.: Call of Pripyat, Steam AppID 41700",
+      "steam_appid": 41700,
+      "target": {
+        "key": "call-of-pripyat-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Center Ice Hockey VR is for Center Ice Hockey, Steam AppID 5100030",
+      "steam_appid": 5100030,
+      "target": {
+        "key": "center-ice-hockey-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Classic BF2VR Mod is for Star Wars Battlefront II (2005), Steam AppID 6060",
+      "steam_appid": 6060,
+      "target": {
+        "key": "classic-bf2vr-mod",
         "source": "awesome-flat2vr"
       }
     },
@@ -218,6 +515,60 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Cold Rails VR is for Cold Rails, Steam AppID 4334530",
+      "steam_appid": 4334530,
+      "target": {
+        "key": "cold-rails-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Control VR is for Control, Steam AppID 870780",
+      "steam_appid": 870780,
+      "target": {
+        "key": "control-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Crimson Desert VR is for Crimson Desert, Steam AppID 3321460",
+      "steam_appid": 3321460,
+      "target": {
+        "key": "crimson-desert-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Cronos: The New Dawn UEVR is for Cronos: The New Dawn, Steam AppID 2101960",
+      "steam_appid": 2101960,
+      "target": {
+        "key": "cronos-the-new-dawn-uevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Cry of Fear VR is for Cry of Fear, Steam AppID 223710",
+      "steam_appid": 223710,
+      "target": {
+        "key": "cry-of-fear-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: CupheadVR is for Cuphead, Steam AppID 268910",
+      "steam_appid": 268910,
+      "target": {
+        "key": "cupheadvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Cyberpunk 2077 VR (vrport) is for Cyberpunk 2077",
       "steam_appid": 1091500,
       "target": {
@@ -231,6 +582,15 @@
       "steam_appid": 1091500,
       "target": {
         "key": "cyberpunkvr-port",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: DarkProjectVR is for Thief Gold, Steam AppID 211600",
+      "steam_appid": 211600,
+      "target": {
+        "key": "darkprojectvr.thief-gold",
         "source": "awesome-flat2vr"
       }
     },
@@ -254,10 +614,55 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: DDV-VR is for Disney Dreamlight Valley, Steam AppID 1401590",
+      "steam_appid": 1401590,
+      "target": {
+        "key": "ddv-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "exclude": true,
       "reason": "Left out in review: Dead Space (2008) VR for Dead Space (2008)",
       "target": {
         "key": "dead-space-2008-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dead Space (2023) R.E.A.L. VR is for Dead Space (2023), Steam AppID 1693980",
+      "steam_appid": 1693980,
+      "target": {
+        "key": "dead-space-2023-r-e-a-l-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: DeadRisingVR is for Dead Rising, Steam AppID 427190",
+      "steam_appid": 427190,
+      "target": {
+        "key": "deadrisingvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Defilade VR is for Defilade, Steam AppID 5246700",
+      "steam_appid": 5246700,
+      "target": {
+        "key": "defilade-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dementium: The Ward VR is for Dementium: The Ward, Steam AppID 3909960",
+      "steam_appid": 3909960,
+      "target": {
+        "key": "dementium-the-ward-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -281,10 +686,46 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Destiny 2 VR is for Destiny 2, Steam AppID 1085660",
+      "steam_appid": 1085660,
+      "target": {
+        "key": "destiny-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Deus Ex: The Fall VR is for Deus Ex: The Fall, Steam AppID 258180",
+      "steam_appid": 258180,
+      "target": {
+        "key": "deus-ex-the-fall-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: DeusExHRVR is for Deus Ex: Human Revolution - Director's Cut",
       "steam_appid": 238010,
       "target": {
         "key": "deusexhrvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dirt Town VR is for Dirt Town, Steam AppID 5275590",
+      "steam_appid": 5275590,
+      "target": {
+        "key": "dirt-town-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dirt Town VR Mod is for Dirt Town Demo, Steam AppID 5471710",
+      "steam_appid": 5471710,
+      "target": {
+        "key": "dirt-town-vr-mod",
         "source": "awesome-flat2vr"
       }
     },
@@ -299,6 +740,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Disney Dreamlight Valley VR is for Disney Dreamlight Valley, Steam AppID 1401590",
+      "steam_appid": 1401590,
+      "target": {
+        "key": "disney-dreamlight-valley-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "doom-2016",
       "reason": "Reviewed: DOOM (2016) R.E.A.L. VR is for DOOM",
       "target": {
@@ -308,10 +758,37 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Dragon Age: Inquisition VR is for Dragon Age: Inquisition, Steam AppID 1222690",
+      "steam_appid": 1222690,
+      "target": {
+        "key": "dragon-age-inquisition-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dragon Age: The Veilguard VR is for Dragon Age: The Veilguard, Steam AppID 1845910",
+      "steam_appid": 1845910,
+      "target": {
+        "key": "dragon-age-the-veilguard-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Dragon's Dogma 2 VR (DD2VR) is for Dragon's Dogma 2",
       "steam_appid": 2054970,
       "target": {
         "key": "dragons-dogma-2-vr-dd2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: DreadmoorVR is for Dreadmoor, Steam AppID 3629430",
+      "steam_appid": 3629430,
+      "target": {
+        "key": "dreadmoorvr",
         "source": "awesome-flat2vr"
       }
     },
@@ -380,6 +857,24 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Edge of Eternity VR is for Edge of Eternity, Steam AppID 269190",
+      "steam_appid": 269190,
+      "target": {
+        "key": "edge-of-eternity-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: El Paso, Elsewhere VR is for El Paso, Elsewhere, Steam AppID 1546310",
+      "steam_appid": 1546310,
+      "target": {
+        "key": "el-paso-elsewhere-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Enshrouded VR is for Enshrouded",
       "steam_appid": 1203620,
       "target": {
@@ -393,6 +888,15 @@
       "steam_appid": 782330,
       "target": {
         "key": "eternalvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Exo One VR is for Exo One, Steam AppID 773370",
+      "steam_appid": 773370,
+      "target": {
+        "key": "exo-one-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -434,6 +938,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: FAR Changing Tides VR is for FAR: Changing Tides, Steam AppID 1570010",
+      "steam_appid": 1570010,
+      "target": {
+        "key": "far-changing-tides-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: far-cry-2-vr is for Far Cry® 2",
       "steam_appid": 19900,
       "target": {
@@ -452,10 +965,82 @@
     },
     {
       "checked": "2026-12-07",
+      "game": "far-cry",
+      "reason": "Reviewed: Far Cry VR is for Far Cry",
+      "target": {
+        "key": "far-cry-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Far Far VR is for Far Far West, Steam AppID 3124540",
+      "steam_appid": 3124540,
+      "target": {
+        "key": "far-far-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: FEAR2VR is for F.E.A.R. 2: Project Origin, Steam AppID 16450",
+      "steam_appid": 16450,
+      "target": {
+        "key": "fear2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: FFX VR is for Final Fantasy X/X-2 HD Remaster, Steam AppID 359870",
+      "steam_appid": 359870,
+      "target": {
+        "key": "ffx-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Final Fantasy XIII Trilogy VR is for Final Fantasy XIII, Steam AppID 292120",
+      "steam_appid": 292120,
+      "target": {
+        "key": "final-fantasy-xiii-trilogy-vr.final-fantasy-xiii",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Final Fantasy XIII Trilogy VR is for Final Fantasy XIII-2, Steam AppID 292140",
+      "steam_appid": 292140,
+      "target": {
+        "key": "final-fantasy-xiii-trilogy-vr.final-fantasy-xiii-2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Final Fantasy XIII Trilogy VR is for Lightning Returns: Final Fantasy XIII, Steam AppID 345350",
+      "steam_appid": 345350,
+      "target": {
+        "key": "final-fantasy-xiii-trilogy-vr.lightning-returns-final-fantasy-xiii",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: FlatOut 2 VR is for FlatOut 2",
       "steam_appid": 2990,
       "target": {
         "key": "flatout-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: FlatOut 4 VR is for FlatOut 4: Total Insanity, Steam AppID 402130",
+      "steam_appid": 402130,
+      "target": {
+        "key": "flatout-4-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -479,6 +1064,33 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Gander is for Untitled Goose Game, Steam AppID 837470",
+      "steam_appid": 837470,
+      "target": {
+        "key": "gander",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Garfield Kart 2 All You Can Drift VR is for Garfield Kart 2 - All You Can Drift, Steam AppID 3239650",
+      "steam_appid": 3239650,
+      "target": {
+        "key": "garfield-kart-2-all-you-can-drift-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Garfield Kart - Furious Racing VR is for Garfield Kart - Furious Racing, Steam AppID 1085510",
+      "steam_appid": 1085510,
+      "target": {
+        "key": "garfield-kart-furious-racing-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: GB-VR is for Ghostbusters: The Video Game Remastered",
       "steam_appid": 1449280,
       "target": {
@@ -497,6 +1109,24 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: GF2Exilium-VR is for Girls' Frontline 2: Exilium, Steam AppID 3347400",
+      "steam_appid": 3347400,
+      "target": {
+        "key": "gf2exilium-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Ghost of a Tale VR is for Ghost of a Tale, Steam AppID 417290",
+      "steam_appid": 417290,
+      "target": {
+        "key": "ghost-of-a-tale-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Ghost Recon Wildlands VR (GRW-XR) is for Tom Clancy's Ghost Recon® Wildlands",
       "steam_appid": 460930,
       "target": {
@@ -506,10 +1136,37 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: GloomhavenVR is for Gloomhaven (Digital), Steam AppID 780290",
+      "steam_appid": 780290,
+      "target": {
+        "key": "gloomhavenvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: God of War VR Mod is for God of War (2018), Steam AppID 1593500",
+      "steam_appid": 1593500,
+      "target": {
+        "key": "god-of-war-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Gothic II Gold VR is for Gothic II: Gold Edition",
       "steam_appid": 39510,
       "target": {
         "key": "gothic-ii-gold-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Gothic II VR is for Gothic II: Night of the Raven, Steam AppID 39510",
+      "steam_appid": 39510,
+      "target": {
+        "key": "gothic-ii-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -542,10 +1199,82 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Grand Theft Auto IV VR is for Grand Theft Auto IV, Steam AppID 12210",
+      "steam_appid": 12210,
+      "target": {
+        "key": "grand-theft-auto-iv-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: GRID Autosport VR is for GRID Autosport, Steam AppID 255220",
+      "steam_appid": 255220,
+      "target": {
+        "key": "grid-autosport-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Grim Dawn VR is for Grim Dawn, Steam AppID 219990",
+      "steam_appid": 219990,
+      "target": {
+        "key": "grim-dawn-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: GTA 5 VR is for Grand Theft Auto V, Steam AppID 271590",
+      "steam_appid": 271590,
+      "target": {
+        "key": "gta-5-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: GTA V VR Modpack (GTAVXR 1.0.5) for Grand Theft Auto V",
+      "target": {
+        "key": "gta-v-vr-modpack-gtavxr-1-0-5",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Guardians of the Galaxy VR (GOTGVR) is for Marvel's Guardians of the Galaxy, Steam AppID 1088850",
+      "steam_appid": 1088850,
+      "target": {
+        "key": "guardians-of-the-galaxy-vr-gotgvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Gujian3VR is for Gujian 3, Steam AppID 994280",
+      "steam_appid": 994280,
+      "target": {
+        "key": "gujian3vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: GunfireRebornVRMod is for Gunfire Reborn",
       "steam_appid": 1217060,
       "target": {
         "key": "gunfirerebornvrmod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Hail to the Rainbow VR is for Hail to the Rainbow, Steam AppID 1699230",
+      "steam_appid": 1699230,
+      "target": {
+        "key": "hail-to-the-rainbow-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -605,10 +1334,64 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Half-Life: VR Mod - Blue Shift is for Half-Life: Blue Shift, Steam AppID 130",
+      "steam_appid": 130,
+      "target": {
+        "key": "half-life-vr-mod-blue-shift",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Halo: Campaign Evolved UEVR is for Halo: Campaign Evolved, Steam AppID 2806050",
+      "steam_appid": 2806050,
+      "target": {
+        "key": "halo-campaign-evolved-uevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: HatVR is for A Hat in Time, Steam AppID 253230",
+      "steam_appid": 253230,
+      "target": {
+        "key": "hatvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "exclude": true,
       "reason": "Left out in review: HeavenVR for Neon White",
       "target": {
         "key": "heavenvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Heavy Rain VR Mod is for Heavy Rain, Steam AppID 960910",
+      "steam_appid": 960910,
+      "target": {
+        "key": "heavy-rain-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Herdling VR is for Herdling, Steam AppID 3047750",
+      "steam_appid": 3047750,
+      "target": {
+        "key": "herdling-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Hitman 2: Silent Assassin VR is for Hitman 2: Silent Assassin, Steam AppID 6850",
+      "steam_appid": 6850,
+      "target": {
+        "key": "hitman-2-silent-assassin-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -650,6 +1433,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: HOOD VR is for HOOD, Steam AppID 5165390",
+      "steam_appid": 5165390,
+      "target": {
+        "key": "hood-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: HowToFish-VRMod is for How to Fish",
       "steam_appid": 4001890,
       "target": {
@@ -677,6 +1469,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: I Know a Guy VR is for I Know a Guy: Shady Life Simulator, Steam AppID 4173620",
+      "steam_appid": 4173620,
+      "target": {
+        "key": "i-know-a-guy-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Idols of Ash VR is for Idols of Ash",
       "steam_appid": 4450800,
       "target": {
@@ -686,10 +1487,55 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: IL-2 Sturmovik: 1946 VR is for IL-2 Sturmovik: 1946, Steam AppID 15320",
+      "steam_appid": 15320,
+      "target": {
+        "key": "il-2-sturmovik-1946-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: INFRA VR is for INFRA, Steam AppID 251110",
+      "steam_appid": 251110,
+      "target": {
+        "key": "infra-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: InkVR is for Bendy and the Ink Machine",
       "steam_appid": 622650,
       "target": {
         "key": "inkvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Insanity Engine VR is for Outlast (2013), Steam AppID 238320",
+      "steam_appid": 238320,
+      "target": {
+        "key": "insanity-engine-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Iridio VR is for Iridio, Steam AppID 2587590",
+      "steam_appid": 2587590,
+      "target": {
+        "key": "iridio-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Iron Blight VR is for Iron Blight, Steam AppID 4001350",
+      "steam_appid": 4001350,
+      "target": {
+        "key": "iron-blight-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -708,6 +1554,24 @@
       "steam_appid": 6020,
       "target": {
         "key": "jkxr.star-wars-jedi-knight-jedi-academy",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Kane & Lynch 2 VR is for Kane & Lynch 2: Dog Days, Steam AppID 28000",
+      "steam_appid": 28000,
+      "target": {
+        "key": "kane-lynch-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Kane & Lynch: Dead Men VR is for Kane & Lynch: Dead Men, Steam AppID 8080",
+      "steam_appid": 8080,
+      "target": {
+        "key": "kane-lynch-dead-men-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -740,6 +1604,24 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: killer7-vr is for Killer7, Steam AppID 868520",
+      "steam_appid": 868520,
+      "target": {
+        "key": "killer7-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Kiosk-VR is for Kiosk, Steam AppID 3126330",
+      "steam_appid": 3126330,
+      "target": {
+        "key": "kiosk-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: KisakCOD VR is for Call of Duty® 4: Modern Warfare® (2007)",
       "steam_appid": 7940,
       "target": {
@@ -753,6 +1635,15 @@
       "steam_appid": 1041720,
       "target": {
         "key": "koa-rereckoning-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: KotOR VR is for Star Wars: Knights of the Old Republic, Steam AppID 32370",
+      "steam_appid": 32370,
+      "target": {
+        "key": "kotor-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -776,10 +1667,82 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Lambda1VR-PC is for Half-Life: Blue Shift, Steam AppID 130",
+      "steam_appid": 130,
+      "target": {
+        "key": "lambda1vr-pc.half-life-blue-shift",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Lambda1VR-PC is for Half-Life: Opposing Force, Steam AppID 50",
+      "steam_appid": 50,
+      "target": {
+        "key": "lambda1vr-pc.half-life-opposing-force",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: LanaVR is for Planet of Lana, Steam AppID 1608230",
+      "steam_appid": 1608230,
+      "target": {
+        "key": "lanavr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Last Breath VR is for Last Breath, Steam AppID 3873040",
+      "steam_appid": 3873040,
+      "target": {
+        "key": "last-breath-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "exclude": true,
       "reason": "Left out in review: LethalCompanyVR (LCVR) for Lethal Company",
       "target": {
         "key": "lethalcompanyvr-lcvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Lil Gator Game VR is for Lil Gator Game, Steam AppID 1586800",
+      "steam_appid": 1586800,
+      "target": {
+        "key": "lil-gator-game-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: LMD-VR is for Lonely Mountains: Downhill, Steam AppID 711540",
+      "steam_appid": 711540,
+      "target": {
+        "key": "lmd-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Lou's Lagoon VR is for Lou's Lagoon, Steam AppID 2100020",
+      "steam_appid": 2100020,
+      "target": {
+        "key": "lous-lagoon-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Mass Effect Legendary Edition VR is for Mass Effect 2 (Legendary Edition), Steam AppID 1328670",
+      "steam_appid": 1328670,
+      "target": {
+        "key": "mass-effect-legendary-edition-vr.mass-effect-2-legendary-edition",
         "source": "awesome-flat2vr"
       }
     },
@@ -812,6 +1775,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Metro Last Light Redux VR is for Metro Last Light Redux, Steam AppID 287390",
+      "steam_appid": 287390,
+      "target": {
+        "key": "metro-last-light-redux-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "hub-metroid-prime-vr",
       "reason": "Reviewed: MetroidPrimePortVR (PrimedGun v2) is for Metroid Prime",
       "target": {
@@ -839,6 +1811,15 @@
     },
     {
       "checked": "2026-12-07",
+      "game": "mirrors-edge",
+      "reason": "Reviewed: Mirror's Edge VR is for Mirror's Edge",
+      "target": {
+        "key": "mirrors-edge-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Mirror's Edge VR (MrDRKy) is for Mirror's Edge™",
       "steam_appid": 17410,
       "target": {
@@ -852,6 +1833,24 @@
       "steam_appid": 17410,
       "target": {
         "key": "mirrors-edge-vr-perpetualperspective",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: MOHAVR is for Medal of Honor: Airborne, Steam AppID 24840",
+      "steam_appid": 24840,
+      "target": {
+        "key": "mohavr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: MOLDRISE VR is for MOLDRISE, Steam AppID 4519130",
+      "steam_appid": 4519130,
+      "target": {
+        "key": "moldrise-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -875,10 +1874,55 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: MWR VR is for Call of Duty: Modern Warfare Remastered, Steam AppID 393080",
+      "steam_appid": 393080,
+      "target": {
+        "key": "mwr-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: NEO: The World Ends with You VR is for NEO: The World Ends with You, Steam AppID 1647550",
+      "steam_appid": 1647550,
+      "target": {
+        "key": "neo-the-world-ends-with-you-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: New Star GP VR is for New Star™ GP",
       "steam_appid": 2217580,
       "target": {
         "key": "new-star-gp-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: New Super Lucky's Tale VR is for New Super Lucky's Tale, Steam AppID 1038300",
+      "steam_appid": 1038300,
+      "target": {
+        "key": "new-super-luckys-tale-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: NewDarkVR is for System Shock 2, Steam AppID 238210",
+      "steam_appid": 238210,
+      "target": {
+        "key": "newdarkvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: NieRVR is for NieR:Automata, Steam AppID 524220",
+      "steam_appid": 524220,
+      "target": {
+        "key": "niervr",
         "source": "awesome-flat2vr"
       }
     },
@@ -902,6 +1946,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: NSLT-VR is for New Super Lucky's Tale, Steam AppID 1038300",
+      "steam_appid": 1038300,
+      "target": {
+        "key": "nslt-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "hub-colin-mcrae-rally-2-vr",
       "reason": "Reviewed: OpenCMR2 VR is for Colin McRae Rally 2.0",
       "target": {
@@ -915,6 +1968,42 @@
       "reason": "Reviewed: OpenMW VR is for The Elder Scrolls III: Morrowind",
       "target": {
         "key": "openmw-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: OpenTIE-VR is for Star Wars: TIE Fighter, Steam AppID 355250",
+      "steam_appid": 355250,
+      "target": {
+        "key": "opentie-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: OPERATOR VR Mod is for OPERATOR, Steam AppID 1913370",
+      "steam_appid": 1913370,
+      "target": {
+        "key": "operator-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: OptiLord MWR is for Call of Duty: Modern Warfare Remastered, Steam AppID 393080",
+      "steam_appid": 393080,
+      "target": {
+        "key": "optilord-mwr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Order Up VR is for Order Up!!, Steam AppID 4584630",
+      "steam_appid": 4584630,
+      "target": {
+        "key": "order-up-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -947,6 +2036,60 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: OZARK VR is for OZARK, Steam AppID 1130380",
+      "steam_appid": 1130380,
+      "target": {
+        "key": "ozark-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: PAC-MAN WORLD 2 Re-PAC VR is for PAC-MAN WORLD 2 Re-PAC, Steam AppID 2324290",
+      "steam_appid": 2324290,
+      "target": {
+        "key": "pac-man-world-2-re-pac-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: PainKiller VR Mod is for PainKiller, Steam AppID 39530",
+      "steam_appid": 39530,
+      "target": {
+        "key": "painkiller-vr-mod.painkiller",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: PainKiller VR Mod is for PainKiller: Battle Out of Hell, Steam AppID 39530",
+      "steam_appid": 39530,
+      "target": {
+        "key": "painkiller-vr-mod.painkiller-battle-out-of-hell",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Palworld UEVR is for Palworld, Steam AppID 1623730",
+      "steam_appid": 1623730,
+      "target": {
+        "key": "palworld-uevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: PC2VR (PlanetCoaster2VR) is for Planet Coaster 2, Steam AppID 2688950",
+      "steam_appid": 2688950,
+      "target": {
+        "key": "pc2vr-planetcoaster2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: PeakVR is for PEAK",
       "steam_appid": 3527290,
       "target": {
@@ -974,6 +2117,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Perished Truth VR is for Perished Truth, Steam AppID 4152560",
+      "steam_appid": 4152560,
+      "target": {
+        "key": "perished-truth-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Persona5Royal-VR is for Persona 5 Royal",
       "steam_appid": 1687950,
       "target": {
@@ -987,6 +2139,24 @@
       "reason": "Reviewed: Portal 2 VR Enriched is for Portal 2",
       "target": {
         "key": "portal-2-vr-enriched.portal-2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Portal 2 VR Enriched is for Portal: Alive & Kicking, Steam AppID 270470",
+      "steam_appid": 270470,
+      "target": {
+        "key": "portal-2-vr-enriched.portal-alive-kicking",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Portal Revolution VR Mod is for Portal: Revolution, Steam AppID 601360",
+      "steam_appid": 601360,
+      "target": {
+        "key": "portal-revolution-vr-mod",
         "source": "awesome-flat2vr"
       }
     },
@@ -1037,6 +2207,24 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Psychonauts VR Port is for Psychonauts, Steam AppID 3830",
+      "steam_appid": 3830,
+      "target": {
+        "key": "psychonauts-vr-port",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Q2RTX VR is for Quake II RTX, Steam AppID 1089130",
+      "steam_appid": 1089130,
+      "target": {
+        "key": "q2rtx-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Quake II VR for PCVR is for Quake II",
       "steam_appid": 2320,
       "target": {
@@ -1073,10 +2261,55 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Ratshaker VR - UEVR Mod is for RATSHAKER, Steam AppID 3290710",
+      "steam_appid": 3290710,
+      "target": {
+        "key": "ratshaker-vr-uevr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Ravenfield VR is for Ravenfield, Steam AppID 636480",
+      "steam_appid": 636480,
+      "target": {
+        "key": "ravenfield-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: RCVR is for Star Wars: Republic Commando, Steam AppID 6000",
+      "steam_appid": 6000,
+      "target": {
+        "key": "rcvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: RDRVR is for Red Dead Redemption (2024 PC port), Steam AppID 2668510",
+      "steam_appid": 2668510,
+      "target": {
+        "key": "rdrvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "exclude": true,
       "reason": "Left out in review: RDRVR Half-Life Alyx Fork for Red Dead Redemption",
       "target": {
         "key": "rdrvr-half-life-alyx-fork",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: RealRTCW XR is for RealRTCW, Steam AppID 1379630",
+      "steam_appid": 1379630,
+      "target": {
+        "key": "realrtcw-xr.realrtcw",
         "source": "awesome-flat2vr"
       }
     },
@@ -1091,10 +2324,64 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Red Dead Redemption 2 VR (RealVR) is for Red Dead Redemption 2, Steam AppID 1174180",
+      "steam_appid": 1174180,
+      "target": {
+        "key": "red-dead-redemption-2-vr-realvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Red Faction Guerrilla VR is for Red Faction Guerrilla Re-MARS-tered, Steam AppID 667720",
+      "steam_appid": 667720,
+      "target": {
+        "key": "red-faction-guerrilla-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: REFramework is for Devil May Cry 5",
       "steam_appid": 601150,
       "target": {
         "key": "reframework.devil-may-cry-5",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: REFramework is for Resident Evil 2 (2019), Steam AppID 883710",
+      "steam_appid": 883710,
+      "target": {
+        "key": "reframework.resident-evil-2-2019",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: REFramework is for Resident Evil 3 (2020), Steam AppID 952060",
+      "steam_appid": 952060,
+      "target": {
+        "key": "reframework.resident-evil-3-2020",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: REFramework is for Resident Evil 4 (2023), Steam AppID 2050650",
+      "steam_appid": 2050650,
+      "target": {
+        "key": "reframework.resident-evil-4-2023",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: REFramework is for Resident Evil 7, Steam AppID 418370",
+      "steam_appid": 418370,
+      "target": {
+        "key": "reframework.resident-evil-7",
         "source": "awesome-flat2vr"
       }
     },
@@ -1118,10 +2405,100 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Resonance of Fate VR is for Resonance of Fate 4K/HD Edition, Steam AppID 645730",
+      "steam_appid": 645730,
+      "target": {
+        "key": "resonance-of-fate-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Resonance VR is for Resonance: A Plague Tale Legacy, Steam AppID 2713000",
+      "steam_appid": 2713000,
+      "target": {
+        "key": "resonance-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Returnal UEVR is for Returnal, Steam AppID 1649240",
+      "steam_appid": 1649240,
+      "target": {
+        "key": "returnal-uevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Rift Apart VR is for Ratchet & Clank: Rift Apart, Steam AppID 1895880",
+      "steam_appid": 1895880,
+      "target": {
+        "key": "rift-apart-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: RoadCraft VR is for RoadCraft, Steam AppID 2104890",
+      "steam_appid": 2104890,
+      "target": {
+        "key": "roadcraft-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Rogue Mansion Demo VR is for Rogue Mansion (Demo), Steam AppID 3928160",
+      "steam_appid": 3928160,
+      "target": {
+        "key": "rogue-mansion-demo-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "hub-bloodrush-pcvr",
       "reason": "Reviewed: RushVR is for Until Dawn: Rush of Blood",
       "target": {
         "key": "rushvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Rustler-VR is for Rustler, Steam AppID 844260",
+      "steam_appid": 844260,
+      "target": {
+        "key": "rustler-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SA2VR is for Sonic Adventure 2, Steam AppID 213610",
+      "steam_appid": 213610,
+      "target": {
+        "key": "sa2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SAMU-VR is for A Story About My Uncle, Steam AppID 278360",
+      "steam_appid": 278360,
+      "target": {
+        "key": "samu-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SAN ANDREAS VR DEFINITIVE EDITION is for Grand Theft Auto: San Andreas - The Definitive Edition, Steam AppID 1547000",
+      "steam_appid": 1547000,
+      "target": {
+        "key": "san-andreas-vr-definitive-edition",
         "source": "awesome-flat2vr"
       }
     },
@@ -1145,6 +2522,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Serious Sam 2 VR is for Serious Sam 2, Steam AppID 204340",
+      "steam_appid": 204340,
+      "target": {
+        "key": "serious-sam-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: SF6VR is for Street Fighter™ 6",
       "steam_appid": 1364780,
       "target": {
@@ -1158,6 +2544,87 @@
       "reason": "Left out in review: ShipbreakerVR for Hardspace: Shipbreaker",
       "target": {
         "key": "shipbreakervr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SHMCD-VR is for SUPERHOT: MIND CONTROL DELETE, Steam AppID 690040",
+      "steam_appid": 690040,
+      "target": {
+        "key": "shmcd-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Shogo VR is for Shogo: Mobile Armor Division, Steam AppID 610860",
+      "steam_appid": 610860,
+      "target": {
+        "key": "shogo-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Signalis-VR is for SIGNALIS, Steam AppID 1262350",
+      "steam_appid": 1262350,
+      "target": {
+        "key": "signalis-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Silver Pines VR is for Silver Pines, Steam AppID 2333000",
+      "steam_appid": 2333000,
+      "target": {
+        "key": "silver-pines-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Silver Valley Screams VR is for Silver Valley Screams, Steam AppID 4831660",
+      "steam_appid": 4831660,
+      "target": {
+        "key": "silver-valley-screams-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SiN Gold VR is for SiN Gold, Steam AppID 1313",
+      "steam_appid": 1313,
+      "target": {
+        "key": "sin-gold-vr.sin-gold",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SiN Gold VR is for SiN: Wages of Sin, Steam AppID 1313",
+      "steam_appid": 1313,
+      "target": {
+        "key": "sin-gold-vr.sin-wages-of-sin",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SLUDGE LIFE 2 VR is for SLUDGE LIFE 2, Steam AppID 2275150",
+      "steam_appid": 2275150,
+      "target": {
+        "key": "sludge-life-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SLUDGE LIFE VR is for SLUDGE LIFE, Steam AppID 1144770",
+      "steam_appid": 1144770,
+      "target": {
+        "key": "sludge-life-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -1199,6 +2666,24 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Space Hulk: Deathwing VR is for Space Hulk: Deathwing Enhanced Edition, Steam AppID 816090",
+      "steam_appid": 816090,
+      "target": {
+        "key": "space-hulk-deathwing-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Space Marine 2 VR is for Warhammer 40,000: Space Marine 2, Steam AppID 2183900",
+      "steam_appid": 2183900,
+      "target": {
+        "key": "space-marine-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: SpecOpsTheLineVR is for Spec Ops: The Line",
       "steam_appid": 50300,
       "target": {
@@ -1221,6 +2706,15 @@
       "reason": "Left out in review: Stanley VR for The Stanley Parable: Ultra Deluxe",
       "target": {
         "key": "stanley-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Star Ocean The Divine Force VR is for Star Ocean: The Divine Force, Steam AppID 1776380",
+      "steam_appid": 1776380,
+      "target": {
+        "key": "star-ocean-the-divine-force-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -1262,10 +2756,28 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Subnautica 2 UEVR is for Subnautica 2, Steam AppID 1962700",
+      "steam_appid": 1962700,
+      "target": {
+        "key": "subnautica-2-uevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: SULFUR: Sanctum VR is for SULFUR",
       "steam_appid": 2124120,
       "target": {
         "key": "sulfur-sanctum-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Superliminal VR (SupLim-PS) is for Superliminal, Steam AppID 1049410",
+      "steam_appid": 1049410,
+      "target": {
+        "key": "superliminal-vr-suplim-ps",
         "source": "awesome-flat2vr"
       }
     },
@@ -1280,10 +2792,46 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: System Shock Remake UEVR Plugin is for System Shock (Remake), Steam AppID 482400",
+      "steam_appid": 482400,
+      "target": {
+        "key": "system-shock-remake-uevr-plugin",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Tainted Grail: The Fall of Avalon VR is for Tainted Grail: The Fall of Avalon, Steam AppID 1466060",
+      "steam_appid": 1466060,
+      "target": {
+        "key": "tainted-grail-the-fall-of-avalon-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Team Fortress 2: VR Mod is for Team Fortress 2, Steam AppID 440",
+      "steam_appid": 440,
+      "target": {
+        "key": "team-fortress-2-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Teardown VR Mod is for Teardown",
       "steam_appid": 1167630,
       "target": {
         "key": "teardown-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Tempest 4000 VR is for Tempest 4000, Steam AppID 688140",
+      "steam_appid": 688140,
+      "target": {
+        "key": "tempest-4000-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -1307,6 +2855,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: The Crimson Hunt VR is for The Crimson Hunt, Steam AppID 4485020",
+      "steam_appid": 4485020,
+      "target": {
+        "key": "the-crimson-hunt-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: The Darkness II VR is for The Darkness II",
       "steam_appid": 67370,
       "target": {
@@ -1325,6 +2882,15 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: The Evil Within VR is for The Evil Within, Steam AppID 268050",
+      "steam_appid": 268050,
+      "target": {
+        "key": "the-evil-within-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "game": "hub-house-of-the-dead-2-original-vr",
       "reason": "Reviewed: The House of the Dead 2 VR is for The House of the Dead 2",
       "target": {
@@ -1334,10 +2900,55 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: The Inquisitor VR is for The Inquisitor, Steam AppID 1880470",
+      "steam_appid": 1880470,
+      "target": {
+        "key": "the-inquisitor-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: The Planet VRafter is for The Planet Crafter, Steam AppID 1284190",
+      "steam_appid": 1284190,
+      "target": {
+        "key": "the-planet-vrafter",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: The Precinct VR is for The Precinct, Steam AppID 490110",
+      "steam_appid": 490110,
+      "target": {
+        "key": "the-precinct-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: The Witcher 3 VR is for The Witcher 3: Wild Hunt, Steam AppID 292030",
+      "steam_appid": 292030,
+      "target": {
+        "key": "the-witcher-3-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: TheCoinGameVR is for The Coin Game",
       "steam_appid": 598980,
       "target": {
         "key": "thecoingamevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: THEwill Fallout 3 VR is for Fallout 3, Steam AppID 22300",
+      "steam_appid": 22300,
+      "target": {
+        "key": "thewill-fallout-3-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -1388,10 +2999,37 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Trails of Cold Steel VR is for The Legend of Heroes: Trails of Cold Steel, Steam AppID 538680",
+      "steam_appid": 538680,
+      "target": {
+        "key": "trails-of-cold-steel-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Tsushima VR is for Ghost of Tsushima DIRECTOR'S CUT",
       "steam_appid": 2215430,
       "target": {
         "key": "tsushima-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Turbo Overkill VR Mod is for Turbo Overkill, Steam AppID 1328350",
+      "steam_appid": 1328350,
+      "target": {
+        "key": "turbo-overkill-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Turok 2: Seeds of Evil VR is for Turok 2: Seeds of Evil, Steam AppID 405830",
+      "steam_appid": 405830,
+      "target": {
+        "key": "turok-2-seeds-of-evil-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -1424,10 +3062,64 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: ue3-vr is for Enslaved: Odyssey to the West, Steam AppID 245280",
+      "steam_appid": 245280,
+      "target": {
+        "key": "ue3-vr.enslaved-odyssey-to-the-west",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: ue3-vr is for Remember Me, Steam AppID 228300",
+      "steam_appid": 228300,
+      "target": {
+        "key": "ue3-vr.remember-me",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: UmaVR is for Umamusume: Pretty Derby, Steam AppID 3224770",
+      "steam_appid": 3224770,
+      "target": {
+        "key": "umavr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Undisputed VR is for Undisputed, Steam AppID 1451190",
+      "steam_appid": 1451190,
+      "target": {
+        "key": "undisputed-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: UnturnedVR is for Unturned, Steam AppID 304930",
+      "steam_appid": 304930,
+      "target": {
+        "key": "unturnedvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: Vampire Hunters VR (VHVR) is for Vampire Hunters",
       "steam_appid": 2206270,
       "target": {
         "key": "vampire-hunters-vr-vhvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Vibelight Valley is for Disney Dreamlight Valley, Steam AppID 1401590",
+      "steam_appid": 1401590,
+      "target": {
+        "key": "vibelight-valley",
         "source": "awesome-flat2vr"
       }
     },
@@ -1446,6 +3138,15 @@
       "reason": "Reviewed: Virtua Cop 2 VR is for Virtua Cop 2",
       "target": {
         "key": "virtua-cop-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: VR: Improvements Mod / VR+ (VR Plus) Continued is for PAYDAY 2, Steam AppID 218620",
+      "steam_appid": 218620,
+      "target": {
+        "key": "vr-improvements-mod-vr-vr-plus-continued",
         "source": "awesome-flat2vr"
       }
     },
@@ -1487,10 +3188,28 @@
     },
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: WarbandVR is for Mount & Blade: Warband, Steam AppID 48700",
+      "steam_appid": 48700,
+      "target": {
+        "key": "warbandvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "Reviewed: WDVR is for Watch_Dogs™",
       "steam_appid": 243470,
       "target": {
         "key": "wdvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Where Winds Meet VR is for Where Winds Meet, Steam AppID 3564740",
+      "steam_appid": 3564740,
+      "target": {
+        "key": "where-winds-meet-vr",
         "source": "awesome-flat2vr"
       }
     },
@@ -1509,6 +3228,33 @@
       "reason": "Reviewed: Wiicompiled VR PLUS is for Mario Kart Wii",
       "target": {
         "key": "wiicompiled-vr-plus",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Withering Realms VR is for Withering Realms, Steam AppID 3441990",
+      "steam_appid": 3441990,
+      "target": {
+        "key": "withering-realms-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Wolfenstein VR is for Wolfenstein: The New Order, Steam AppID 201810",
+      "steam_appid": 201810,
+      "target": {
+        "key": "wolfenstein-vr.wolfenstein-the-new-order",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Wolfenstein VR is for Wolfenstein: The Old Blood, Steam AppID 350080",
+      "steam_appid": 350080,
+      "target": {
+        "key": "wolfenstein-vr.wolfenstein-the-old-blood",
         "source": "awesome-flat2vr"
       }
     },
@@ -1545,6 +3291,24 @@
       "steam_appid": 392160,
       "target": {
         "key": "x4vrmod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: You Are Empty: Absolute Edition VR is for You Are Empty: Absolute Edition, Steam AppID 4760480",
+      "steam_appid": 4760480,
+      "target": {
+        "key": "you-are-empty-absolute-edition-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Zorro The Chronicles VR is for Zorro The Chronicles, Steam AppID 1571460",
+      "steam_appid": 1571460,
+      "target": {
+        "key": "zorro-the-chronicles-vr",
         "source": "awesome-flat2vr"
       }
     },
