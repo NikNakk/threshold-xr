@@ -27,6 +27,7 @@ struct ApplicationsView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Start an application straight into the headset. If Threshold Home is running, it hands the headset over and takes it back when the app ends. Launched apps keep running if you quit Threshold XR.")
@@ -55,6 +56,8 @@ struct ApplicationsView: View {
             .padding(24)
             .frame(maxWidth: 960, alignment: .leading)
         }
+        .onChange(of: model.applicationToReveal, initial: true) { _, id in reveal(id, proxy: proxy) }
+        }
         .sheet(item: $importSelection) { selection in QuestAPKImportView(apk: selection.url).environment(model) }
         .sheet(item: $editor) { draft in ApplicationEditorView(draft: draft).environment(model) }
         .sheet(isPresented: $showSteamSetup) { NotProtonSetupView(context: model.context) }
@@ -78,6 +81,22 @@ struct ApplicationsView: View {
                     Label("Reload Catalog", systemImage: "arrow.clockwise")
                 }
                 .help("Read Threshold Home's application catalog again")
+            }
+        }
+    }
+
+    /// Scrolls to an application another page asked for (the VR catalogue's "Show in
+    /// Applications") and highlights it for a moment.
+    private func reveal(_ id: String?, proxy: ScrollViewProxy) {
+        guard let id, sources.contains(where: { model.applications.targets(from: $0).contains { $0.id == id } }) else { return }
+        model.applicationToReveal = nil
+        Task { @MainActor in
+            await Task.yield()
+            withAnimation { proxy.scrollTo(id, anchor: .center) }
+            model.highlightedApplication = id
+            try? await Task.sleep(for: .seconds(2))
+            if model.highlightedApplication == id {
+                withAnimation(.easeOut(duration: 0.6)) { model.highlightedApplication = nil }
             }
         }
     }
@@ -182,6 +201,7 @@ struct ApplicationsView: View {
                 if source == .shellCatalog { editManual(target.id) }
                 else { editRuntime(target) }
             }, remove: source == .framework ? { confirmRemoval(target) } : nil)
+            .id(target.id)
         }
     }
 
@@ -333,6 +353,8 @@ private struct ApplicationRow: View {
             }
         }
         .padding(10)
+        .background(Color.accentColor.opacity(model.highlightedApplication == target.id ? 0.15 : 0),
+                    in: RoundedRectangle(cornerRadius: 8))
         .task(id: target.steamAppID) {
             guard let appID = target.steamAppID else { storeInfo = nil; return }
             let context = model.context
@@ -509,44 +531,6 @@ extension LaunchIssue.Severity {
         case .blocking: .red
         case .warning: .orange
         case .info: .secondary
-        }
-    }
-}
-
-/// A Steam game's header capsule: Steam's cached copy, else the store CDN.
-private struct SteamHeaderImage: View {
-    @Environment(AppModel.self) private var model
-    let appID: UInt32
-    let fallbackSymbol: String
-    @State private var image: NSImage?
-    @State private var failed = false
-
-    private static let size = CGSize(width: 138, height: 64.5) // Steam's 460×215, scaled
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 6).fill(.quaternary)
-            if let image {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-            } else if failed {
-                Image(systemName: fallbackSymbol).font(.title2).foregroundStyle(.secondary)
-            } else {
-                ProgressView().controlSize(.small)
-            }
-        }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .accessibilityHidden(true)
-        .task(id: appID) {
-            let url = SteamStoreInfo.headerImage(appID: appID, context: model.context)
-            let data: Data?
-            if url.isFileURL {
-                data = try? Data(contentsOf: url)
-            } else {
-                let response = try? await URLSession.shared.data(from: url)
-                data = (response?.1 as? HTTPURLResponse)?.statusCode == 200 ? response?.0 : nil
-            }
-            if let data, let loaded = NSImage(data: data) { image = loaded } else { failed = true }
         }
     }
 }

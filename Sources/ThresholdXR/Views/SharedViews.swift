@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ThresholdCore
 
@@ -143,6 +144,44 @@ extension MonadoStatus {
                 ? "Not detected on USB."
                 : "Headset not found; another Sony USB device is present (adapter or controller)."
             return ("Not connected", detail, .inactive)
+        }
+    }
+}
+
+/// A Steam game's header capsule: Steam's cached copy, else the store CDN.
+struct SteamHeaderImage: View {
+    @Environment(AppModel.self) private var model
+    let appID: UInt32
+    let fallbackSymbol: String
+    @State private var image: NSImage?
+    @State private var failed = false
+
+    private static let size = CGSize(width: 138, height: 64.5) // Steam's 460×215, scaled
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6).fill(.quaternary)
+            if let image {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else if failed {
+                Image(systemName: fallbackSymbol).font(.title2).foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .accessibilityHidden(true)
+        .task(id: appID) {
+            let url = SteamStoreInfo.headerImage(appID: appID, context: model.context)
+            let data: Data?
+            if url.isFileURL {
+                data = try? Data(contentsOf: url)
+            } else {
+                let response = try? await URLSession.shared.data(from: url)
+                data = (response?.1 as? HTTPURLResponse)?.statusCode == 200 ? response?.0 : nil
+            }
+            if let data, let loaded = NSImage(data: data) { image = loaded } else { failed = true }
         }
     }
 }

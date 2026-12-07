@@ -137,7 +137,7 @@ struct SidebarDetail: View {
         case .home: HomeView(selection: $selection)
         case .applications: ApplicationsView()
         case .applicationsFrom(let source): ApplicationsView(source: source).id(source)
-        case .vrCatalogue: VRCatalogueView()
+        case .vrCatalogue: VRCatalogueView(selection: $selection)
         case .components: ComponentsView()
         case .headset: HeadsetView()
         case .settings: SettingsView()

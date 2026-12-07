@@ -188,6 +188,16 @@ final class AppModel {
     let buildCatalogue = BuildCatalogueController()
     /// The VR game catalogue page's data.
     let vrCatalogue = VRCatalogueController()
+    /// An application another page asked Applications to scroll to (a launch target id).
+    var applicationToReveal: String?
+    /// The application Applications highlights briefly after scrolling to it.
+    var highlightedApplication: String?
+
+    /// The launch target that starts this Steam game, if Applications lists it.
+    func applicationTarget(steamAppIDs: [UInt32]) -> LaunchTarget? {
+        let ids = Set(steamAppIDs)
+        return applications.targets.first { $0.steamAppID.map(ids.contains) == true }
+    }
     let steamBridgeBuild = SteamBridgeBuildController()
     var wineSetup = WineSetupController()
 

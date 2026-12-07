@@ -8,15 +8,16 @@ import UniformTypeIdentifiers
 /// project's own page.
 struct VRCatalogueView: View {
     @Environment(AppModel.self) private var model
+    @Binding var selection: SidebarItem
     @State private var search = ""
     @State private var kind: VRCatalogue.Kind?
     @State private var testedOnly = false
-    @State private var installedOnly = false
-    @State private var page: Page = .yours
+    @SceneStorage("vrCatalogueInstalledOnly") private var installedOnly = false
+    @SceneStorage("vrCataloguePage") private var page: Page = .yours
 
     /// Your games and the whole catalogue are separate views, so a catalogue game is
     /// never shown where it could be read as one of yours.
-    private enum Page: Hashable { case yours, all }
+    private enum Page: String, Hashable { case yours, all }
 
     private var controller: VRCatalogueController { model.vrCatalogue }
 
@@ -103,7 +104,8 @@ struct VRCatalogueView: View {
                                 game: match.game,
                                 implementations: match.implementations,
                                 otherEditions: match.otherEditions,
-                                ownership: ownership(match)
+                                ownership: ownership(match),
+                                links: links(match.game, match)
                             )
                         }
                     }
@@ -132,6 +134,25 @@ struct VRCatalogueView: View {
         else if match.owned.contains(where: { $0.store == "steam" }) { parts.append("Steam, from your list") }
         parts += others
         return parts.joined(separator: " · ")
+    }
+
+    /// The image and the places a game can be opened: its row in Applications when
+    /// Threshold XR can start it, and its page in Steam's library when it is there.
+    private func links(_ game: VRCatalogue.Game, _ match: VRCatalogueMatch?) -> GameLinks {
+        let library = match.map(controller.steamLibraryAppIDs) ?? []
+        let catalogueIDs = game.isResolved
+            ? game.editions.flatMap { $0.stores["steam"] ?? [] }.compactMap(UInt32.init) : []
+        let application = library.isEmpty ? nil : model.applicationTarget(steamAppIDs: library + catalogueIDs)
+        return GameLinks(
+            imageAppID: library.first ?? catalogueIDs.first,
+            application: application.map { target in {
+                model.applicationToReveal = target.id
+                selection = .applicationsFrom(target.source)
+            } },
+            steamLibrary: library.first.map { appID in {
+                if let url = URL(string: "steam://nav/games/details/\(appID)") { NSWorkspace.shared.open(url) }
+            } }
+        )
     }
 
     private func chooseList() {
@@ -183,8 +204,10 @@ struct VRCatalogueView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(browsed, id: \.game.id) { entry in
                         Divider()
+                        let match = owned[entry.game.id]
                         CatalogueGameCard(game: entry.game, implementations: entry.implementations,
-                                          otherEditions: [], ownership: owned[entry.game.id].map(ownership))
+                                          otherEditions: [], ownership: match.map(ownership),
+                                          links: links(entry.game, match))
                     }
                 }
             }
@@ -233,33 +256,67 @@ func storeTitle(_ store: String) -> String {
     }
 }
 
+/// A game's Steam image and where it can be opened.
+struct GameLinks {
+    /// The Steam app whose header image to show: Steam's cached copy, else the store's.
+    var imageAppID: UInt32?
+    /// Shows the game in Applications, when Threshold XR lists it there.
+    var application: (() -> Void)?
+    /// Opens the game's page in Steam's library, when it is in the library on this Mac.
+    var steamLibrary: (() -> Void)?
+}
+
 /// One game and its VR routes.
 private struct CatalogueGameCard: View {
     let game: VRCatalogue.Game
     let implementations: [VRCatalogue.Implementation]
     let otherEditions: [VRCatalogue.Implementation]
-    /// How the user has it, on the Your games list.
+    /// How the user has it, when they have it.
     let ownership: String?
+    let links: GameLinks
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(game.name).font(.headline)
-                if let ownership {
-                    Text(ownership).font(.caption).foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 12) {
+            if let appID = links.imageAppID {
+                SteamHeaderImage(appID: appID, fallbackSymbol: "gamecontroller")
+            } else {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6).fill(.quaternary)
+                    Image(systemName: "gamecontroller").font(.title2).foregroundStyle(.secondary)
                 }
-                if !game.isResolved {
-                    Image(systemName: "questionmark.circle")
-                        .foregroundStyle(.secondary)
-                        .help("The catalogue could not tie this entry to a store product, so it may not match your copy.")
-                        .accessibilityLabel("Store product not confirmed")
+                .frame(width: 138, height: 64.5)
+                .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(game.name).font(.headline)
+                    if let ownership {
+                        Text(ownership).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if !game.isResolved {
+                        Image(systemName: "questionmark.circle")
+                            .foregroundStyle(.secondary)
+                            .help("The catalogue could not tie this entry to a store product, so it may not match your copy.")
+                            .accessibilityLabel("Store product not confirmed")
+                    }
+                    Spacer()
+                    if let show = links.application {
+                        Button("Show in Applications", systemImage: "arrow.right.circle", action: show)
+                            .controlSize(.small)
+                            .help("Go to this game in Applications, where Threshold XR can start it")
+                    }
+                    if let open = links.steamLibrary {
+                        Button("Show in Steam", systemImage: "arrow.up.forward.app", action: open)
+                            .controlSize(.small)
+                            .help("Open this game's page in Steam's library, to install it, start it or change its properties")
+                    }
                 }
-            }
-            ForEach(implementations) { implementation in
-                CatalogueRouteRow(implementation: implementation)
-            }
-            ForEach(otherEditions) { implementation in
-                CatalogueRouteRow(implementation: implementation, otherEdition: true)
+                ForEach(implementations) { implementation in
+                    CatalogueRouteRow(implementation: implementation)
+                }
+                ForEach(otherEditions) { implementation in
+                    CatalogueRouteRow(implementation: implementation, otherEdition: true)
+                }
             }
         }
         .padding(.vertical, 10)
@@ -299,7 +356,6 @@ private struct CatalogueRouteRow: View {
                 .accessibilityLabel("Open \(implementation.name)'s project page")
             }
         }
-        .padding(.leading, 12)
         .opacity(otherEdition ? 0.6 : 1)
     }
 

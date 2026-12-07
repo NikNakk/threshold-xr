@@ -31,6 +31,11 @@ final class VRCatalogueController {
         match.owned.contains { libraryKeys.contains(OwnedGame(store: $0.store, id: $0.id)) }
     }
 
+    /// The match's Steam apps that are in Steam's library on this Mac.
+    func steamLibraryAppIDs(_ match: VRCatalogueMatch) -> [UInt32] {
+        match.owned.filter { libraryKeys.contains(OwnedGame(store: $0.store, id: $0.id)) }.compactMap { UInt32($0.id) }
+    }
+
     func load(context: DiscoveryContext) async {
         guard !isLoading else { return }
         isLoading = true

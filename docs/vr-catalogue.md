@@ -298,6 +298,8 @@ The VR Catalogue page has two lists:
 
 Each route shows its type, XR APIs, motion controls and best Threshold XR status, with each route's result and date on hover. Its link opens the project's homepage or GitHub repository; only https links are offered.
 
+Each game shows its Steam header image, from Steam's library cache on this Mac when it has one, else from Steam's store. A game Threshold XR can start has **Show in Applications**, which opens its row there. A game in Steam's library on this Mac, installed or not, has **Show in Steam**, which opens its page in Steam's library (`steam://nav/games/details/<appid>`), the same page as Applications' Manage in Steam.
+
 ### Your Steam library
 
 The page reads which games are in Steam's library on this Mac from Steam's own files, with no sign-in, Steam Web API key or export, and nothing leaves the Mac (`SteamLibrary.libraryApps`):
