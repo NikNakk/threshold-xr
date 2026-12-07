@@ -1,0 +1,52 @@
+{
+  "schema": "threshold-xr/vr-compatibility-1",
+  "id": "2026-11-14-linux-guest-15-minutes",
+  "game": "half-life-alyx",
+  "edition": "steam",
+  "implementation": "half-life-alyx/native",
+  "status": "playable",
+  "basis": "observed",
+  "recorded": "2026-11-15",
+  "observed": "2026-11-14",
+  "duration_seconds": 900,
+  "route": "linux-guest",
+  "launch_profile": {
+    "kind": "threshold-runtime-profile",
+    "ref": "alyx",
+    "repository": "NikNakk/threshold-runtime"
+  },
+  "environment": {
+    "headset": {
+      "model": "PlayStation VR2",
+      "refresh_hz": 90
+    },
+    "graphics_api": "vulkan",
+    "xr_api": "openvr",
+    "cpu_translation": "none"
+  },
+  "results": {
+    "fps_average": 84.7,
+    "frame_time_ms": {
+      "p95": 12.5,
+      "p99": 22.3
+    },
+    "reused_frames_percent": 5.8,
+    "clean_exit": true,
+    "measured_where": "After the first minute. Reused frames are headset refreshes that reused the previous frame."
+  },
+  "issues": [
+    {
+      "summary": "Fresh frames dropped to 67-80 per second for a short time after each quick load."
+    }
+  ],
+  "evidence": [
+    {
+      "repository": "NikNakk/alyx-native",
+      "public": false,
+      "kind": "document",
+      "ref": "docs/testing-status.md",
+      "note": "Run runs/headset-gaze-20261115T001135Z; a3_station_street, autosave then two quick loads."
+    }
+  ],
+  "notes": "First session with the 6 November pacing defaults on the installed service."
+}

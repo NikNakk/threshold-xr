@@ -1,0 +1,18 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "exd-extra-dimensional",
+  "name": "EXD - Extra Dimensional",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          3962020
+        ]
+      }
+    }
+  ],
+  "alt_names": [
+    "EXD – Extra Dimensional"
+  ]
+}

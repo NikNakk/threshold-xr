@@ -1,0 +1,56 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "stray",
+  "name": "Stray",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          1332010
+        ]
+      },
+      "executables": [
+        {
+          "path": "Stray.app/Contents/MacOS/Stray-Mac-Shipping",
+          "architecture": "arm64"
+        }
+      ],
+      "notes": "The macOS build is a thin arm64 Unreal Engine 4.27 executable."
+    }
+  ],
+  "implementations": [
+    {
+      "id": "threshold-native-xr",
+      "name": "Threshold Native XR",
+      "type": "generic_injector",
+      "editions": [
+        "steam"
+      ],
+      "description": "Threshold XR's library for Unreal Engine 4 Mac games: it draws the game's views for OpenXR.",
+      "project": {
+        "repository": "NikNakk/threshold-native-xr"
+      },
+      "xr": {
+        "apis": [
+          "openxr"
+        ],
+        "head_tracking": "6dof"
+      },
+      "graphics_apis": [
+        "metal"
+      ],
+      "launch_profiles": [
+        {
+          "kind": "native-xr-game",
+          "ref": "stray",
+          "repository": "NikNakk/threshold-native-xr"
+        }
+      ]
+    }
+  ],
+  "engine": {
+    "name": "Unreal Engine",
+    "version": "4.27"
+  }
+}

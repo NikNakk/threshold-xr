@@ -1,0 +1,49 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "half-life-alyx",
+  "name": "Half-Life: Alyx",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          546560
+        ]
+      },
+      "native_vr": "yes",
+      "notes": "Threshold XR runs the Linux ARM64 build Valve ships in the same Steam app (linuxsteamrtarm64) as a Linux guest."
+    }
+  ],
+  "implementations": [
+    {
+      "id": "native",
+      "name": "Built-in VR",
+      "type": "native",
+      "editions": [
+        "steam"
+      ],
+      "distribution": {
+        "kind": "built-in",
+        "steam_appid": 546560
+      },
+      "xr": {
+        "apis": [
+          "openvr"
+        ],
+        "motion_controls": "yes",
+        "head_tracking": "6dof"
+      },
+      "launch_profiles": [
+        {
+          "kind": "threshold-runtime-profile",
+          "ref": "alyx",
+          "repository": "NikNakk/threshold-runtime"
+        }
+      ],
+      "notes": "Threshold XR reaches OpenXR through xrizer and renders with Vulkan through KosmicKrisp."
+    }
+  ],
+  "engine": {
+    "name": "Source 2"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "overrides": [
+    {
+      "checked": "2026-12-07",
+      "reason": "A separate free Steam app (1908720) whose note says owning Half-Life (70) is required. Names checked against the Steam store.",
+      "steam_appid": 70,
+      "target": {
+        "key": "half-life-vr",
+        "source": "pcvr-mods-hub"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "A separate free Steam app (2177750) whose note says owning Half-Life 2: Episode One (380) is required. Names checked against the Steam store.",
+      "steam_appid": 380,
+      "target": {
+        "key": "hl2-vr-ep-one",
+        "source": "pcvr-mods-hub"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "A separate free Steam app (2177760) whose note says owning Half-Life 2: Episode Two (420) is required. Names checked against the Steam store.",
+      "steam_appid": 420,
+      "target": {
+        "key": "hl2-vr-ep-two",
+        "source": "pcvr-mods-hub"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "The mod's note says it needs GTA III files; the hub's SteamId is GTA III (12100) while OriginalGameAppIds names Vice City (12110). Names checked against the Steam store.",
+      "steam_appid": 12100,
+      "target": {
+        "key": "liberty-city-vr",
+        "source": "pcvr-mods-hub"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "A UEVR front end for many games, not a game; UEVR is described in the documentation instead.",
+      "target": {
+        "key": "uevr-deluxe",
+        "source": "pcvr-mods-hub"
+      }
+    }
+  ],
+  "schema": "threshold-xr/vr-catalogue-overrides-1"
+}

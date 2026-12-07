@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "game.schema.json",
+  "title": "A curated game, its editions and VR implementations (catalogue/curated/games/<id>.json)",
+  "type": "object",
+  "required": ["schema", "id", "name", "editions"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "threshold-xr/vr-catalogue-game-1"},
+    "id": {"$ref": "common.schema.json#/$defs/game_id"},
+    "name": {"$ref": "common.schema.json#/$defs/text"},
+    "alt_names": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/text"}, "uniqueItems": true},
+    "engine": {"type": "object", "required": ["name"], "additionalProperties": false, "properties": {
+      "name": {"$ref": "common.schema.json#/$defs/text"},
+      "version": {"$ref": "common.schema.json#/$defs/text"}
+    }},
+    "editions": {"type": "array", "minItems": 1, "items": {"$ref": "common.schema.json#/$defs/edition"}},
+    "implementations": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/implementation"}},
+    "related": {"type": "array", "items": {"type": "object", "required": ["game", "relation"], "additionalProperties": false, "properties": {
+      "game": {"$ref": "common.schema.json#/$defs/game_id"},
+      "relation": {"enum": ["separate-vr-release", "flat-version", "sequel", "expansion"]}
+    }}},
+    "references": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/reference"}},
+    "notes": {"$ref": "common.schema.json#/$defs/text"}
+  }
+}

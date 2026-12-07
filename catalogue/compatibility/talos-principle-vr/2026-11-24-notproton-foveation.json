@@ -1,0 +1,72 @@
+{
+  "schema": "threshold-xr/vr-compatibility-1",
+  "id": "2026-11-24-notproton-foveation",
+  "game": "talos-principle-vr",
+  "edition": "steam",
+  "implementation": "talos-principle-vr/native",
+  "status": "vr_functional",
+  "basis": "observed",
+  "recorded": "2026-11-24",
+  "duration_seconds": 449,
+  "route": "notproton",
+  "launch_profile": {
+    "kind": "notproton-composition",
+    "ref": "threshold-xr-bridge+threshold-xr-dxmt"
+  },
+  "environment": {
+    "headset": {
+      "model": "PlayStation VR2",
+      "refresh_hz": 90
+    },
+    "wine": {
+      "distribution": "CrossOver (NotProton tool)",
+      "version": "26.3"
+    },
+    "cpu_translation": "rosetta",
+    "graphics_api": "vulkan",
+    "xr_api": "openvr",
+    "components": {
+      "xr bridge": "threshold-wine-xr with xrizer",
+      "vulkan": "KosmicKrisp",
+      "monado": "d12d1652c",
+      "kosmickrisp": "12b86ad35e0"
+    },
+    "variables": {
+      "KK_IMPLICIT_FDM": "auto",
+      "KK_IMPLICIT_SINGLE": "1"
+    },
+    "foveation": {
+      "mode": "eye-tracked"
+    },
+    "settings": {
+      "eye_resolution": "2800x2856",
+      "msaa": 2,
+      "other": "ren_bOcclusionCulling = 0"
+    }
+  },
+  "results": {
+    "clean_exit": true
+  },
+  "issues": [
+    {
+      "summary": "World geometry flickers with 2x MSAA.",
+      "workaround": "ren_bOcclusionCulling = 0"
+    },
+    {
+      "summary": "Portals and the jammer show foveation artefacts at mid and far distance."
+    },
+    {
+      "summary": "Frame rate can fall over a run, for example from 53 to 17 fps over eight minutes; also seen without foveation."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "document",
+      "ref": "docs/talos-foveation.md",
+      "repository": "NikNakk/threshold-wine-xr",
+      "public": true,
+      "note": "State of 24 November 2026: the latest clean headset run exited normally after 449 seconds."
+    }
+  ],
+  "notes": "Main test of eye-tracked foveation for Vulkan games. The Monado and KosmicKrisp commits are the frame-boundary changes made in that session."
+}

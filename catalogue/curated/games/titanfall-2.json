@@ -1,0 +1,15 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "titanfall-2",
+  "name": "Titanfall 2",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          1237970
+        ]
+      }
+    }
+  ]
+}

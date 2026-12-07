@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "overrides.schema.json",
+  "title": "Manual corrections to imported source records (catalogue/curated/overrides.json)",
+  "type": "object",
+  "required": ["schema", "overrides"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "threshold-xr/vr-catalogue-overrides-1"},
+    "overrides": {"type": "array", "items": {
+      "type": "object",
+      "required": ["target", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {"$ref": "common.schema.json#/$defs/source_ref"},
+        "exclude": {"description": "Leave this record out of the catalogue.", "const": true},
+        "steam_appid": {"description": "The base game's AppID, settling an ambiguous or wrong match.", "$ref": "common.schema.json#/$defs/steam_appid"},
+        "game": {"description": "Attach to this catalogue game instead.", "$ref": "common.schema.json#/$defs/game_id"},
+        "set": {"description": "Implementation fields to replace, by dotted path (xr.apis, type, maturity, ...).", "type": "object"},
+        "reason": {"$ref": "common.schema.json#/$defs/text"},
+        "checked": {"$ref": "common.schema.json#/$defs/date"}
+      }
+    }}
+  }
+}

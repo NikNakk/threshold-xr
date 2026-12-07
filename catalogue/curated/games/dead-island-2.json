@@ -1,0 +1,48 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "dead-island-2",
+  "name": "Dead Island 2",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          934700
+        ]
+      },
+      "notes": "Mac build 25629748 checked; Unreal Engine 4.25.0, modified."
+    }
+  ],
+  "implementations": [
+    {
+      "id": "threshold-native-xr",
+      "name": "Threshold Native XR",
+      "type": "generic_injector",
+      "editions": [
+        "steam"
+      ],
+      "project": {
+        "repository": "NikNakk/threshold-native-xr"
+      },
+      "xr": {
+        "apis": [
+          "openxr"
+        ]
+      },
+      "graphics_apis": [
+        "metal"
+      ],
+      "launch_profiles": [
+        {
+          "kind": "native-xr-game",
+          "ref": "dead-island-2",
+          "repository": "NikNakk/threshold-native-xr"
+        }
+      ]
+    }
+  ],
+  "engine": {
+    "name": "Unreal Engine",
+    "version": "4.25"
+  }
+}

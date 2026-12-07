@@ -1,0 +1,50 @@
+{
+  "schema": "threshold-xr/vr-compatibility-1",
+  "id": "2026-12-02-native-xr",
+  "game": "stray",
+  "edition": "steam",
+  "implementation": "stray/threshold-native-xr",
+  "status": "vr_functional",
+  "basis": "observed",
+  "recorded": "2026-12-02",
+  "route": "macos-native",
+  "launch_profile": {
+    "kind": "native-xr-game",
+    "ref": "stray",
+    "repository": "NikNakk/threshold-native-xr"
+  },
+  "environment": {
+    "headset": {
+      "model": "PlayStation VR2",
+      "refresh_hz": 90
+    },
+    "cpu_translation": "none",
+    "graphics_api": "metal",
+    "xr_api": "openxr"
+  },
+  "results": {
+    "fps_range": [
+      20,
+      27
+    ],
+    "measured_where": "Outdoor area after the cats' nap, on the headset; the GPU is fully busy there."
+  },
+  "issues": [
+    {
+      "summary": "Outdoor gameplay runs at 20-27 fps on the headset.",
+      "workaround": "Turning off sun shadow cascades raised the simulator rate from 28.6 to 47.0 fps."
+    },
+    {
+      "summary": "Controllers and sound with another app in front still need a headset check."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "document",
+      "ref": "docs/uevr-macos.md#stray-shipping-baseline",
+      "repository": "NikNakk/threshold-native-xr",
+      "public": true
+    }
+  ],
+  "notes": "The run date is not recorded; the record date is when the document was last updated."
+}

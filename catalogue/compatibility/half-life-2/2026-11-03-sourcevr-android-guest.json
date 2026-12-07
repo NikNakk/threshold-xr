@@ -1,0 +1,55 @@
+{
+  "schema": "threshold-xr/vr-compatibility-1",
+  "id": "2026-11-03-sourcevr-android-guest",
+  "game": "half-life-2",
+  "edition": "steam",
+  "implementation": "half-life-2/sourcevr",
+  "status": "playable",
+  "basis": "observed",
+  "recorded": "2026-11-07",
+  "observed": "2026-11-03",
+  "duration_seconds": 135,
+  "route": "android-guest",
+  "launch_profile": {
+    "kind": "threshold-runtime-profile",
+    "ref": "sourcevr",
+    "repository": "NikNakk/threshold-runtime"
+  },
+  "environment": {
+    "headset": {
+      "model": "PlayStation VR2",
+      "refresh_hz": 90
+    },
+    "graphics_api": "opengles",
+    "xr_api": "openxr",
+    "cpu_translation": "none",
+    "components": {
+      "sourcevr": "0.1.28",
+      "gles": "Zink over Vulkan"
+    },
+    "settings": {
+      "eye_resolution": "1000x1020",
+      "render_scale": 0.5
+    }
+  },
+  "results": {
+    "fps_median": 90,
+    "controller_tracking": "yes",
+    "audio": "unknown",
+    "measured_where": "Run sourcevr-psvr2-3: 135 s of engine-owned frames."
+  },
+  "issues": [
+    {
+      "summary": "Headset checks of the colour fixes and of audio were still pending."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "document",
+      "ref": "docs/android/quest-sourcevr.md",
+      "repository": "NikNakk/threshold-runtime",
+      "public": true,
+      "note": "Status of 3 November 2026: both Sense controllers tracked; the user later verified gameplay."
+    }
+  ]
+}

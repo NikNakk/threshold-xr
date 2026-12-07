@@ -1,0 +1,15 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "metro-exodus",
+  "name": "Metro Exodus",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          412020
+        ]
+      }
+    }
+  ]
+}

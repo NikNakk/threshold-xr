@@ -1,0 +1,18 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "left-4-dead-2",
+  "name": "Left 4 Dead 2",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          550
+        ]
+      }
+    }
+  ],
+  "engine": {
+    "name": "Source"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "far-cry",
+  "name": "Far Cry",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          13520
+        ]
+      }
+    }
+  ]
+}

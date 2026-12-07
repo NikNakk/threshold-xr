@@ -1,0 +1,47 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "talos-principle-vr",
+  "name": "The Talos Principle VR",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          552440
+        ]
+      },
+      "graphics_apis": [
+        "vulkan"
+      ]
+    }
+  ],
+  "implementations": [
+    {
+      "id": "native",
+      "name": "Built-in VR",
+      "type": "native",
+      "editions": [
+        "steam"
+      ],
+      "distribution": {
+        "kind": "built-in",
+        "steam_appid": 552440
+      },
+      "xr": {
+        "apis": [
+          "openvr"
+        ]
+      },
+      "graphics_apis": [
+        "vulkan"
+      ],
+      "launch_profiles": [
+        {
+          "kind": "notproton-composition",
+          "ref": "threshold-xr-bridge+threshold-xr-dxmt",
+          "note": "NotProton with the Threshold XR plugin; xrizer carries OpenVR to the bridge."
+        }
+      ]
+    }
+  ]
+}

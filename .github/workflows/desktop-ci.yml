@@ -23,6 +23,8 @@ jobs:
         run: /usr/bin/python3 -B -m unittest discover -s Sources/ThresholdCore/Resources/PackageManager
       - name: Test archive policy
         run: /usr/bin/python3 -B -m unittest discover -s release/tests
+      - name: Test the VR catalogue
+        run: /usr/bin/python3 -B -m unittest discover -s catalogue/tests
       - name: Assemble and verify a desktop bundle
         env:
           SKIP_HOME: "1"

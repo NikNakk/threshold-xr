@@ -1,0 +1,22 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "doom-vfr",
+  "name": "DOOM VFR",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          650000
+        ]
+      }
+    }
+  ],
+  "related": [
+    {
+      "game": "doom-2016",
+      "relation": "flat-version"
+    }
+  ],
+  "notes": "A separate VR game set in DOOM (2016), not a VR version of it."
+}
