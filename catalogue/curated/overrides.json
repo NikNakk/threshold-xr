@@ -2,6 +2,1554 @@
   "overrides": [
     {
       "checked": "2026-12-07",
+      "reason": "Reviewed: Agent 64: Spies Never Die VR Mod is for Agent 64: Spies Never Die",
+      "steam_appid": 1574480,
+      "target": {
+        "key": "agent-64-spies-never-die-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Alan Wake VR is for Alan Wake",
+      "steam_appid": 108710,
+      "target": {
+        "key": "alan-wake-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Arx Libertatis VR is for Arx Fatalis",
+      "steam_appid": 1700,
+      "target": {
+        "key": "arx-libertatis-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Assassin's Creed IV: Black Flag Resynced VR is for Assassin’s Creed® IV Black Flag™",
+      "steam_appid": 242050,
+      "target": {
+        "key": "assassins-creed-iv-black-flag-resynced-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Assassin's Creed IV Black Flag VR is for Assassin’s Creed® IV Black Flag™",
+      "steam_appid": 242050,
+      "target": {
+        "key": "assassins-creed-iv-black-flag-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-banjo-kazooie-vr",
+      "reason": "Reviewed: Banjo-Kazooie VR is for Banjo-Kazooie",
+      "target": {
+        "key": "banjo-kazooie-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Bendy and the Ink Machine VR is for Bendy and the Ink Machine",
+      "steam_appid": 622650,
+      "target": {
+        "key": "bendy-and-the-ink-machine-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BendyVR is for Bendy and the Ink Machine",
+      "steam_appid": 622650,
+      "target": {
+        "key": "bendyvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Beyond: Two Souls VR Mod is for Beyond: Two Souls",
+      "steam_appid": 960990,
+      "target": {
+        "key": "beyond-two-souls-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-bf2142-vr",
+      "reason": "Reviewed: BF2142VR is for Battlefield 2142",
+      "target": {
+        "key": "bf2142vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Big Walk VR is for Big Walk",
+      "steam_appid": 1478500,
+      "target": {
+        "key": "big-walk-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BioShock Remastered VR is for BioShock™ Remastered",
+      "steam_appid": 409710,
+      "target": {
+        "key": "bioshock-remastered-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BioShock VR is for BioShock™ 2 Remastered",
+      "steam_appid": 409720,
+      "target": {
+        "key": "bioshock-vr.bioshock-2-remastered",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BioShock VR is for BioShock Infinite",
+      "steam_appid": 8870,
+      "target": {
+        "key": "bioshock-vr.bioshock-infinite",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BioShock VR is for BioShock™ Remastered",
+      "steam_appid": 409710,
+      "target": {
+        "key": "bioshock-vr.bioshock-remastered",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: BL1GOTYVR is for Borderlands Game of the Year Enhanced",
+      "steam_appid": 729040,
+      "target": {
+        "key": "bl1gotyvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "black-mesa",
+      "reason": "Reviewed: Black Mesa VR is for Black Mesa",
+      "target": {
+        "key": "black-mesa-vr.black-mesa",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-black-white-vr",
+      "reason": "Reviewed: Black & White VR is for Black & White",
+      "target": {
+        "key": "black-white-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Blood Dragon VR is for Far Cry 3 - Blood Dragon",
+      "steam_appid": 233270,
+      "target": {
+        "key": "blood-dragon-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-black-white-vr",
+      "reason": "Reviewed: BW1-VR is for Black & White",
+      "target": {
+        "key": "bw1-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Cloudpunk VRevival is for Cloudpunk",
+      "steam_appid": 746850,
+      "target": {
+        "key": "cloudpunk-vrevival",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: CloudpunkVR is for Cloudpunk",
+      "steam_appid": 746850,
+      "target": {
+        "key": "cloudpunkvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: CodiesVR is for DiRT 4",
+      "steam_appid": 421020,
+      "target": {
+        "key": "codiesvr.dirt-4",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: CodiesVR is for GRID Legends",
+      "steam_appid": 1307710,
+      "target": {
+        "key": "codiesvr.grid-legends",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Cyberpunk 2077 VR (vrport) is for Cyberpunk 2077",
+      "steam_appid": 1091500,
+      "target": {
+        "key": "cyberpunk-2077-vr-vrport",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: CyberpunkVR Port is for Cyberpunk 2077",
+      "steam_appid": 1091500,
+      "target": {
+        "key": "cyberpunkvr-port",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: DarkProjectVR is for Thief II: The Metal Age",
+      "steam_appid": 211740,
+      "target": {
+        "key": "darkprojectvr.thief-ii-the-metal-age",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: DDDAVR is for Dragon's Dogma: Dark Arisen",
+      "steam_appid": 367500,
+      "target": {
+        "key": "dddavr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: Dead Space (2008) VR for Dead Space (2008)",
+      "target": {
+        "key": "dead-space-2008-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Descent 1 & 2 VR is for Descent",
+      "steam_appid": 273570,
+      "target": {
+        "key": "descent-1-2-vr.descent",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Descent 1 & 2 VR is for Descent 2",
+      "steam_appid": 273580,
+      "target": {
+        "key": "descent-1-2-vr.descent-2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: DeusExHRVR is for Deus Ex: Human Revolution - Director's Cut",
+      "steam_appid": 238010,
+      "target": {
+        "key": "deusexhrvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dishonored 2 VR is for Dishonored 2",
+      "steam_appid": 403640,
+      "target": {
+        "key": "dishonored-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "doom-2016",
+      "reason": "Reviewed: DOOM (2016) R.E.A.L. VR is for DOOM",
+      "target": {
+        "key": "doom-2016-r-e-a-l-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dragon's Dogma 2 VR (DD2VR) is for Dragon's Dogma 2",
+      "steam_appid": 2054970,
+      "target": {
+        "key": "dragons-dogma-2-vr-dd2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: ds-vr is for Dead Space (2008)",
+      "steam_appid": 17470,
+      "target": {
+        "key": "ds-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: DS3 VR is for DARK SOULS™ III",
+      "steam_appid": 374320,
+      "target": {
+        "key": "ds3-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dungeon Keeper 2 VR (DK2VR) is for Dungeon Keeper™ 2",
+      "steam_appid": 2616460,
+      "target": {
+        "key": "dungeon-keeper-2-vr-dk2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Dying Light VR is for Dying Light",
+      "steam_appid": 239140,
+      "target": {
+        "key": "dying-light-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Echo Generation 2 VR is for Echo Generation 2",
+      "steam_appid": 1115990,
+      "target": {
+        "key": "echo-generation-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Echo Generation VR is for Echo Generation: Midnight Edition",
+      "steam_appid": 1072300,
+      "target": {
+        "key": "echo-generation-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: EDF6VR is for EARTH DEFENSE FORCE 6",
+      "steam_appid": 2291060,
+      "target": {
+        "key": "edf6vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Enshrouded VR is for Enshrouded",
+      "steam_appid": 1203620,
+      "target": {
+        "key": "enshrouded-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: EternalVR is for DOOM Eternal",
+      "steam_appid": 782330,
+      "target": {
+        "key": "eternalvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: F.E.A.R. VR is for F.E.A.R.",
+      "steam_appid": 21090,
+      "target": {
+        "key": "f-e-a-r-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: F.E.A.R. VR Mod: Extraction Point & Perseus Mandate is for F.E.A.R.",
+      "steam_appid": 21090,
+      "target": {
+        "key": "f-e-a-r-vr-mod-extraction-point-perseus-mandate.f-e-a-r",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: F.E.A.R. VR Mod: Extraction Point & Perseus Mandate is for F.E.A.R. Extraction Point",
+      "steam_appid": 21110,
+      "target": {
+        "key": "f-e-a-r-vr-mod-extraction-point-perseus-mandate.f-e-a-r-extraction-point",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: F.E.A.R. VR Mod: Extraction Point & Perseus Mandate is for F.E.A.R. Perseus Mandate",
+      "steam_appid": 21120,
+      "target": {
+        "key": "f-e-a-r-vr-mod-extraction-point-perseus-mandate.f-e-a-r-perseus-mandate",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: far-cry-2-vr is for Far Cry® 2",
+      "steam_appid": 19900,
+      "target": {
+        "key": "far-cry-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Far Cry 5 VR Mod is for Far Cry® 5",
+      "steam_appid": 552520,
+      "target": {
+        "key": "far-cry-5-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: FlatOut 2 VR is for FlatOut 2",
+      "steam_appid": 2990,
+      "target": {
+        "key": "flatout-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Forza VRMod is for Forza Horizon 5",
+      "steam_appid": 1551360,
+      "target": {
+        "key": "forza-vrmod.forza-horizon-5",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Forza VRMod is for Forza Horizon 6",
+      "steam_appid": 2483190,
+      "target": {
+        "key": "forza-vrmod.forza-horizon-6",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: GB-VR is for Ghostbusters: The Video Game Remastered",
+      "steam_appid": 1449280,
+      "target": {
+        "key": "gb-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Gears of War: Reloaded VR is for Gears of War: Reloaded",
+      "steam_appid": 2523720,
+      "target": {
+        "key": "gears-of-war-reloaded-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Ghost Recon Wildlands VR (GRW-XR) is for Tom Clancy's Ghost Recon® Wildlands",
+      "steam_appid": 460930,
+      "target": {
+        "key": "ghost-recon-wildlands-vr-grw-xr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Gothic II Gold VR is for Gothic II: Gold Edition",
+      "steam_appid": 39510,
+      "target": {
+        "key": "gothic-ii-gold-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: GoTVR is for Ghost of Tsushima DIRECTOR'S CUT",
+      "steam_appid": 2215430,
+      "target": {
+        "key": "gotvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: GoWEDay-VR is for Gears of War: E-Day",
+      "steam_appid": 3010850,
+      "target": {
+        "key": "goweday-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Granblue Fantasy: Relink VR is for Granblue Fantasy: Relink",
+      "steam_appid": 881020,
+      "target": {
+        "key": "granblue-fantasy-relink-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: GunfireRebornVRMod is for Gunfire Reborn",
+      "steam_appid": 1217060,
+      "target": {
+        "key": "gunfirerebornvrmod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Half-Life 2: VR Mod - Episode One is for Half-Life 2: Episode One",
+      "steam_appid": 380,
+      "target": {
+        "key": "half-life-2-vr-mod-episode-one",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Half-Life 2: VR Mod - Episode Two is for Half-Life 2: Episode Two",
+      "steam_appid": 420,
+      "target": {
+        "key": "half-life-2-vr-mod-episode-two",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "half-life-2",
+      "reason": "Reviewed: Half-Life 2: VR Mod is for Half-Life 2",
+      "target": {
+        "key": "half-life-2-vr-mod.half-life-2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Half-Life 2: VR Mod is for Half-Life 2: Episode One",
+      "steam_appid": 380,
+      "target": {
+        "key": "half-life-2-vr-mod.half-life-2-episode-one",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Half-Life 2: VR Mod is for Half-Life 2: Episode Two",
+      "steam_appid": 420,
+      "target": {
+        "key": "half-life-2-vr-mod.half-life-2-episode-two",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Half-Life: VR Mod is for Half-Life",
+      "steam_appid": 70,
+      "target": {
+        "key": "half-life-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: HeavenVR for Neon White",
+      "target": {
+        "key": "heavenvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Hitman: Blood Money VR is for Hitman: Blood Money",
+      "steam_appid": 6860,
+      "target": {
+        "key": "hitman-blood-money-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "half-life-2",
+      "reason": "Reviewed: hl2vr-mod (HL2VRU add-on) is for Half-Life 2",
+      "target": {
+        "key": "hl2vr-mod-hl2vru-add-on.half-life-2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: hl2vr-mod (HL2VRU add-on) is for Half-Life 2: Episode One",
+      "steam_appid": 380,
+      "target": {
+        "key": "hl2vr-mod-hl2vru-add-on.half-life-2-episode-one",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: hl2vr-mod (HL2VRU add-on) is for Half-Life 2: Episode Two",
+      "steam_appid": 420,
+      "target": {
+        "key": "hl2vr-mod-hl2vru-add-on.half-life-2-episode-two",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: HowToFish-VRMod is for How to Fish",
+      "steam_appid": 4001890,
+      "target": {
+        "key": "howtofish-vrmod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-hytale-vr",
+      "reason": "Reviewed: Hytale VR Injector is for Hytale",
+      "target": {
+        "key": "hytale-vr-injector",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: I Hate This Place VR Mod is for I Hate This Place",
+      "steam_appid": 2604490,
+      "target": {
+        "key": "i-hate-this-place-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Idols of Ash VR is for Idols of Ash",
+      "steam_appid": 4450800,
+      "target": {
+        "key": "idols-of-ash-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: InkVR is for Bendy and the Ink Machine",
+      "steam_appid": 622650,
+      "target": {
+        "key": "inkvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: JKXR is for STAR WARS™ Jedi Knight II - Jedi Outcast™",
+      "steam_appid": 6030,
+      "target": {
+        "key": "jkxr.star-wars-jedi-knight-ii-jedi-outcast",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: JKXR is for STAR WARS™ Jedi Knight - Jedi Academy™",
+      "steam_appid": 6020,
+      "target": {
+        "key": "jkxr.star-wars-jedi-knight-jedi-academy",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: KCD1VR is for Kingdom Come: Deliverance",
+      "steam_appid": 379430,
+      "target": {
+        "key": "kcd1vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: KCD2VR is for Kingdom Come: Deliverance II",
+      "steam_appid": 1771300,
+      "target": {
+        "key": "kcd2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: KHARVOX THIEF is for UNCHARTED™: Legacy of Thieves Collection",
+      "steam_appid": 1659420,
+      "target": {
+        "key": "kharvox-thief",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: KisakCOD VR is for Call of Duty® 4: Modern Warfare® (2007)",
+      "steam_appid": 7940,
+      "target": {
+        "key": "kisakcod-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: KoA-ReReckoning-VR is for Kingdoms of Amalur: Re-Reckoning",
+      "steam_appid": 1041720,
+      "target": {
+        "key": "koa-rereckoning-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "left-4-dead-2",
+      "reason": "Reviewed: L4D2VR is for Left 4 Dead 2",
+      "target": {
+        "key": "l4d2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Lambda1VR-PC is for Half-Life",
+      "steam_appid": 70,
+      "target": {
+        "key": "lambda1vr-pc.half-life",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: LethalCompanyVR (LCVR) for Lethal Company",
+      "target": {
+        "key": "lethalcompanyvr-lcvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Mass Effect Legendary Edition VR is for Mass Effect™ Legendary Edition",
+      "steam_appid": 1328670,
+      "target": {
+        "key": "mass-effect-legendary-edition-vr.mass-effect-legendary-edition",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Max Payne 1 VR is for Max Payne",
+      "steam_appid": 12140,
+      "target": {
+        "key": "max-payne-1-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "metro-exodus",
+      "reason": "Reviewed: Metro Exodus VR is for Metro Exodus",
+      "target": {
+        "key": "metro-exodus-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-metroid-prime-vr",
+      "reason": "Reviewed: MetroidPrimePortVR (PrimedGun v2) is for Metroid Prime",
+      "target": {
+        "key": "metroidprimeportvr-primedgun-v2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: MEVR is for Mass Effect™ Legendary Edition",
+      "steam_appid": 1328670,
+      "target": {
+        "key": "mevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: MGS5VR is for METAL GEAR SOLID V: THE PHANTOM PAIN",
+      "steam_appid": 287700,
+      "target": {
+        "key": "mgs5vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Mirror's Edge VR (MrDRKy) is for Mirror's Edge™",
+      "steam_appid": 17410,
+      "target": {
+        "key": "mirrors-edge-vr-mrdrky",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Mirror's Edge VR (PerpetualPerspective) is for Mirror's Edge™",
+      "steam_appid": 17410,
+      "target": {
+        "key": "mirrors-edge-vr-perpetualperspective",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Moon Sweepers VR is for Moon Sweepers",
+      "steam_appid": 5335510,
+      "target": {
+        "key": "moon-sweepers-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: MotherVR for Alien: Isolation",
+      "target": {
+        "key": "mothervr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: New Star GP VR is for New Star™ GP",
+      "steam_appid": 2217580,
+      "target": {
+        "key": "new-star-gp-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "outer-wilds",
+      "reason": "Reviewed: NomaiVR is for Outer Wilds",
+      "target": {
+        "key": "nomaivr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: NOVR is for Nuclear Option",
+      "steam_appid": 2168680,
+      "target": {
+        "key": "novr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-colin-mcrae-rally-2-vr",
+      "reason": "Reviewed: OpenCMR2 VR is for Colin McRae Rally 2.0",
+      "target": {
+        "key": "opencmr2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "morrowind",
+      "reason": "Reviewed: OpenMW VR is for The Elder Scrolls III: Morrowind",
+      "target": {
+        "key": "openmw-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Outlast VR is for Outlast",
+      "steam_appid": 238320,
+      "target": {
+        "key": "outlast-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-modern-warfare-2-campaign-remastered-vr",
+      "reason": "Reviewed: Overlord is for Call of Duty: Modern Warfare 2 Campaign Remastered",
+      "target": {
+        "key": "overlord",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-modern-warfare-2-campaign-remastered-vr",
+      "reason": "Reviewed: Overlord VR Optimized (TechnoidVR fork) is for Call of Duty: Modern Warfare 2 Campaign Remastered",
+      "target": {
+        "key": "overlord-vr-optimized-technoidvr-fork",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: PeakVR is for PEAK",
+      "steam_appid": 3527290,
+      "target": {
+        "key": "peakvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Penumbra: Overture VR Mod is for Penumbra Overture",
+      "steam_appid": 22180,
+      "target": {
+        "key": "penumbra-overture-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-perfect-dark-vr",
+      "reason": "Reviewed: Perfect Dark VR is for Perfect Dark",
+      "target": {
+        "key": "perfect-dark-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Persona5Royal-VR is for Persona 5 Royal",
+      "steam_appid": 1687950,
+      "target": {
+        "key": "persona5royal-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "portal-2",
+      "reason": "Reviewed: Portal 2 VR Enriched is for Portal 2",
+      "target": {
+        "key": "portal-2-vr-enriched.portal-2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Powerwash Simulator 2 VR Mod is for PowerWash Simulator 2",
+      "steam_appid": 2968420,
+      "target": {
+        "key": "powerwash-simulator-2-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: PowerWash Simulator PCVR Mod is for PowerWash Simulator",
+      "steam_appid": 1290000,
+      "target": {
+        "key": "powerwash-simulator-pcvr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: PowerWash Simulator VR Mod (Minibattle) is for PowerWash Simulator",
+      "steam_appid": 1290000,
+      "target": {
+        "key": "powerwash-simulator-vr-mod-minibattle",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-metroid-prime-vr",
+      "reason": "Reviewed: PrimedGun is for Metroid Prime",
+      "target": {
+        "key": "primedgun",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-metroid-prime-2-vr",
+      "reason": "Reviewed: PrimedGun Echoes is for Metroid Prime 2: Echoes",
+      "target": {
+        "key": "primedgun-echoes",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Quake II VR for PCVR is for Quake II",
+      "steam_appid": 2320,
+      "target": {
+        "key": "quake-ii-vr-for-pcvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Quake-PCVR is for Quake",
+      "steam_appid": 2310,
+      "target": {
+        "key": "quake-pcvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Quake VR: UNLEASHED is for Quake",
+      "steam_appid": 2310,
+      "target": {
+        "key": "quake-vr-unleashed",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-ratchet-clank-vr",
+      "reason": "Reviewed: Ratchet & Clank VR (Rerac-vr) is for Ratchet & Clank",
+      "target": {
+        "key": "ratchet-clank-vr-rerac-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: RDRVR Half-Life Alyx Fork for Red Dead Redemption",
+      "target": {
+        "key": "rdrvr-half-life-alyx-fork",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: RealRTCW XR is for Return to Castle Wolfenstein",
+      "steam_appid": 9010,
+      "target": {
+        "key": "realrtcw-xr.return-to-castle-wolfenstein",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: REFramework is for Devil May Cry 5",
+      "steam_appid": 601150,
+      "target": {
+        "key": "reframework.devil-may-cry-5",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: REFramework for Resident Evil Village",
+      "target": {
+        "key": "reframework.resident-evil-village",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-resident-evil-code-veronica-x-vr",
+      "reason": "Reviewed: Resident Evil Code Veronica X VR is for Resident Evil Code: Veronica X",
+      "target": {
+        "key": "resident-evil-code-veronica-x-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-bloodrush-pcvr",
+      "reason": "Reviewed: RushVR is for Until Dawn: Rush of Blood",
+      "target": {
+        "key": "rushvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Sclerosis is for Amnesia: The Dark Descent",
+      "steam_appid": 57300,
+      "target": {
+        "key": "sclerosis",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Scrap Mechanic Native VR is for Scrap Mechanic",
+      "steam_appid": 387990,
+      "target": {
+        "key": "scrap-mechanic-native-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SF6VR is for Street Fighter™ 6",
+      "steam_appid": 1364780,
+      "target": {
+        "key": "sf6vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: ShipbreakerVR for Hardspace: Shipbreaker",
+      "target": {
+        "key": "shipbreakervr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SM2VR is for Marvel's Spider-Man 2",
+      "steam_appid": 2651280,
+      "target": {
+        "key": "sm2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SnowRunner VR is for SnowRunner",
+      "steam_appid": 1465360,
+      "target": {
+        "key": "snowrunner-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SOMA VR is for SOMA",
+      "steam_appid": 282140,
+      "target": {
+        "key": "soma-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-sonic-robo-blast-2-vr",
+      "reason": "Reviewed: Sonic Robo Blast 2 VR is for Sonic Robo Blast 2",
+      "target": {
+        "key": "sonic-robo-blast-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SpecOpsTheLineVR is for Spec Ops: The Line",
+      "steam_appid": 50300,
+      "target": {
+        "key": "specopsthelinevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SPT-VR is for Escape from Tarkov",
+      "steam_appid": 3932890,
+      "target": {
+        "key": "spt-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: Stanley VR for The Stanley Parable: Ultra Deluxe",
+      "target": {
+        "key": "stanley-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Star Trucker VR is for Star Trucker",
+      "steam_appid": 2380050,
+      "target": {
+        "key": "star-trucker-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Star Wars Episode I Racer PCVR is for STAR WARS™ Episode I Racer",
+      "steam_appid": 808910,
+      "target": {
+        "key": "star-wars-episode-i-racer-pcvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Starfield2VR is for Starfield",
+      "steam_appid": 1716740,
+      "target": {
+        "key": "starfield2vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "subnautica",
+      "reason": "Reviewed: SubmersedVR is for Subnautica",
+      "target": {
+        "key": "submersedvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: SULFUR: Sanctum VR is for SULFUR",
+      "steam_appid": 2124120,
+      "target": {
+        "key": "sulfur-sanctum-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-super-mario-3d-world-vr",
+      "reason": "Reviewed: SuperMario3DWorld-VR is for Super Mario 3D World",
+      "target": {
+        "key": "supermario3dworld-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Teardown VR Mod is for Teardown",
+      "steam_appid": 1167630,
+      "target": {
+        "key": "teardown-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: TFCybertronVR is for Transformers: War for Cybertron",
+      "steam_appid": 42650,
+      "target": {
+        "key": "tfcybertronvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: The Coin Game VR Motion Controls is for The Coin Game",
+      "steam_appid": 598980,
+      "target": {
+        "key": "the-coin-game-vr-motion-controls",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: The Darkness II VR is for The Darkness II",
+      "steam_appid": 67370,
+      "target": {
+        "key": "the-darkness-ii-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: The Evil Within 2 VR is for The Evil Within 2",
+      "steam_appid": 601430,
+      "target": {
+        "key": "the-evil-within-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-house-of-the-dead-2-original-vr",
+      "reason": "Reviewed: The House of the Dead 2 VR is for The House of the Dead 2",
+      "target": {
+        "key": "the-house-of-the-dead-2-vr.the-house-of-the-dead-2",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: TheCoinGameVR is for The Coin Game",
+      "steam_appid": 598980,
+      "target": {
+        "key": "thecoingamevr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-time-crisis-vr",
+      "reason": "Reviewed: Time Crisis VR is for Time Crisis",
+      "target": {
+        "key": "time-crisis-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "exclude": true,
+      "reason": "Left out in review: Titanfall 2 VR Mod for Titanfall 2",
+      "target": {
+        "key": "titanfall-2-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Tomb Raider: Legend VR is for Tomb Raider: Legend",
+      "steam_appid": 7000,
+      "target": {
+        "key": "tomb-raider-legend-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: TrackMania Forever OpenXR is for TrackMania Nations Forever",
+      "steam_appid": 11020,
+      "target": {
+        "key": "trackmania-forever-openxr.trackmania-nations-forever",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: TrackMania Forever OpenXR is for Trackmania United Forever",
+      "steam_appid": 7200,
+      "target": {
+        "key": "trackmania-forever-openxr.trackmania-united-forever",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Tsushima VR is for Ghost of Tsushima DIRECTOR'S CUT",
+      "steam_appid": 2215430,
+      "target": {
+        "key": "tsushima-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: TWFC-VR is for Transformers: War for Cybertron",
+      "steam_appid": 42650,
+      "target": {
+        "key": "twfc-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Twisted Tower VR Mod is for Twisted Tower",
+      "steam_appid": 1575990,
+      "target": {
+        "key": "twisted-tower-vr-mod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Two Forks VR is for Firewatch",
+      "steam_appid": 383870,
+      "target": {
+        "key": "two-forks-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Vampire Hunters VR (VHVR) is for Vampire Hunters",
+      "steam_appid": 2206270,
+      "target": {
+        "key": "vampire-hunters-vr-vhvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Vice City VR is for Grand Theft Auto: Vice City",
+      "steam_appid": 12110,
+      "target": {
+        "key": "vice-city-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-virtua-cop-2-vr",
+      "reason": "Reviewed: Virtua Cop 2 VR is for Virtua Cop 2",
+      "target": {
+        "key": "virtua-cop-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-wind-waker-hd-vr",
+      "reason": "Reviewed: VR-WakerHD is for The Legend of Zelda: The Wind Waker HD",
+      "target": {
+        "key": "vr-wakerhd",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: VRG is for Deep Rock Galactic",
+      "steam_appid": 548430,
+      "target": {
+        "key": "vrg",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: VRMod is for Risk of Rain 2",
+      "steam_appid": 632360,
+      "target": {
+        "key": "vrmod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: VRTRAKILL is for ULTRAKILL",
+      "steam_appid": 1229490,
+      "target": {
+        "key": "vrtrakill",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: WDVR is for Watch_Dogs™",
+      "steam_appid": 243470,
+      "target": {
+        "key": "wdvr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-mario-kart-wii-vr",
+      "reason": "Reviewed: Wiicompiled VR is for Mario Kart Wii",
+      "target": {
+        "key": "wiicompiled-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "game": "hub-mario-kart-wii-vr",
+      "reason": "Reviewed: Wiicompiled VR PLUS is for Mario Kart Wii",
+      "target": {
+        "key": "wiicompiled-vr-plus",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: WolfSharp VR is for Wolfenstein 3D",
+      "steam_appid": 2270,
+      "target": {
+        "key": "wolfsharp-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: World War VR is for Call of Duty: World at War",
+      "steam_appid": 10090,
+      "target": {
+        "key": "world-war-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: Wreckfest 2 VR is for Wreckfest 2",
+      "steam_appid": 1203190,
+      "target": {
+        "key": "wreckfest-2-vr",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
+      "reason": "Reviewed: X4VRMOD is for X4: Foundations",
+      "steam_appid": 392160,
+      "target": {
+        "key": "x4vrmod",
+        "source": "awesome-flat2vr"
+      }
+    },
+    {
+      "checked": "2026-12-07",
       "reason": "A separate free Steam app (1908720) whose note says owning Half-Life (70) is required. Names checked against the Steam store.",
       "steam_appid": 70,
       "target": {

@@ -87,6 +87,10 @@ def accept(layout: Layout, choices: list[str], *, all_same_name: bool, today: st
             raise ValueError(f'{key}: {value} is not a catalogue game, an AppID or exclude')
     if not decisions:
         return []
+    for decision in decisions.values():
+        # steam-<appid> games are renamed when a curated file takes them over; the AppID is not.
+        if decision.get('game', '').startswith('steam-') and decision['game'][6:].isdigit():
+            decision['steam_appid'] = int(decision.pop('game')[6:])
     document = load_optional(layout.overrides) or {'schema': 'threshold-xr/vr-catalogue-overrides-1', 'overrides': []}
     report = []
     for key, decision in sorted(decisions.items()):

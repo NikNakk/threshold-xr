@@ -509,11 +509,30 @@ class Flat2VRTests(Catalogue):
         self.assertIn('awesome-flat2vr:nomai-port', implementations)
         self.assertNotIn('aliases', implementations['awesome-flat2vr:nomai-port'])
 
+    def test_review_keys_can_follow_the_option(self):
+        write(self.layout.catalogue, self.built())
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('vrcat_cli', ROOT / 'vrcat.py')
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        self.assertEqual(cli.main(['--root', str(self.layout.root), 'review', 'accept', '--all-same-name', 'brand-new-vr=264710']), 0)
+        overrides = {o['target']['key']: o for o in load(self.layout.overrides)['overrides']}
+        self.assertEqual((overrides['skyrim-port']['game'], overrides['brand-new-vr']['steam_appid']), ('skyrim', 264710))
+
     def test_links_compare_by_what_they_point_at(self):
         self.assertEqual(link_keys(None, 'https://store.steampowered.com/app/1908720/HalfLife_VR_Mod/'),
                          link_keys(None, 'https://store.steampowered.com/app/1908720'))
         self.assertEqual(link_keys('praydog/REFramework'), link_keys(None, 'https://github.com/praydog/reframework/releases'))
         self.assertEqual(link_keys(None, 'https://www.example.com/mod/?ref=x'), {'example.com/mod'})
+
+    def test_a_curated_file_can_take_a_port_over(self):
+        self.game(curated_outer_wilds(source_refs=[{'source': 'awesome-flat2vr', 'key': 'nomai-port'}]))
+        catalogue = self.built()
+        nomai = self.implementations(catalogue)['outer-wilds/nomaivr']
+        self.assertEqual(nomai['aliases'], ['awesome-flat2vr:nomai-port'])
+        self.assertEqual(nomai['release']['version'], '2.0.1')
+        self.assertNotIn('listing', nomai)
+        self.assertNotIn('nomai-port', {u['key'] for u in catalogue['unresolved']})
 
     def test_a_decision_must_name_the_game_or_exclude(self):
         self.overrides(self.match('skyrim-port', set={'maturity': 'stable'}))

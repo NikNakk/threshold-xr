@@ -293,7 +293,7 @@ class AwesomeFlat2VR(Source):
             'status': choice('status', self.statuses),
             'controls': choice('controls', self.controls),
             'authors': unique(authors),
-            'version': text('version'),
+            'version': None if (text('version') or '').lower() in ('unversioned', 'unknown', 'latest', 'n/a', '-') else text('version'),
             'version_date': version_date if DATE.match(version_date or '') else None,
             'download_url': download_url,
             'source_url': source_url,

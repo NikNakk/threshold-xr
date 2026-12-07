@@ -216,7 +216,11 @@ def main(argv=None) -> int:
     p.add_argument('keys', nargs='*', help='for accept: KEY (the same-name game), KEY=GAME, KEY=APPID or KEY=exclude')
     p.add_argument('--all-same-name', action='store_true', help='for accept: every port whose game has the same name as a catalogue game')
     p.add_argument('--json', action='store_true')
-    args = parser.parse_args(argv)
+    args, extra = parser.parse_known_args(argv)
+    if extra and args.command == 'review' and not any(e.startswith('-') for e in extra):
+        args.keys += extra   # keys given after --all-same-name
+    elif extra:
+        parser.error(f'unrecognized arguments: {" ".join(extra)}')
     layout = Layout(args.root)
     return {'refresh': command_refresh, 'build': command_build, 'validate': command_validate,
             'diff': command_diff, 'match': command_match, 'import-results': command_import_results,

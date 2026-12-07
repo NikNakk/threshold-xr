@@ -481,6 +481,16 @@ class Builder:
                 override = overrides.pop(('awesome-flat2vr', key), None)
                 if override and override.get('exclude'):
                     continue
+                claimed = self.claims.get(('awesome-flat2vr', key))
+                if claimed:
+                    # A curated file took this port over: its details fill in what the file leaves out.
+                    fields, rules = flat2vr_implementation(record)
+                    impl = self.implementations[claimed]
+                    for path, value in sorted(fields.items()):
+                        impl.put(path, value, rules.get(path, 'awesome-flat2vr'))
+                    for path, value in sorted((override or {}).get('set', {}).items()):
+                        impl.put(path, value, 'override')
+                    continue
                 if not override:
                     pending.append((key, title, record))
                     continue

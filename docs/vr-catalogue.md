@@ -216,10 +216,12 @@ python3 catalogue/vrcat.py review accept alan-wake-vr bendyvr=steam-622650 hatvr
 ```
 
 - `KEY` accepts the game with the same name.
-- `KEY=GAME` names a catalogue game.
+- `KEY=GAME` names a catalogue game. A game known only by its Steam AppID (`steam-<appid>`) is written as `steam_appid`, since a curated file can later take that game over under another ID.
 - `KEY=APPID` names the base game's Steam AppID; the build creates the game if the catalogue lacks it.
 - `KEY=exclude` leaves the port out.
 - `--all-same-name` accepts every same-name match at once. Check the result with `git diff` before you commit.
+
+A curated implementation can also claim a port with `source_refs` (`{"source": "awesome-flat2vr", "key": "mirrors-edge-vr-mac"}`), as it can a hub record. The port's details then fill in what the curated file leaves out, and it leaves the review list.
 
 Then run `build`. Accepting a match confirms the game, not the port: its details stay as the listing gives them, and its status stays Untested until Threshold XR runs it.
 
