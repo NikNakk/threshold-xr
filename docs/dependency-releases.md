@@ -3,8 +3,9 @@
 Implementation of [design §5.8](design.md#58-binary-releases-and-installation-decided-16-november-2026), started 16 November 2026.
 
 Threshold XR installs pinned binary dependencies directly from releases in our public
-GitHub forks. Homebrew distributes the desktop app separately. The private
-threshold-runtime and alyx-native workspaces remain external application providers.
+GitHub forks. Homebrew distributes the desktop app separately. threshold-runtime
+(public, not yet released) and the private alyx-native workspace remain external
+application providers.
 
 ## What is implemented
 
@@ -162,10 +163,9 @@ acceptance criteria before this rollout is considered usable.
 
 Threshold Runtime owns the hosts, application profiles, preparation and launch/status
 contract. Threshold XR already discovers its profiles through
-`threshold-run --list --json` and launches through `FrameworkLauncher`. The private
-source repository and local application data remain external providers under the
-current design; this release rollout does not change repository visibility or publish
-its hosts or game data.
+`threshold-run --list --json` and launches through `FrameworkLauncher`. Its source
+repository is public, but it publishes no host release yet, so the hosts and local
+application data remain external providers. Game data is never published.
 
 The selected dependency stack now feeds the existing Threshold Runtime
 component-override interface for both listing and launching. Without a selection, profiles retain their workspace paths. With a selection,
@@ -173,8 +173,8 @@ managed xrizer and KosmicKrisp paths replace them; packaged loaders are preferre
 present, while native hosts, ANGLE and other adopted components remain external. Selecting installed public
 artifacts must supply those paths explicitly, record exact versions/build tags in the
 run report, and check host/runtime compatibility before launch. Adopting the local
-host build is the initial path; private binary distribution, if introduced, needs its
-own authenticated download and provenance contract. A standalone `klepton-ld` release
+host build is the initial path; a threshold-runtime component release would let stacks
+pin the hosts with the same provenance as the other components. A standalone `klepton-ld` release
 does not replace the Klepton runtime code compiled into the Linux and Android hosts.
 The OpenXR loader and Android graphics dependencies such as ANGLE also need explicit
 provisioning; they are not supplied by the seven release recipes as a complete native

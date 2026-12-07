@@ -218,8 +218,10 @@ installs. Workflows also record build provenance with GitHub artifact attestatio
 | `wine` | NikNakk/wine-crossover | CrossOver Wine runtime with WoW64 (`macos-x86_64`) |
 | `threshold-wine-xr` | NikNakk/threshold-wine-xr | Wine XR bridge (`macos-x86_64`, `windows-x86_64`) for NotProton compositions; macos-wine-xr's Steam Play tool is retired |
 
-threshold-runtime and alyx-native stay private and are not released; their applications keep
-coming from the local workspace (§6).
+threshold-runtime has been public since 7 December 2026 but is not yet released as a component;
+its hosts and applications keep coming from the local workspace (§6). Activating a published
+stack keeps the runtime hosts already selected, because stacks do not carry them. The
+alyx-native workspace stays private.
 
 ### 5.9 Curated stacks and first-run setup (proposed 6 December 2026)
 
@@ -365,7 +367,7 @@ Differences from the design above:
 
 ## 6. Applications and the guest-app framework boundary
 
-The Alyx and Monado pacing work has moved the guest-app framework into its own repository, `~/Code/threshold-runtime` (private, NikNakk/threshold-runtime, MIT): the Linux guest layer (`linux/`) and Android guest layer (`android/`, formerly `alyx-native/quest-host`) on Klepton, per-app fixes, launch and record tools. Launchers find it through `THRESHOLD_RUNTIME`; builds still go to the `THRESHOLD_WORKSPACE` (default `~/Code/alyx-native`). Threshold XR's Quest host detection follows both. Profiles will carry `monado.build_tag`, read from the built binaries (the compiled-in version can lag the source), alongside the commit, branch, build directory and `service: isolated|installed`. Threshold XR should treat that framework as an external provider of applications:
+The Alyx and Monado pacing work has moved the guest-app framework into its own repository, `~/Code/threshold-runtime` (NikNakk/threshold-runtime, MIT; public since 7 December 2026): the Linux guest layer (`linux/`) and Android guest layer (`android/`, formerly `alyx-native/quest-host`) on Klepton, per-app fixes, launch and record tools. Launchers find it through `THRESHOLD_RUNTIME`; builds still go to the `THRESHOLD_WORKSPACE` (default `~/Code/alyx-native`). Threshold XR's Quest host detection follows both. Profiles will carry `monado.build_tag`, read from the built binaries (the compiled-in version can lag the source), alongside the commit, branch, build directory and `service: isolated|installed`. Threshold XR should treat that framework as an external provider of applications:
 
 1. **The framework publishes app profiles.** Each profile is a machine-readable file giving the guest type, host binary, Vulkan driver, the Monado settings it needs, launch arguments and exact component revisions. Today `run-alyx-profile` plus `source-revisions.json` hold this information.
 2. **The framework provides one launch command** that reports status in a machine-readable form (started, running, exited, crashed), plus the run directory and log paths.

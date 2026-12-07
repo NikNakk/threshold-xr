@@ -169,7 +169,7 @@ public struct LaunchStack: Codable, Sendable {
                            artifacts: directories.mapValues(\.path), provenance: provenance, frameworkRunner: frameworkRunner)
     }
 
-    /// Public stacks never carry threshold-runtime, whose hosts are private. Keep the hosts
+    /// Published stacks carry no threshold-runtime, which has no release yet. Keep the hosts
     /// and runner of the selection being replaced, when they still exist, so a developer's
     /// runtime profiles keep resolving after a published stack is activated.
     mutating func keepRuntimeHosts(from selection: URL) {

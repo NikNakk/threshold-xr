@@ -1,7 +1,7 @@
 # Desktop release and Windows setup
 
-The desktop app can be built and tested independently of the private Threshold
-Home and SwiftXR sources. Set `THRESHOLD_DESKTOP_ONLY=1` for SwiftPM or use
+The desktop app can be built and tested without Threshold Home and SwiftXR, which
+also need the Khronos OpenXR loader in `/usr/local/lib`. Set `THRESHOLD_DESKTOP_ONLY=1` for SwiftPM or use
 `SKIP_HOME=1` with the app bundle script. GitHub Actions exercises that desktop
 build, the package tests, and ad hoc bundle signing on an arm64 macOS runner.
 [GitHub-hosted macOS runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
@@ -11,7 +11,8 @@ build, the package tests, and ad hoc bundle signing on an arm64 macOS runner.
 | Source or asset | Distribution |
 | --- | --- |
 | Threshold XR desktop, threshold-wine-xr bridge, Monado, xrizer, DXMT, and KosmicKrisp (the public `NikNakk/mesa` fork) | Build from their appropriate release source. Stage the desktop bundle separately from component releases. Mesa's archives must keep its licence notices. |
-| threshold-runtime, threshold-foveation, SwiftXR and Threshold Home | Private. Keep them and artifacts built from the private sources out of public releases until their distribution is cleared. |
+| threshold-runtime and threshold-foveation | Public source since 7 December 2026: [NikNakk/threshold-runtime](https://github.com/NikNakk/threshold-runtime) (MIT) and [NikNakk/threshold-foveation](https://github.com/NikNakk/threshold-foveation) (MIT, with its Metal implementation under LGPL-2.1-or-later). Neither has a component release yet, so stacks do not pin them: runtime hosts come from a local build, and public Monado builds leave out angular foveation profiles until CI builds against threshold-foveation. |
+| SwiftXR and Threshold Home | Public source: [NikNakk/SwiftXR](https://github.com/NikNakk/SwiftXR), and Threshold Home in this repository (`ThresholdHome/`). The desktop ZIP is built without Threshold Home for now. |
 | Steam client, Steamworks-derived payloads, CrossOver, local developer builds and game files | Acquired separately or imported locally. The distribution policy excludes proprietary assets from public archives. |
 
 The Windows setup checklist explains the separately licensed CrossOver
@@ -28,7 +29,7 @@ release and CI scripts verify the extracted app’s signature. The release
 script also validates the extracted notarization ticket.
 
 The desktop ZIP contains the app, its service helper, and the bundled
-build tools and notices. Private runtime payloads, local component snapshots,
+build tools and notices. Runtime host builds, local component snapshots,
 and the third-party software described above stay outside the archive.
 
 ## Developer ID release

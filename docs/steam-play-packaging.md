@@ -79,7 +79,8 @@ shipping. No tool will contact Valve or anyone else automatically.
 Threshold XR's Components → Developer menu exports `threshold-xr/launch-stack-1`. Updated
 threshold-runtime uses it for profile listing and launch, keeping native hosts and
 ANGLE as adopted external components and refusing mismatched Monado service/client
-tags. The private threshold-runtime repository remains private.
+tags. threshold-runtime is public but has no release yet, so its hosts are adopted
+from a local build.
 
 The Steam Play preparation tool clones a supplied runtime into a new destination,
 overlays the selected DXMT/xrizer, relocates and signs the combined runtime, and records
