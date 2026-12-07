@@ -18,10 +18,12 @@ from vrcat.match import match, text  # noqa: E402
 from vrcat.refresh import refresh, refresh_source  # noqa: E402
 from vrcat.pointer import pointer  # noqa: E402
 from vrcat.results import import_results  # noqa: E402
-from vrcat.sources import SOURCES, GitHubReleases, PCVRModsHub, SourceError, SteamStore  # noqa: E402
+from vrcat.review import accept, pending  # noqa: E402
+from vrcat.sources import SOURCES, AwesomeFlat2VR, GitHubReleases, PCVRModsHub, SourceError, SteamStore  # noqa: E402
 from vrcat.store import Layout, dumps, load, write  # noqa: E402
 
 HUB_RAW = (FIXTURES / 'hub-catalog.json').read_bytes()
+FLAT2VR_RAW = (FIXTURES / 'flat2vr-ports.json').read_bytes()
 STEAM = json.loads((FIXTURES / 'steam-appdetails.json').read_text(encoding='utf-8'))
 GITHUB = json.loads((FIXTURES / 'github.json').read_text())
 
@@ -29,8 +31,9 @@ GITHUB = json.loads((FIXTURES / 'github.json').read_text())
 class FakeHttp:
     """Answers by URL. A value of None is a 404; an exception is raised."""
 
-    def __init__(self, hub=HUB_RAW, steam=STEAM, github=GITHUB, revision='a' * 40, fail=()):
+    def __init__(self, hub=HUB_RAW, steam=STEAM, github=GITHUB, revision='a' * 40, fail=(), flat2vr=FLAT2VR_RAW):
         self.hub, self.steam, self.github, self.revision, self.fail = hub, steam, github, revision, set(fail)
+        self.flat2vr = flat2vr
         self.calls = []
 
     def sleep(self, seconds):
@@ -43,6 +46,8 @@ class FakeHttp:
                 raise SourceError(f'{url}: HTTP 500')
         if url.endswith('/commits/main'):
             return json.dumps({'sha': self.revision}).encode()
+        if 'raw.githubusercontent.com/jrejaud/awesome-flat2vr/' in url:
+            return self.flat2vr
         if 'raw.githubusercontent.com' in url:
             return self.hub
         if 'appdetails' in url:
@@ -94,9 +99,9 @@ class Catalogue(unittest.TestCase):
             folder.mkdir(parents=True)
         self.addCleanup(self.temporary.cleanup)
         # The fixture is far smaller than the real catalogue's first-snapshot floor.
-        hub = SOURCES['pcvr-mods-hub']
-        self.addCleanup(setattr, hub, 'minimum_records', hub.minimum_records)
-        hub.minimum_records = 1
+        for source in (SOURCES['pcvr-mods-hub'], SOURCES['awesome-flat2vr']):
+            self.addCleanup(setattr, source, 'minimum_records', source.minimum_records)
+            source.minimum_records = 1
 
     def game(self, value):
         write(self.layout.games / f'{value["id"]}.json', value)
@@ -215,13 +220,56 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(github.parse('gone/away', None, None), {'key': 'gone/away', 'missing': True})
 
 
+class Flat2VRAdapterTests(unittest.TestCase):
+    def test_keeps_pc_ports_and_facts_and_drops_listing_text(self):
+        records, warnings = AwesomeFlat2VR().parse(FLAT2VR_RAW)
+        self.assertEqual(warnings, [])
+        by_key = {r['key']: r for r in records}
+        self.assertEqual(sorted(by_key), ['brand-new-vr', 'nomai-port', 'quake-vr', 'skyrim-port'], 'standalone ports are left out')
+        nomai = by_key['nomai-port']
+        self.assertEqual(nomai, {
+            'key': 'nomai-port', 'name': 'NomaiVR', 'games': ['Outer Wilds'], 'category': 'mod', 'platform': 'pcvr',
+            'status': 'stable', 'controls': '6dof', 'authors': ['Raicuparta'], 'version': '2.0.1', 'version_date': '2026-03-01',
+            'download_url': 'https://github.com/Raicuparta/nomai-vr/releases/latest',
+            'source_url': 'https://github.com/Raicuparta/nomai-vr', 'repository': 'Raicuparta/nomai-vr',
+            'licence': 'MIT', 'added_by': 'bot', 'last_checked': '2026-12-01'})
+        text = json.dumps(records)
+        for dropped in ('Bug text', 'Notes text', 'images/', 'youtube', 'discord'):
+            self.assertNotIn(dropped, text)
+        self.assertEqual(by_key['quake-vr']['repository'], 'example/QuakeVR', 'a .git suffix is not part of the name')
+        self.assertEqual(by_key['quake-vr']['version'], '1.5', 'an unquoted version is kept as text')
+        brand = by_key['brand-new-vr']
+        self.assertNotIn('download_url', brand, 'only https links are kept')
+        self.assertNotIn('version_date', brand, 'a date that is not a date is dropped')
+
+    def test_each_game_of_a_port_is_reviewed_on_its_own(self):
+        records, _ = AwesomeFlat2VR().parse(FLAT2VR_RAW)
+        by_key = {r['key']: r for r in records}
+        self.assertEqual(AwesomeFlat2VR.pairs(by_key['quake-vr']), [('quake-vr.quake', 'Quake'), ('quake-vr.quake-ii', 'Quake II')])
+        self.assertEqual(AwesomeFlat2VR.pairs(by_key['nomai-port']), [('nomai-port', 'Outer Wilds')])
+
+    def test_rejects_malformed_documents(self):
+        source = AwesomeFlat2VR()
+        with self.assertRaisesRegex(SourceError, 'not JSON'):
+            source.parse(b'<html>')
+        with self.assertRaisesRegex(SourceError, 'not a list'):
+            source.parse(b'{"ports": []}')
+        good = {'name': 'X', 'games': ['G'], 'platform': 'pcvr'}
+        broken = json.dumps([{'name': 'no slug', 'games': ['G'], 'platform': 'pcvr'}] * 2 + [dict(good, slug='ok')]).encode()
+        with self.assertRaisesRegex(SourceError, 'malformed'):
+            source.parse(broken)
+        duplicate = json.dumps([dict(good, slug='a'), dict(good, slug='a')]).encode()
+        with self.assertRaisesRegex(SourceError, 'duplicate slugs: a'):
+            source.parse(duplicate)
+
+
 class RefreshTests(Catalogue):
     def test_refresh_writes_snapshots_and_never_touches_compatibility(self):
         self.game(curated_outer_wilds())
         path = self.result(record())
         before = path.read_bytes()
         reports = self.refreshed()
-        self.assertEqual([r['status'] for r in reports], ['updated', 'updated', 'updated'])
+        self.assertEqual([r['status'] for r in reports], ['updated', 'updated', 'updated', 'updated'])
         self.assertEqual(path.read_bytes(), before)
         steam = load(self.layout.source('steam-store'))
         self.assertIn(12110, [r['appid'] for r in steam['records']], 'AppIDs come from every hub field')
@@ -396,6 +444,87 @@ class MergeTests(Catalogue):
         self.game(other)
         with self.assertRaisesRegex(BuildError, 'AppID 489830 is claimed'):
             self.built()
+
+
+class Flat2VRTests(Catalogue):
+    """awesome-flat2vr ports reach the catalogue only once a person has matched them."""
+
+    def setUp(self):
+        super().setUp()
+        self.game(curated_skyrim())
+        self.game(curated_outer_wilds())
+        self.refreshed()
+
+    def review(self, key):
+        return {u['key']: u for u in self.built()['unresolved'] if u['source'] == 'awesome-flat2vr'}.get(key)
+
+    def match(self, key, **decision):
+        return {'target': {'source': 'awesome-flat2vr', 'key': key}, 'reason': 'test', **decision}
+
+    def test_unreviewed_ports_are_listed_and_add_nothing(self):
+        catalogue = self.built()
+        self.assertFalse([i for i in catalogue['implementations'] if 'awesome-flat2vr' in json.dumps(i)])
+        review = {u['key']: u for u in catalogue['unresolved'] if u['source'] == 'awesome-flat2vr'}
+        self.assertEqual(sorted(review), ['brand-new-vr', 'nomai-port', 'quake-vr.quake', 'quake-vr.quake-ii', 'skyrim-port'])
+        self.assertEqual((review['skyrim-port']['game'], review['skyrim-port']['candidates']), ('skyrim', [489830, 611670]))
+        self.assertIn('no catalogue game is named', review['brand-new-vr']['reason'])
+        self.assertNotIn('game', review['brand-new-vr'])
+
+    def test_a_matched_port_that_is_already_listed_adds_to_that_route(self):
+        self.overrides(self.match('nomai-port', game='outer-wilds'))
+        implementations = self.implementations(self.built())
+        self.assertNotIn('awesome-flat2vr:nomai-port', implementations)
+        nomai = implementations['outer-wilds/nomaivr']
+        self.assertIn('awesome-flat2vr:nomai-port', nomai['aliases'])
+        self.assertNotIn('listing', nomai, 'a route already in the catalogue is not marked')
+        self.assertEqual(nomai['name'], 'NomaiVR')
+        self.assertEqual(nomai['provenance']['maturity'], 'awesome-flat2vr')
+        self.assertIsNone(self.review('nomai-port'))
+
+    def test_a_matched_new_port_is_marked_as_not_checked(self):
+        self.overrides(self.match('skyrim-port', game='skyrim'), self.match('brand-new-vr', steam_appid=264710),
+                       self.match('quake-vr.quake', exclude=True))
+        catalogue = self.built()
+        implementations = self.implementations(catalogue)
+        skyrim = implementations['awesome-flat2vr:skyrim-port']
+        self.assertEqual(skyrim['listing'], {'source': 'awesome-flat2vr', 'added_by': 'bot', 'checked': '2026-11-30'})
+        self.assertEqual((skyrim['type'], skyrim['maturity'], skyrim['distribution']['kind']), ('dedicated_mod', 'beta', 'nexus'))
+        self.assertNotIn('editions', skyrim, 'a game with several editions leaves the edition unrecorded')
+        self.assertNotIn('licence', skyrim, 'unknown licences are not recorded')
+        brand = implementations['awesome-flat2vr:brand-new-vr']
+        self.assertEqual((brand['game'], brand['type'], brand['maturity'], brand['editions']), ('steam-264710', 'uevr', 'abandoned', ['steam']))
+        self.assertEqual(brand['provenance']['type'], 'rule:flat2vr-category-profile')
+        review = {u['key'] for u in catalogue['unresolved'] if u['source'] == 'awesome-flat2vr'}
+        self.assertEqual(review, {'nomai-port', 'quake-vr.quake-ii'}, 'matched and excluded ports leave the list')
+        self.assertFalse([c for c in catalogue['conflicts'] if c['kind'] == 'name-mismatch' and c['subject'] == 'steam-264710'])
+
+    def test_a_decision_must_name_the_game_or_exclude(self):
+        self.overrides(self.match('skyrim-port', set={'maturity': 'stable'}))
+        with self.assertRaisesRegex(BuildError, 'needs game, steam_appid or exclude'):
+            self.built()
+        self.overrides(self.match('skyrim-port', game='no-such-game'))
+        with self.assertRaisesRegex(BuildError, 'unknown game no-such-game'):
+            self.built()
+
+    def test_review_lists_and_accepts_matches(self):
+        write(self.layout.catalogue, self.built())
+        items = {i['key']: i for i in pending(self.layout)}
+        self.assertEqual(items['skyrim-port']['game']['steam'], [489830, 611670])
+        with self.assertRaisesRegex(ValueError, 'no game has the same name'):
+            accept(self.layout, ['brand-new-vr'], all_same_name=False, today='2026-12-07')
+        with self.assertRaisesRegex(ValueError, 'not waiting for review'):
+            accept(self.layout, ['missing'], all_same_name=False, today='2026-12-07')
+        report = accept(self.layout, ['skyrim-port', 'brand-new-vr=264710', 'quake-vr.quake=exclude', 'nomai-port=outer-wilds'],
+                        all_same_name=False, today='2026-12-07')
+        self.assertEqual(len(report), 4)
+        overrides = {o['target']['key']: o for o in load(self.layout.overrides)['overrides']}
+        self.assertEqual(overrides['skyrim-port']['game'], 'skyrim')
+        self.assertEqual(overrides['brand-new-vr']['steam_appid'], 264710)
+        self.assertTrue(overrides['quake-vr.quake']['exclude'])
+        self.assertEqual(overrides['nomai-port']['checked'], '2026-12-07')
+        self.assertEqual(SchemaStore(self.layout.schema).validate(load(self.layout.overrides), 'overrides.schema.json'), [])
+        catalogue = self.built()
+        self.assertIn('awesome-flat2vr:skyrim-port', self.implementations(catalogue))
 
 
 class MatchTests(Catalogue):

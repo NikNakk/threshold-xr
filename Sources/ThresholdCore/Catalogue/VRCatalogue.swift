@@ -103,6 +103,23 @@ public struct VRCatalogue: Decodable, Sendable {
         public var licence: String?
         public var maturity: String?
         public var txr: [Result]?
+        /// Set when the route comes from a listing nobody has checked, such as awesome-flat2vr:
+        /// a person matched it to the game, but its details are as the listing gives them.
+        public var listing: Listing?
+
+        public struct Listing: Decodable, Sendable, Hashable {
+            public var source: String
+            /// `bot` when the listing's own discovery bot wrote it.
+            public var addedBy: String?
+            /// When the listing last confirmed the version.
+            public var checked: String?
+
+            enum CodingKeys: String, CodingKey {
+                case source
+                case addedBy = "added_by"
+                case checked
+            }
+        }
 
         public struct XR: Decodable, Sendable, Hashable {
             public var apis: [String]?

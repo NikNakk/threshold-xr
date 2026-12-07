@@ -8,6 +8,8 @@
   vrcat.py match LIBRARY.json [--json] [--type uevr] [--status playable] ...
   vrcat.py import-results [FOLDER] [--dry-run]
   vrcat.py pointer OUT_DIR
+  vrcat.py review [--json]
+  vrcat.py review accept KEY[=GAME|=APPID|=exclude] ... [--all-same-name]
 
 Run from anywhere with the system Python 3.9 or later; no packages are needed.
 See docs/vr-catalogue.md.
@@ -28,7 +30,9 @@ from vrcat.match import FILTERS, match, text  # noqa: E402
 from vrcat.pointer import pointer  # noqa: E402
 from vrcat.refresh import refresh  # noqa: E402
 from vrcat.results import default_folder, import_results  # noqa: E402
-from vrcat.sources import SOURCES, http_from_environment  # noqa: E402
+from vrcat.review import accept, pending  # noqa: E402
+from vrcat.review import text as review_text  # noqa: E402
+from vrcat.sources import SOURCES, http_from_environment, today  # noqa: E402
 from vrcat.store import Layout, dumps, load, write  # noqa: E402
 
 
@@ -149,6 +153,30 @@ def command_pointer(args, layout):
     return 0
 
 
+def command_review(args, layout):
+    if not layout.catalogue.exists():
+        print('no catalogue.json: run catalogue/vrcat.py build first', file=sys.stderr)
+        return 1
+    if args.action == 'accept':
+        if not args.keys and not args.all_same_name:
+            print('name the ports to accept, or pass --all-same-name', file=sys.stderr)
+            return 1
+        try:
+            report = accept(layout, args.keys, all_same_name=args.all_same_name, today=today())
+        except ValueError as error:
+            print(f'review: {error}', file=sys.stderr)
+            return 1
+        for line in report:
+            print(line)
+        if report:
+            print(f'Wrote {len(report)} overrides to curated/overrides.json. Check them with git diff, '
+                  'then run catalogue/vrcat.py build.')
+        return 0
+    items = pending(layout)
+    print(dumps(items) if args.json else review_text(items), end='')
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--root', type=Path, default=Layout().root, help='catalogue folder (default: this one)')
@@ -183,11 +211,16 @@ def main(argv=None) -> int:
     p.add_argument('--dry-run', action='store_true', help='check and report without copying anything')
     p = commands.add_parser('pointer', help='write catalogue/latest.json, the pointer the app checks, into a folder for GitHub Pages')
     p.add_argument('out', type=Path)
+    p = commands.add_parser('review', help='list awesome-flat2vr ports waiting to be matched to a game, or accept matches')
+    p.add_argument('action', nargs='?', choices=['list', 'accept'], default='list')
+    p.add_argument('keys', nargs='*', help='for accept: KEY (the same-name game), KEY=GAME, KEY=APPID or KEY=exclude')
+    p.add_argument('--all-same-name', action='store_true', help='for accept: every port whose game has the same name as a catalogue game')
+    p.add_argument('--json', action='store_true')
     args = parser.parse_args(argv)
     layout = Layout(args.root)
     return {'refresh': command_refresh, 'build': command_build, 'validate': command_validate,
             'diff': command_diff, 'match': command_match, 'import-results': command_import_results,
-            'pointer': command_pointer}[args.command](args, layout)
+            'pointer': command_pointer, 'review': command_review}[args.command](args, layout)
 
 
 if __name__ == '__main__':

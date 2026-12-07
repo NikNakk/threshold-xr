@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .jsonschema import SchemaStore
-from .sources import SOURCES, Http, Source, SourceError
+from .sources import SOURCES, AwesomeFlat2VR, Http, Source, SourceError
 from .store import Layout, load, load_optional, write
 
 SNAPSHOT = 'threshold-xr/vr-catalogue-source-1'
@@ -27,6 +27,13 @@ def catalogue_context(layout: Layout) -> dict:
         repositories.update(record.get('repositories', []))
     overrides = load_optional(layout.overrides) or {'overrides': []}
     appids.update(o['steam_appid'] for o in overrides['overrides'] if o.get('steam_appid'))
+    # awesome-flat2vr ports count once a person has matched them to a game.
+    reviewed = {o['target']['key'] for o in overrides['overrides']
+                if o['target']['source'] == 'awesome-flat2vr' and not o.get('exclude')}
+    flat2vr = load_optional(layout.source('awesome-flat2vr')) or {'records': []}
+    for record in flat2vr['records']:
+        if record.get('repository') and any(key in reviewed for key, _ in AwesomeFlat2VR.pairs(record)):
+            repositories.add(record['repository'])
     return {'appids': sorted(appids), 'repositories': sorted(repositories, key=str.lower)}
 
 

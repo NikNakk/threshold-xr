@@ -394,6 +394,11 @@ private struct CatalogueRouteRow: View {
                     if implementation.isWorkInProgress {
                         Text("Work in progress").font(.caption).foregroundStyle(.secondary)
                     }
+                    if let listing = implementation.listing {
+                        Label("Listed by \(listing.source), not checked", systemImage: "questionmark.circle")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .help(listingHelp(listing))
+                    }
                     if implementation.hasLocalResult {
                         Label("Your result", systemImage: "person.crop.circle.badge.checkmark")
                             .font(.caption).foregroundStyle(.secondary)
@@ -462,6 +467,13 @@ private struct CatalogueRouteRow: View {
         case "oculus": "Oculus"
         default: api
         }
+    }
+
+    private func listingHelp(_ listing: VRCatalogue.Implementation.Listing) -> String {
+        var text = "From \(listing.source)'s list of VR ports"
+        if listing.addedBy == "bot" { text += ", found by its discovery bot" }
+        if let checked = listing.checked { text += ", version last confirmed \(checked)" }
+        return text + ". Its details and links haven't been checked for the Threshold XR catalogue."
     }
 
     private func resultHelp(_ results: [VRCatalogue.Implementation.Result]) -> String {

@@ -32,7 +32,9 @@ struct VRCatalogueTests {
         {"id": "pcvr-mods-hub:cyberpunk-2077", "game": "steam-1091500", "name": "CP_VRPort", "type": "dedicated_mod",
          "editions": ["gog", "steam"], "project": {"homepage": "https://github.com/dariulone/cyberpunk-vr-port"},
          "maturity": "wip", "unknown_field": {"ignored": true}},
-        {"id": "pcvr-mods-hub:banjo", "game": "hub-banjo", "name": "Banjo VR", "type": "other"}
+        {"id": "pcvr-mods-hub:banjo", "game": "hub-banjo", "name": "Banjo VR", "type": "other"},
+        {"id": "awesome-flat2vr:bw1-vr", "game": "hub-banjo", "name": "Banjo Port", "type": "engine_replacement",
+         "listing": {"source": "awesome-flat2vr", "added_by": "bot", "checked": "2026-12-01"}}
       ]
     }
     """#
@@ -52,6 +54,8 @@ struct VRCatalogueTests {
         #expect(byID["pcvr-mods-hub:skyrim-mod"]?.type == .other, "an unknown type is shown as Other")
         #expect(byID["half-life-2/hl2vr"]?.distribution?.steamAppID == 658920)
         #expect(byID["pcvr-mods-hub:cyberpunk-2077"]?.isWorkInProgress == true)
+        #expect(byID["awesome-flat2vr:bw1-vr"]?.listing == .init(source: "awesome-flat2vr", addedBy: "bot", checked: "2026-12-01"))
+        #expect(byID["half-life-2/hl2vr"]?.listing == nil)
     }
 
     @Test func statusIsTheBestResultAndRegressionsShow() throws {

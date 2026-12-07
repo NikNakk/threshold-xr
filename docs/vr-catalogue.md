@@ -92,6 +92,7 @@ The Steam store data is checked against these matches:
 | Source | Status | Format | Licence and handling |
 | --- | --- | --- | --- |
 | [PCVR Mods Installer Hub](https://github.com/Mr-Nlce/PCVR-Mods-Installer-Hub) | **Used** (`pcvr-mods-hub`) | `Core/Modules/Catalog.json`, about 430 entries, read at a pinned commit | MIT ([notice](third-party/PCVR-Mods-Installer-Hub-MIT.txt)). Only factual fields are kept: names, AppIDs, GOG and Epic IDs, controls, room scale, VR labels, repository and links, dates and the author's one-line note. Store blurbs (`GameInfoText`), media and installer steps are dropped. Its PowerShell installers are never fetched or run. |
+| [awesome-flat2vr](https://github.com/jrejaud/awesome-flat2vr) | **Used, after review** (`awesome-flat2vr`) | `data/ports.json`, about 520 ports (about 415 for a PC), read at a pinned commit | CC0, and its contributing guide invites other tools to use `data/ports.json`. Almost every entry is written by its daily discovery bot, which uses a language model and commits without review, so a port reaches the catalogue only after a person matches it to a game (see [Reviewing awesome-flat2vr ports](#reviewing-awesome-flat2vr-ports)). Only facts are kept: names, games, category, platform, status, controls, authors, version and date, https links, licence, who added it and when it was last checked. Standalone-only ports, notes, known bugs, required files, prices, images (mostly store art it cannot license) and review links are dropped. Downloads are never fetched. |
 | Steam store `appdetails` | **Used** (`steam-store`) | JSON per AppID, no key needed; about 1.6 s between requests | An undocumented public endpoint. Only facts are kept: AppID, name, type, platforms and the VR categories (31 VR Support, 53 VR Supported, 54 VR Only, 52 Tracked Controller Support). Descriptions and images are not stored. Only AppIDs the catalogue already uses are looked up. |
 | GitHub REST API | **Used** (`github-releases`) | Repository and releases JSON | Facts only: SPDX licence, archive state, newest release tag and date. In Actions it uses the workflow's own token; locally it uses `GITHUB_TOKEN` or `GH_TOKEN` if set, and works without one at a lower rate limit. |
 | [UEVR](https://github.com/praydog/UEVR) | Reference only | No compatibility database | Its licence now reads "All rights reserved". Nothing is copied. UEVR entries come from the sources above or from curated files. |
@@ -128,7 +129,7 @@ python3 catalogue/vrcat.py validate
 python3 -m unittest discover -s catalogue/tests
 ```
 
-`refresh` runs the hub first, then Steam and GitHub. The Steam and GitHub lookups cover the AppIDs and repositories that the hub and the curated files name. A refresh never leaves a worse snapshot behind:
+`refresh` runs the hub and awesome-flat2vr first, then Steam and GitHub. The Steam and GitHub lookups cover the AppIDs and repositories that the hub, the curated files, the overrides and the reviewed awesome-flat2vr ports name. A refresh never leaves a worse snapshot behind:
 
 - **Source fails:** if a source fails, returns no records, or is not JSON, its previous snapshot stays.
 - **Source shrinks:** if the hub returns fewer than 80% of its previous records, the previous snapshot stays. Use `--allow-shrink` once you have checked the drop.
@@ -189,6 +190,38 @@ An override can do four things:
 - `set`: replace fields by dotted path, for example `{"xr.apis": ["openxr"]}`
 
 An override whose record has gone upstream is reported as `stale-override`.
+
+## Reviewing awesome-flat2vr ports
+
+awesome-flat2vr is written mostly by a bot, so its ports are leads, not facts. The build never attaches one to a game by itself:
+
+- **Not yet reviewed:** the port is listed under `unresolved` and adds nothing. When exactly one catalogue game has the same name, the entry names it (`game`) with its Steam AppIDs.
+- **Matched:** an override with `game` or `steam_appid` attaches it.
+  - If the game already has the same port, by repository, link or name, the listing only fills in fields that route leaves out, at the lowest precedence. Its key becomes an alias.
+  - Otherwise it becomes a new route, `awesome-flat2vr:<key>`, with a `listing` field. The app shows it as "Listed by awesome-flat2vr, not checked".
+- **Excluded:** an override with `exclude` leaves it out for good.
+
+A port for several games is reviewed once per game, as `<slug>.<game slug>`.
+
+The matching is only as good as the names. Two games can share a name, such as Doom (1993) and DOOM (2016), so check each same-name match. To see what is waiting:
+
+```bash
+python3 catalogue/vrcat.py review
+```
+
+To accept matches, which writes overrides to `curated/overrides.json`:
+
+```bash
+python3 catalogue/vrcat.py review accept alan-wake-vr bendyvr=steam-622650 hatvr=253230 some-port=exclude
+```
+
+- `KEY` accepts the game with the same name.
+- `KEY=GAME` names a catalogue game.
+- `KEY=APPID` names the base game's Steam AppID; the build creates the game if the catalogue lacks it.
+- `KEY=exclude` leaves the port out.
+- `--all-same-name` accepts every same-name match at once. Check the result with `git diff` before you commit.
+
+Then run `build`. Accepting a match confirms the game, not the port: its details stay as the listing gives them, and its status stays Untested until Threshold XR runs it.
 
 ## Recording a Threshold XR result
 
@@ -282,6 +315,7 @@ Do not scrape web pages when a source has no stable machine-readable form. Curat
 
 ## Limitations
 
+- **awesome-flat2vr types:** a `mod` is recorded as a dedicated mod, a `source-port` as an engine replacement and a `profile` as UEVR (`rule:flat2vr-category-...` in provenance). Its `alpha` status is recorded as work in progress, and `3dof` or `mixed` controls as partial motion controls.
 - **Classification:** hub implementation types come from rules (labels such as UEVR, R.E.A.L. VR, REFramework, ROM, Wabbajack; otherwise game-specific mod). `provenance.type` shows which rule applied. R.E.A.L. VR is recorded as alternate-eye rendering.
 - **Controls:** the hub's controls flag (`MC`, `GP`, `VRGP`, `BOTH`) is the only motion-control source. `VRGP`, controllers acting as a gamepad, is recorded as no motion controls.
 - **Store data:** XR APIs come only from explicit OpenXR and OpenVR labels. Steam's "SteamVR" is a runtime, not an API, and is not mapped. Steam's VR categories mark native VR. They can be missing for older titles.
