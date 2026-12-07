@@ -21,6 +21,7 @@ public struct MonadoServicePresets: Sendable {
         public var yaw: Double = 0
         public var width = 4000
         public var height = 2040
+        public var offscreen = false
         public init() {}
     }
 
@@ -30,12 +31,14 @@ public struct MonadoServicePresets: Sendable {
         var previousPreset: Preset?
         var beforeSimulator: Data?
         var simulatorBytes: Data?
+        var forcedOffscreen: Bool?
         var applied: Preset?
         var appliedSettings: [String: String]?
     }
 
     private static let refresh = "XRT_MACOS_REFRESH_RATE_HZ"
     private static let displayLoss = "XRT_MACOS_EXIT_ON_DISPLAY_LOSS"
+    private static let offscreen = "XRT_COMPOSITOR_FORCE_DEBUG_IMAGE"
     private static let simulated = [
         "SIMULATED_DESKTOP", "SIMULATED_DISPLAY_WIDTH", "SIMULATED_DISPLAY_HEIGHT", "XRT_SIMULATED_EYE_GAZE",
         "SIMULATED_ROTATE", "SIMULATED_ROTATE_RATE", "SIMULATED_ROTATE_YAW_DEG", "SIMULATED_ROTATE_PITCH_DEG",
@@ -91,11 +94,16 @@ public struct MonadoServicePresets: Sendable {
         var environment = agent.environment
         for key in Self.simulated { environment.removeValue(forKey: key) }
         environment[Self.displayLoss] = state.developer[Self.displayLoss]
+        if state.forcedOffscreen == true, environment[Self.offscreen] == "1", let backup = state.beforeSimulator {
+            environment[Self.offscreen] = try LaunchAgentDefinition.decode(backup, url: plist).environment[Self.offscreen]
+        }
+        state.forcedOffscreen = nil
         let updated: Data
         switch target {
         case .simulator:
             let binary = URL(fileURLWithPath: executable)
-            let required = Set(Self.simulated)
+            var required = Set(Self.simulated)
+            if simulation.offscreen { required.insert(Self.offscreen) }
             guard FileProbe.containsEmbeddedStrings(required, in: binary) == required else {
                 throw ReleaseError.invalid("This Monado build does not support the simulator controls.")
             }
@@ -111,6 +119,10 @@ public struct MonadoServicePresets: Sendable {
             for (key, value) in zip(Self.simulated, values) { environment[key] = value }
             environment.removeValue(forKey: Self.refresh)
             environment[Self.displayLoss] = "0"
+            if simulation.offscreen {
+                environment[Self.offscreen] = "1"
+                state.forcedOffscreen = true
+            }
             agent.environment = environment
             updated = try agent.serialized()
             state.simulatorBytes = updated

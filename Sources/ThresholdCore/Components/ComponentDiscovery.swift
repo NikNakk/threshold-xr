@@ -28,6 +28,7 @@ public struct ComponentDiscovery: Sendable {
             wineXR(monado: monado),
             alyxHost(profile: profile),
             questHost(),
+            nativeXR(),
             thresholdHome(),
         ]
         return applyingSharedSelection(to: detected)
@@ -511,6 +512,30 @@ public struct ComponentDiscovery: Sendable {
             ],
             source: GitCheckoutInfo.read(at: thresholdRuntimeRoot)
         )
+    }
+
+    // MARK: Native games
+
+    func nativeXR() -> ComponentStatus {
+        let source = GitCheckoutInfo.read(at: context.workspace("threshold-native-xr"))
+        do {
+            guard let package = try NativeXRPackage.locate(context: context) else {
+                return ComponentStatus(id: .nativeXR, state: .notFound,
+                                       notes: ["Optional. Build and install it from threshold-native-xr with scripts/package.py --install."], source: source)
+            }
+            var artifacts = [
+                DetectedArtifact(role: "Package", kind: .manifest, url: package.manifestURL, source: package.source, version: package.manifest.version),
+                DetectedArtifact(role: "Library", kind: .library, url: package.library, source: package.source),
+            ]
+            artifacts += package.manifest.games.map {
+                DetectedArtifact(role: "Game definition", kind: .configuration, url: package.definition(of: $0), source: package.source)
+            }
+            return ComponentStatus(id: .nativeXR, state: artifacts.allSatisfy(\.exists) ? .detected : .partial,
+                                   version: package.manifest.version, location: package.directory.path, artifacts: artifacts,
+                                   notes: ["Loaded into a game only when Threshold XR starts it. The game's own files are not changed."], source: source)
+        } catch {
+            return ComponentStatus(id: .nativeXR, state: .partial, notes: [.warning(error.localizedDescription)], source: source)
+        }
     }
 
     // MARK: Threshold Home

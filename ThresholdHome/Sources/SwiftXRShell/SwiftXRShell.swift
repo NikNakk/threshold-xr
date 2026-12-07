@@ -67,6 +67,7 @@ private final class SwiftXRShellAppDelegate: NSObject, NSApplicationDelegate {
         companionWindow = companion
         // Menus stay installed when managed: their key equivalents (⇧⌘M to
         // release the mouse, ⌘1–4) still work while Home is frontmost.
+        companion.onOpenVideo = { [weak self] url in self?.openLocalVideo(url) ?? false }
         companion.installMenus()
         if !ShellLaunch.isManaged { companion.showWindow(nil) }
         startHomeControl()
@@ -340,6 +341,23 @@ private final class SwiftXRShellAppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             try enterExternal(application, external: external)
+        }
+    }
+
+    private func openLocalVideo(_ url: URL) -> Bool {
+        guard url.isFileURL, mode != .external, session != nil, shellModel?.externalActivity == nil else { return false }
+        do {
+            if mode != .video {
+                returnHome()
+                try enterVideo()
+            }
+            guard let videoMode else { return false }
+            videoMode.beginOpenMedia(url.path)
+            return true
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
+            return false
         }
     }
 
@@ -776,12 +794,14 @@ private final class SwiftXRShellAppDelegate: NSObject, NSApplicationDelegate {
             runtime: status.runtime, input: status.input, canGoHome: status.canGoHome,
             canSwitchModes: status.canSwitchModes, canStopApp: status.canStopApp,
             mouseCaptureEnabled: status.mouseCaptureEnabled, canRetryConnection: status.canRetryConnection,
-            notice: shellModel?.launchError
+            notice: videoMode?.statusError ?? shellModel?.launchError
         ))
     }
 
     private func startHomeControl() {
-        let server = HomeControlServer { [weak self] command in
+        let server = HomeControlServer(onOpenVideo: { [weak self] url in
+            MainActor.assumeIsolated { _ = self?.openLocalVideo(url) }
+        }) { [weak self] command in
             MainActor.assumeIsolated { self?.handleHomeCommand(command) }
         }
         do {
@@ -1200,7 +1220,21 @@ enum ShellLaunch {
 @main
 struct SwiftXRShell {
     @MainActor
-    static func main() {
+    static func main() async {
+        let args = Array(CommandLine.arguments.dropFirst())
+        if let command = args.first, ["--inspect-insv", "--preview-insv", "--benchmark-insv", "--stereo-preview-insv", "--generate-spherical-depth-insv", "--depth-reprojection-insv"].contains(command) {
+            do { try await INSVCommand.run(args) }
+            catch {
+                fputs("\(error.localizedDescription)\n", stderr)
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
+        runApplication()
+    }
+
+    @MainActor
+    private static func runApplication() {
         let application = XRMacApplication.shared
         // Inside Threshold XR, Home runs without a Dock icon or status
         // window; Threshold XR's Home tab shows its status instead.

@@ -1,14 +1,15 @@
 import Foundation
 
-/// Every application Threshold XR and Threshold Home can start, from three
+/// Every application Threshold XR and Threshold Home can start, from four
 /// sources: Threshold Home's catalog (`apps.json`), the applications
-/// threshold-runtime provides (`threshold-run --list --json`), and the VR
-/// games macOS Steam has installed. Both apps load this one list, so an app
+/// threshold-runtime provides (`threshold-run --list --json`), the Mac games
+/// the native games package knows, and the VR games macOS Steam has installed. Both apps load this one list, so an app
 /// added to any source appears in both.
 public struct ApplicationCatalog: Sendable, Equatable {
     public enum Source: String, Sendable, Hashable, CaseIterable {
         case shellCatalog
         case framework
+        case native
         case steam
 
         /// The heading both apps show for this source's applications.
@@ -16,6 +17,7 @@ public struct ApplicationCatalog: Sendable, Equatable {
             switch self {
             case .shellCatalog: return "Manually configured"
             case .framework: return "Threshold Runtime"
+            case .native: return "Mac games"
             case .steam: return "Steam"
             }
         }
@@ -49,6 +51,10 @@ public struct ApplicationCatalog: Sendable, Equatable {
         merge(
             shell: Result { try ShellAppCatalog.load(context: context) },
             framework: Result { try FrameworkCatalog.load(context: context) },
+            native: Result {
+                guard let package = try NativeXRPackage.locate(context: context) else { return [] }
+                return try NativeGame.installed(package, context: context)
+            },
             steam: Result { try SteamLibrary.scan(context: context) },
             context: context
         )
@@ -61,6 +67,7 @@ public struct ApplicationCatalog: Sendable, Equatable {
     static func merge(
         shell: Result<[ShellAppEntry], Error>,
         framework: Result<[FrameworkProfile], Error>,
+        native: Result<[NativeGame], Error> = .success([]),
         steam: Result<SteamLibrary.Scan, Error> = .success(.init()),
         context: DiscoveryContext
     ) -> ApplicationCatalog {
@@ -88,6 +95,13 @@ public struct ApplicationCatalog: Sendable, Equatable {
             }.filter { !taken.contains($0.id) }
         case let .failure(error):
             catalog.problems.append(Problem(source: .framework, message: error.localizedDescription))
+        }
+        switch native {
+        case let .success(games):
+            let taken = Set(catalog.targets.map(\.id))
+            catalog.targets += games.map { $0.target(context: context) }.filter { !taken.contains($0.id) }
+        case let .failure(error):
+            catalog.problems.append(Problem(source: .native, message: error.localizedDescription))
         }
         switch steam {
         case let .success(scan):

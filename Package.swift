@@ -17,6 +17,15 @@ let swiftXR: Package.Dependency = FileManager.default.fileExists(atPath: localSw
     ? .package(path: localSwiftXR)
     : .package(url: "https://github.com/NikNakk/SwiftXR.git", branch: "swiftxr-video-player-poc")
 
+// The local shared reprojection engine is opt-in for Threshold Home development.
+let depthCorePath = desktopOnly ? nil : Context.environment["THRESHOLD_DEPTH_CORE_PATH"]
+let depthCorePackages: [Package.Dependency] = depthCorePath.map {
+    [.package(name: "ThresholdDepthReprojection", path: $0)]
+} ?? []
+let depthCoreProducts: [Target.Dependency] = depthCorePath == nil ? [] : [
+    .product(name: "DepthReprojectionCore", package: "ThresholdDepthReprojection"),
+]
+
 // Threshold Home links the Khronos OpenXR loader installed in /usr/local/lib.
 let openXRLoaderLinkerSettings: [LinkerSetting] = [
     .unsafeFlags([
@@ -42,7 +51,8 @@ let desktopTargets: [Target] = [
     .target(name: "CThresholdAudio"),
     .target(name: "CThresholdArchive", linkerSettings: [.linkedLibrary("archive")]),
     .executableTarget(name: "ThresholdXR", dependencies: ["ThresholdCore"]),
-    .executableTarget(name: "ThresholdXRService", dependencies: ["ThresholdCore"]),
+    .executableTarget(name: "ThresholdXRService", dependencies: ["ThresholdCore"],
+                      resources: [.copy("Resources/OpenXRSmoke.m")]),
     .testTarget(name: "ThresholdCoreTests", dependencies: ["ThresholdCore"]),
 ]
 
@@ -60,7 +70,7 @@ let homeTargets: [Target] = [
             "CVizBridge",
             "ThresholdCore",
             .product(name: "SwiftXR", package: "SwiftXR"),
-        ],
+        ] + depthCoreProducts,
         path: "ThresholdHome/Sources/SwiftXRShell",
         linkerSettings: openXRLoaderLinkerSettings + [
             .linkedFramework("ApplicationServices"),
@@ -87,10 +97,10 @@ let homeTargets: [Target] = [
 
 let package = Package(
     name: "ThresholdXR",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(depthCorePath == nil ? .v14 : .v15)],
     products: desktopProducts + (desktopOnly ? [] : [
         .executable(name: "swiftxr-shell", targets: ["SwiftXRShell"]),
     ]),
-    dependencies: desktopOnly ? [] : [swiftXR],
+    dependencies: desktopOnly ? [] : [swiftXR] + depthCorePackages,
     targets: desktopTargets + (desktopOnly ? [] : homeTargets)
 )

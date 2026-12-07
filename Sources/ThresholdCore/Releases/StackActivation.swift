@@ -7,7 +7,8 @@ public struct StackActivation: Sendable {
     public struct Receipt: Codable, Sendable {
         public let stackID: String
         public let buildTag: String
-        public let composition: URL
+        /// The NotProton composition published with the stack; nil when only the native side was switched.
+        public let composition: URL?
         public let activatedAt: Date
     }
 
@@ -73,7 +74,7 @@ public struct StackActivation: Sendable {
                       needsRecovery: journal.pending != nil)
     }
 
-    public func activate(localStackID: String, composition: URL) async throws -> Receipt {
+    public func activate(localStackID: String, composition: URL?) async throws -> Receipt {
         guard ReleaseRepository.isDigest(localStackID) else { throw ReleaseError.invalid("Choose an installed shared build.") }
         let source = packageRoot.appending(path: "stacks/\(localStackID).json")
         return try await activate(composition: composition) {
@@ -87,13 +88,15 @@ public struct StackActivation: Sendable {
         }
     }
 
-    public func activate(release: InstalledReleaseStack, composition: URL) async throws -> Receipt {
+    /// With no composition, the Windows plugin is left as it is: only Monado, the client
+    /// environment and the native selection change.
+    public func activate(release: InstalledReleaseStack, composition: URL?) async throws -> Receipt {
         try await activate(composition: composition) {
             try LaunchStack.resolve(release, root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
         }
     }
 
-    private func activate(composition: URL, load: () async throws -> LaunchStack) async throws -> Receipt {
+    private func activate(composition: URL?, load: () async throws -> LaunchStack) async throws -> Receipt {
         let lock = try LocalPackageManager.acquireMutationLock(root: packageRoot)
         defer { LocalPackageManager.releaseMutationLock(lock) }
         let pluginLock = try plugin.acquireLock()
@@ -113,8 +116,10 @@ public struct StackActivation: Sendable {
         try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: CPU_TYPE_ARM64, role: "Native Monado client")
         let clientAgent = try clientDefinition(runtime: runtime)
         let descriptors = try plugin.descriptorSnapshot()
-        let prepared = try plugin.prepare(from: composition, checkRuntimeDescriptor: true) { library in
-            try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: CPU_TYPE_X86_64, role: "NotProton x86_64 Monado client")
+        let prepared = try composition.map { composition in
+            try plugin.prepare(from: composition, checkRuntimeDescriptor: true) { library in
+                try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: CPU_TYPE_X86_64, role: "NotProton x86_64 Monado client")
+            }
         }
         let previousEnvironment = FileProbe.exists(servicePlist) ? try LaunchAgentDefinition.load(from: servicePlist).environment : [:]
         let before = try await capture(descriptors: descriptors)
@@ -139,11 +144,11 @@ public struct StackActivation: Sendable {
             var environment = before.sessionEnvironment
             environment.updateValue(runtime, forKey: "XR_RUNTIME_JSON")
             try await setSessionEnvironment(environment)
-            try plugin.publish(prepared, originals: descriptors)
+            if let prepared { try plugin.publish(prepared, originals: descriptors) }
             try stack.write(to: selection)
             if before.serviceRunning { try await service.start() }
             let receipt = Receipt(stackID: stack.id, buildTag: stack.monadoBuildTag,
-                                  composition: prepared.directory, activatedAt: Date())
+                                  composition: prepared?.directory, activatedAt: Date())
             try writeJournal(Journal(active: receipt, previous: Previous(receipt: journal.active, snapshot: before),
                                      retainedPackages: [packages, before.packages]))
             return receipt

@@ -21,12 +21,13 @@ It is an ordinary desktop app. It opens and works with no headset connected. It 
   - Headset
 
   Also on Home: Start, Stop and Restart for Monado's LaunchAgent (plus Load when it is unloaded), the system and login-session OpenXR registration (read-only), and a button to open Threshold Home.
-- **Components**: detects each component and shows its version, location, the files it found, its source checkout (branch and commit) and how each path was found. You can override the detection path for any component.
+- **Set Up**: a checklist that installs and activates the recommended stack (a tested set of component releases published from this repository), checks the Monado service, OpenXR registration and headset, and, if you want Windows games, Rosetta, CrossOver, NotProton and the Windows plugin. It opens at launch when something required is missing. See [design §5.9](docs/design.md#59-curated-stacks-and-first-run-setup-proposed-6-december-2026).
+- **Components**: detects each component and shows its version, location, the files it found, its source checkout (branch and commit) and how each path was found. With **Show developer options** on (Settings → Stacks), you can also override the detection path for any component, and install single builds from GitHub.
 - **Settings**: 11 real Monado options and 4 app preferences. Each setting records its type, valid values, default, owner, whether it applies live or needs a service reload, and whether it is advanced or developer-only.
 - **Monado's last run**: Home shows problems from the latest run in Monado's service log (for example a compositor that could not set the display's refresh rate, or a USB interface it could not claim), and a launch notes any problem Monado logged while it ran.
 - **Headset**: PS VR2 USB presence, Monado devices and clients, and [headset audio routing, volume, and mute](docs/headset-audio.md).
 - **Diagnostics**: the service's log, the app's activity log, the full OpenXR runtime search order, the client-environment variables, the environment of the loaded service, and a copyable report.
-- **Applications (direct launch)**: starts apps from the shared application list (Threshold Home's `apps.json`, threshold-runtime's applications and macOS Steam's installed VR games, the same list Home shows) straight into the headset, without Threshold Home.
+- **Applications (direct launch)**: starts apps from the shared application list (Threshold Home's `apps.json`, threshold-runtime's applications, supported Mac games and macOS Steam's installed VR games, including games set up with UEVR through NotProton or with Black Mesa VR, the same list Home shows) straight into the headset, without Threshold Home. The sidebar lists each source under Applications; choose one to show only its applications.
   - `.app` bundles open through Launch Services; executables and scripts run with their output logged to `~/Library/Logs/Threshold XR/Launches/<app>/`.
   - Each launch is followed through *Starting*, *Running*, *Connected* (a new Monado connection appears), *In headset* (Monado reports the matching client's session as visible or active), then *Ended*, *Crashed* (crash signal or a new macOS crash report) or *Failed*.
   - Stop sends a normal quit and forces it after 3 s.
@@ -35,6 +36,7 @@ It is an ordinary desktop app. It opens and works with no headset connected. It 
   - Launched apps keep running if Threshold XR quits.
   - **Import Quest APK…** inspects the APK's package, version, engine, architecture and XR libraries, then presents the runtime adapter's preparation requirements. ARM64 Unity OpenXR APKs use the shared Unity adapter. The hash-pinned SourceVR 0.1.28 release uses the native adapter with a campaign selector and retail Half-Life 2/Portal content folders. Unsupported engines and SourceVR releases show a specific explanation. Inspection needs Python 3; preparation also needs Java and `apktool`, with setup guidance shown when apktool is missing. Threshold XR keeps the APK and preparation receipt in `~/Library/Application Support/Threshold XR/QuestApps/`, publishes the generated profile into `THRESHOLD_PROFILES` (default: the runtime checkout's `profiles/`), and reloads the apps list. SourceVR links retail content, so keep those folders available. Preparation does not establish headset compatibility.
   - Quest engine rules, pins, staging and launch defaults live behind threshold-runtime's `android/tools/quest_import.py` JSON interface. Pins identify the APK bytes; a separate preparation receipt records the adapter and content inputs; the existing runtime profile format remains compatible. Failed preparation does not publish a profile.
+  - [Mac games](docs/native-games.md), with the optional native games package: some Unreal Engine 4 games from Steam, opened in the headset, with a **Settings…** page for what their headset menu offers.
   - **Add Application…** and **Edit…** provide forms for manual applications and runtime profiles, including name, icon, OpenXR client name, arguments and environment. Runtime dependency paths and advanced guest/profile settings are editable; saves preserve other profile fields and reject files changed since the editor opened. Both Threshold XR and Threshold Home read the resulting catalog. Steam entries offer **Manage in Steam**.
 
 ## Data folder
@@ -242,6 +244,8 @@ Simulator and Developer. Presets use the same LaunchAgent backup folder as
 individual settings. The bundled `threshold-xr-service` helper provides the same
 actions for scripts. Steam applications have a **Windows XR → Record a Session…**
 action for Monado session marks and KosmicKrisp diagnostics.
+
+For a native OpenXR check without a headset, run the [developer smoke test](docs/developer-smoke.md).
 
 See [desktop releases and Windows setup](docs/distribution.md) for independent
 desktop builds, CI, and the Developer ID release procedure.

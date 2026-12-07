@@ -221,6 +221,148 @@ installs. Workflows also record build provenance with GitHub artifact attestatio
 threshold-runtime and alyx-native stay private and are not released; their applications keep
 coming from the local workspace (§6).
 
+### 5.9 Curated stacks and first-run setup (proposed 6 December 2026)
+
+**Problem.** §5.8 gives every component its own release and lets Threshold XR install
+each one, but a new user still has to know which components they need and which versions
+work together. They also have to know that installing a component doesn't make it the
+running one, and then set up Rosetta, CrossOver and NotProton in the right order. The
+mechanics work; a typical user can't find the path through them.
+
+**Not chosen: monolithic releases.** We considered packaging everything except Wine and
+NotProton into one archive on the threshold-xr repository and rejected it:
+
+- The hardest steps (CrossOver, Rosetta, NotProton and its Rosetta runner) would stay
+  outside the archive, so it wouldn't remove the steps where users get stuck.
+- A fix to one component would mean rebuilding, re-signing and re-downloading every
+  component. Today it is one fork release and an Update button.
+- threshold-xr would become the distributor of every binary in the archive, with each
+  licence's obligations (source offers for LGPL components in particular). At the moment
+  each fork publishes its own source next to its binaries.
+- It would duplicate payloads that §5.3's versioned folders already share between stacks.
+
+**Decision: stack releases published from threshold-xr.** The stack format (§5.2,
+`threshold-xr/stack-1`) already pins each component release by manifest SHA-256. We
+publish those stacks as releases of the threshold-xr repository itself:
+
+- Tag `stack-<channel>-<yyyymmdd>`. The assets are `threshold-stack.json` and a short
+  `VERIFIED.md` recording the hardware evidence (headset, applications, session length).
+  The binaries stay on the forks' releases.
+- Two channels, as in §5.5: **stable** (hardware evidence recorded) and **experimental**
+  (built, automated checks pass, no headset sign-off). Threshold XR follows the newest
+  stable release by default and shows experimental only when the user opts in.
+- A stack release covers the components Threshold XR installs: Monado with its Wine
+  client, xrizer, KosmicKrisp, Klepton, DXMT and the Wine XR bridge. The Windows side is
+  composed on top of the user's own NotProton and CrossOver install, using the existing
+  Compose Plugin flow. The stack records the minimum and tested versions of those, not
+  the runners themselves (see Decisions below).
+- Optionally, CI can attach an offline archive built from exactly the stack's pins, for
+  machines without network access. It is a by-product of the stack, never a separate way
+  to release, and it is subject to the licence point above.
+
+To the user, "Threshold XR 2026-12 stable" is one release with one version, even though
+its files come from several repositories.
+
+**Setup assistant.** On first launch, or whenever a required check fails, Threshold XR
+opens a setup assistant instead of the Components view. Each step has a detector, a single
+action that fixes it, and a state (done, needs action, skipped, not applicable). Most
+detectors already exist on Home, Components and Diagnostics.
+
+| Step | Detects | Action |
+| --- | --- | --- |
+| Recommended stack | No active managed or adopted stack | Install and activate the current stable stack (below) |
+| Monado service | LaunchAgent missing or unloaded | Load it with `launchctl bootstrap` ([README](../README.md), key decision 3) |
+| OpenXR registration | System and session registrations don't point at the active Monado | Explain the change, then fix it with the one admin prompt in §5.6 |
+| Headset | PS VR2 not on USB | Show how to connect it. This step can be skipped; setup does not depend on it |
+| Rosetta (Windows games only) | Rosetta not installed | Link to Apple's instructions, then check again |
+| CrossOver and NotProton (Windows games only) | Missing, or older than the stack's minimum; newer than tested is shown as untested | Link to CodeWeavers and NotProton, then check again |
+| Windows plugin (Windows games only) | No NotProton composition for the active stack | Run Compose Plugin with the stack's defaults and the detected runner |
+
+The Windows rows appear only after the user chooses "I want to play Windows VR games
+from Steam". Someone who only uses native apps never sees them.
+
+**Installing a curated stack also activates it.** In §5.8, installing makes files
+available and changes nothing that runs. That stays true for single components and
+for **Install Stack…**. A stack installed from the assistant or from a stable or
+experimental stack release instead installs and activates in one operation:
+
+1. Download and verify every component (unchanged from §5.8). Nothing is activated
+   unless every component succeeds.
+2. Record what is active now (the LaunchAgent, client environment, `current` pointers
+   and any NotProton composition) as a rollback point.
+3. Activate as in §5.3: run the stack's `monado-service-xpc-control install`, move the
+   pointers, and update the client environment.
+4. Run the passive readiness check (§2 decision 2). If the runtime doesn't become ready,
+   offer to roll back to step 2's record.
+
+Updating to a newer stable stack works the same way. It is offered, never automatic, and
+the previous stack stays installed for rollback.
+
+**Developer controls are hidden by default.** A **Show developer options** preference
+(default off) shows GitHub Builds, per-component installs, experimental prereleases,
+Shared Builds, path overrides and local derived stacks (§5.5). Turning it off hides
+these controls without removing anything they set up.
+
+**Decisions (6 December 2026).** These were open questions in the first draft.
+
+- **KosmicKrisp is public.** `NikNakk/mesa` is a public repository with public releases,
+  and stable stacks pin it. The release build copies Mesa's licence texts (`licenses/`
+  and `docs/license.rst`) into each archive. [distribution.md](distribution.md) is updated.
+- **Wine runners are tested with a stack, not pinned in it.** Stable stacks do not pin the
+  `wine` component. A stack with the Windows bridge records, in its `windows` block, the
+  minimum supported CrossOver build and NotProton version for Steam Play, and the runners it
+  was tested with: CrossOver plus NotProton combinations, and open-source Wine versions for
+  standalone applications. The assistant blocks only below the minimum. Newer versions are
+  allowed and shown as untested; the tested combination is shown as such.
+- **Stable sign-off is the repository owner's.** The publish workflow refuses a stable stack
+  run by anyone else; anyone with write access can publish experimental stacks.
+  `VERIFIED.md` carries the owner's evidence text as written, with no fixed format yet.
+
+**Implementation order.**
+
+1. Publish stack releases: a CI job on threshold-xr that turns a reviewed stack JSON into
+   a `stack-*` release, and discovery of the newest release per channel.
+2. Install with activation and rollback for curated stacks.
+3. The setup assistant, starting with the native rows; the Windows rows reuse the
+   existing Windows setup checklist and Compose Plugin.
+4. The **Show developer options** preference.
+
+**Implementation status (6 December 2026).** All four steps are built; no stack has been
+published yet.
+
+- Publishing: commit a stack made with `release/make-stack.py --id stack-<channel>-<yyyymmdd>`
+  to `release/stacks/`, then run the **Publish a stack release** workflow
+  (`.github/workflows/stack-release.yml`). `release/prepare-stack-release.py` checks the ID,
+  channel and evidence, requires Monado, xrizer and KosmicKrisp, and downloads every pinned
+  manifest to compare its SHA-256. The release is uploaded as a draft, then published;
+  existing tags are never replaced. Experimental stacks are published as prereleases.
+- Discovery: `StackReleaseCatalogue` reads the newest valid release per channel, skips
+  drafts (and prereleases for stable), and rejects a stack whose file differs from the
+  release asset, whose ID or channel differs from its tag, or which is stable without evidence.
+- Install and activate: `CuratedStackSetup` reuses an installed stack with the same ID only
+  if its pins are identical, otherwise installs it, then activates it with
+  `StackActivation`. Activation no longer requires a NotProton composition: without one,
+  the Windows plugin is left as it is, and the receipt records that, so the assistant asks
+  for a new composition when an older plugin is still installed.
+- The assistant opens at launch when a required step needs attention (unless developer
+  options are on), and from **Set Up…** in the toolbar. It replaces the old first-run
+  Windows requirements sheet. `threshold-xr --snapshot DIR --snapshot-setup [--windows]`
+  renders it.
+
+Differences from the design above:
+
+- The readiness check after activation is the one activation already makes: launchd must
+  have registered the stack's Monado executable and the client environment must have
+  updated, or the previous configuration is restored. Monado is on-demand, so it is not
+  listening after activation and a socket check would always fail. Rollback stays available
+  from **Launch Stack → Activate or Roll Back…**.
+- The OpenXR registration step explains the problem but has no fix button. There is still no
+  privileged helper for the system registration (§5.6), and activation already selects
+  Monado for the login session.
+- **Show developer options** hides Install Stack, GitHub Builds, Shared Builds, Set Up Wine,
+  Installed Releases, launch-stack selection, Installed Versions and detection paths.
+  **Activate or Roll Back…** and **Detect Again** stay visible.
+
 ## 6. Applications and the guest-app framework boundary
 
 The Alyx and Monado pacing work has moved the guest-app framework into its own repository, `~/Code/threshold-runtime` (private, NikNakk/threshold-runtime, MIT): the Linux guest layer (`linux/`) and Android guest layer (`android/`, formerly `alyx-native/quest-host`) on Klepton, per-app fixes, launch and record tools. Launchers find it through `THRESHOLD_RUNTIME`; builds still go to the `THRESHOLD_WORKSPACE` (default `~/Code/alyx-native`). Threshold XR's Quest host detection follows both. Profiles will carry `monado.build_tag`, read from the built binaries (the compiled-in version can lag the source), alongside the commit, branch, build directory and `service: isolated|installed`. Threshold XR should treat that framework as an external provider of applications:

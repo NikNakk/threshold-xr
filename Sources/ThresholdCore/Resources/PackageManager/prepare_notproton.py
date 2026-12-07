@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-# Shared with threshold-wine-xr, revision ed16a28. TXR supplies managed component paths.
+# Shared with threshold-wine-xr, revision e7250b7. TXR supplies managed component paths.
 def read_stack(path):
     value = json.loads(Path(path).read_text())
     if value.get('schema') != 'threshold-xr/launch-stack-1' or not value.get('id'):
@@ -142,6 +142,10 @@ def foveation_records(scope):
             # Vulkan games: Monado publishes maps and per-eye profiles on the swapchain images
             # and KosmicKrisp foveates the game's own eye targets from them.
             ('env','KK_IMPLICIT_FDM=auto'),('env','MESA_KK_EXPERIMENTAL=fdm_rate'),
+            # A game whose OpenXR session runs in a helper process (a VR mod's) renders in
+            # another: threshold-foveation (0.6 or later) shares the process profile Monado
+            # publishes in the helper with the renderer's KosmicKrisp. Unused otherwise.
+            ('env','TF_PROCESS_PROFILE_SHARE=threshold-xr'),
             ('description_on','Without eye tracking the runtime refuses it unless the centre is fixed.'),*scope]),
         ('NOTPROTON_ENV_KK_IMPLICIT_SINGLE',[('label','Single-sample eye targets'),
             ('description','Vulkan games through KosmicKrisp: also foveate eye targets without multisampling, as The Talos Principle VR renders.'),

@@ -34,22 +34,25 @@ enum VideoSourceError: Error, CustomStringConvertible {
 final class VideoSource {
     let url: URL
     let player: AVPlayer
-    let videoOutput: AVPlayerItemVideoOutput
+    let videoOutput: AVPlayerItemVideoOutput?
+    let insv: INSVPlayback?
     let displaySize: CGSize
     let duration: CMTime
 
-    private let textureCache: CVMetalTextureCache
+    private let textureCache: CVMetalTextureCache?
     private var retainedFrames: [VideoFrame] = []
     private let retainedFrameLimit = 16
 
     private init(
         url: URL,
         player: AVPlayer,
-        videoOutput: AVPlayerItemVideoOutput,
+        videoOutput: AVPlayerItemVideoOutput?,
         displaySize: CGSize,
         duration: CMTime,
-        textureCache: CVMetalTextureCache
+        textureCache: CVMetalTextureCache?,
+        insv: INSVPlayback? = nil
     ) {
+        self.insv = insv
         self.url = url
         self.player = player
         self.videoOutput = videoOutput
@@ -62,6 +65,11 @@ final class VideoSource {
         url: URL,
         device: any MTLDevice
     ) async throws -> VideoSource {
+        if url.pathExtension.lowercased() == "insv" {
+            let insv = try await INSVPlayback.open(url, device: device)
+            return VideoSource(url: url, player: insv.player, videoOutput: nil, displaySize: CGSize(width: 2, height: 1),
+                               duration: insv.duration, textureCache: nil, insv: insv)
+        }
         let asset = AVURLAsset(url: url)
         let tracks = try await asset.loadTracks(withMediaType: .video)
         guard let track = tracks.first else { throw VideoSourceError.noVideoTrack }
@@ -114,6 +122,7 @@ final class VideoSource {
     }
 
     func waitUntilReady(timeout: TimeInterval = 5) async throws {
+        if let insv { try await insv.prepare(); return }
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             guard let item = player.currentItem else {
@@ -133,14 +142,28 @@ final class VideoSource {
         throw VideoSourceError.playerItemReadinessTimedOut
     }
 
-    func play() { player.play() }
-    func pause() { player.pause() }
+    func play() {
+        if let insv { insv.play() } else { player.play() }
+    }
+
+    func pause() {
+        if let insv { insv.pause() } else { player.pause() }
+    }
+
+    func seek(to seconds: Double) {
+        if let insv {
+            insv.seek(to: seconds)
+        } else {
+            player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600),
+                        toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+    }
 
     func setVolume(_ newValue: Float) {
         player.volume = min(max(newValue, 0), 1)
     }
 
-    var isPlaying: Bool { player.rate != 0 }
+    var isPlaying: Bool { insv?.isPlaying ?? (player.rate != 0) }
     var volume: Float { player.volume }
 
     var durationSeconds: Double? {
@@ -149,14 +172,16 @@ final class VideoSource {
     }
 
     var currentTimeSeconds: Double {
+        if let insv { return insv.time }
         let seconds = CMTimeGetSeconds(player.currentTime())
         return seconds.isFinite ? seconds : 0
     }
 
     var playbackRate: Float { player.rate }
-    var failureDescription: String? { player.currentItem?.error?.localizedDescription }
+    var failureDescription: String? { insv?.decoder.failure ?? player.currentItem?.error?.localizedDescription }
 
     func latestFrame() throws -> VideoFrame? {
+        guard let videoOutput, let textureCache else { return nil }
         let itemTime = videoOutput.itemTime(forHostTime: CACurrentMediaTime())
         guard videoOutput.hasNewPixelBuffer(forItemTime: itemTime) else {
             return retainedFrames.last

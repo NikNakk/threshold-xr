@@ -1,0 +1,210 @@
+#if canImport(DepthReprojectionCore)
+import DepthReprojectionCore
+import Foundation
+import Metal
+import simd
+import SwiftXR
+
+/// First shared-engine path for sidecars with an explicit inverse-range calibration.
+@MainActor
+final class INSVReprojection {
+    let atlasToBody: simd_quatf
+    let engine: ReprojectionEngine
+    let stitcher: INSVRenderer
+    private let motion: INSVMotion
+    private let encoding: DepthEncoding
+    private let overlay: MTLRenderPipelineState
+
+    init(device: MTLDevice, destinationFormat: MTLPixelFormat, motion: INSVMotion, atlasToBody: simd_quatf,
+         scale: Float, offset: Float) throws {
+        self.motion = motion
+        self.atlasToBody = atlasToBody
+        self.encoding = .inverseDepth(measure: .radial, scale: scale, offset: offset)
+        engine = try ReprojectionEngine(device: device)
+        stitcher = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm_srgb)
+        let linearOutput = destinationFormat == .bgra8Unorm_srgb || destinationFormat == .rgba8Unorm_srgb
+        let library = try device.makeLibrary(source: """
+            #include <metal_stdlib>
+            using namespace metal;
+            struct Vertex { float4 p [[position]]; float2 uv; };
+            vertex Vertex reprojected_vertex(uint i [[vertex_id]]) {
+                const float2 points[] = { float2(-1,-1), float2(3,-1), float2(-1,3) };
+                const float2 p = points[i];
+                return { float4(p, 0, 1), float2(0.5, -0.5) * p + 0.5 };
+            }
+            fragment half4 reprojected_fragment(Vertex in [[stage_in]], texture2d<half, access::read> image [[texture(0)]]) {
+                uint2 size(image.get_width(), image.get_height());
+                const half4 sample = image.read(min(uint2(in.uv * float2(size)), size - 1));
+                if (\(linearOutput ? "true" : "false")) return sample;
+                const float3 rgb = max(float3(sample.rgb), 0.0);
+                const float3 srgb = select(1.055 * pow(rgb, float3(1.0 / 2.4)) - 0.055,
+                                          12.92 * rgb, rgb <= 0.0031308);
+                return half4(half3(srgb), sample.a);
+            }
+            """, options: nil)
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "reprojected_vertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "reprojected_fragment")
+        let color = descriptor.colorAttachments[0]!
+        color.pixelFormat = destinationFormat
+        color.isBlendingEnabled = true
+        color.sourceRGBBlendFactor = .sourceAlpha
+        color.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        color.sourceAlphaBlendFactor = .one
+        color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        overlay = try device.makeRenderPipelineState(descriptor: descriptor)
+    }
+
+    func physicalOrientation(at pts: Double) -> simd_quatf {
+        let attitude = motion.interpolated(at: motion.midExposure(pts)).attitude
+        return Self.engineOrientation(attitude)
+    }
+
+    nonisolated static func engineOrientation(_ q: simd_quatf) -> simd_quatf {
+        simd_quatf(ix: q.imag.x, iy: -q.imag.y, iz: -q.imag.z, r: q.real)
+    }
+
+    func prepare(_ pair: INSVFramePair, calibration: INSVCalibration, depth: MTLTexture, confidence: MTLTexture,
+                 command: MTLCommandBuffer) throws -> PreparedObservation {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: 2048,
+                                                                  height: 1024, mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = [.renderTarget, .shaderRead]
+        guard let atlas = engine.device.makeTexture(descriptor: descriptor) else {
+            throw INSVError.invalid("Could not allocate the INSV colour atlas")
+        }
+        try stitcher.prepare(pair, calibration: calibration, commandBuffer: command)
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = atlas
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = command.makeRenderCommandEncoder(descriptor: pass) else {
+            throw INSVError.invalid("Could not encode the INSV colour atlas")
+        }
+        stitcher.encode(pair, calibration: calibration, viewToBody: simd_float3x3(atlasToBody),
+                        fov: .zero, panorama: true, encoder: encoder)
+        encoder.endEncoding()
+        let basis = simd_quatf(ix: 1, iy: 0, iz: 0, r: 0)
+        let uprightFromAtlas = basis * motion.mounting.inverse * atlasToBody
+        let orientation = simd_normalize(physicalOrientation(at: pair.time) * uprightFromAtlas)
+        let observation = SourceObservation(color: atlas, depth: depth, depthEncoding: encoding, pose: Pose(orientation: orientation),
+            projection: .fullEquirectangular, timestamp: pair.time, sourceID: "INSV", confidence: confidence, confidenceThreshold: 1 / 255)
+        command.addCompletedHandler { _ in withExtendedLifetime(pair) {} }
+        return try engine.prepare(observation, commandBuffer: command)
+    }
+
+    func warp(_ primary: PreparedObservation, target: TargetView, command: MTLCommandBuffer) throws -> MTLTexture {
+        // Calibrated direct video remains visible in uncovered pixels. Extrapolating
+        // an invalid sidecar region would instead paint fabricated colour over it.
+        var options = SynthesisOptions()
+        options.backgroundExtrapolation = false
+        options.fallbackFill = false
+        return try engine.synthesize(target: target, primary: primary, options: options, commandBuffer: command).color
+    }
+
+    func present(_ texture: MTLTexture, encoder: MTLRenderCommandEncoder) {
+        encoder.setCullMode(.none)
+        encoder.setRenderPipelineState(overlay)
+        encoder.setFragmentTexture(texture, index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+}
+
+@MainActor
+final class INSVReprojectionPlayback {
+    let renderer: INSVReprojection
+    private let reader: INSVDepthReader
+    private let tolerance: Double
+    private var load: Task<Void, Never>?
+    private var requestedTime: Double?
+    private var generation: Int?
+    private var ready: (time: Double, depth: MTLTexture, confidence: MTLTexture)?
+    private var cached: (time: Double, prepared: PreparedObservation, command: MTLCommandBuffer)?
+    private var origin: SIMD3<Float>?
+
+    private init(renderer: INSVReprojection, reader: INSVDepthReader, tolerance: Double) {
+        self.renderer = renderer
+        self.reader = reader
+        self.tolerance = tolerance
+    }
+
+    deinit { load?.cancel() }
+
+    static func openIfRequested(source: INSVPlayback, device: MTLDevice, destinationFormat: MTLPixelFormat) async throws -> INSVReprojectionPlayback? {
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["THRESHOLD_INSV_DEPTH_SIDECAR"] else { return nil }
+        guard let scale = env["THRESHOLD_INSV_DEPTH_SCALE"].flatMap(Float.init), scale.isFinite, scale > 0,
+              let offset = env["THRESHOLD_INSV_DEPTH_OFFSET"].flatMap(Float.init), offset.isFinite,
+              let motion = source.motion else {
+            throw INSVError.invalid("INSV reprojection needs physical motion and an explicit inverse-depth scale and offset")
+        }
+        let reader = try INSVDepthReader(directory: URL(fileURLWithPath: path, isDirectory: true))
+        try await reader.verifyRecording(source.metadata.url)
+        let renderer = try INSVReprojection(device: device, destinationFormat: destinationFormat, motion: motion,
+                                            atlasToBody: reader.atlasToBody, scale: scale, offset: offset)
+        return INSVReprojectionPlayback(renderer: renderer, reader: reader, tolerance: 0.45 * source.frameInterval)
+    }
+
+    func recenter() { origin = nil }
+
+    func prepare(_ pair: INSVFramePair, calibration: INSVCalibration, seekGeneration: Int,
+                 command: MTLCommandBuffer) throws -> PreparedObservation? {
+        if generation != seekGeneration {
+            load?.cancel()
+            load = nil
+            generation = seekGeneration
+            requestedTime = nil
+            ready = nil
+            cached = nil
+        }
+        if let cached, cached.time == pair.time,
+           cached.command.status.rawValue >= MTLCommandBufferStatus.committed.rawValue, cached.command.status != .error {
+            return cached.prepared
+        }
+        guard let entry = reader.nearestFrame(to: pair.time, tolerance: tolerance) else { return nil }
+        if let ready, ready.time == entry.ptsSeconds {
+            let prepared = try renderer.prepare(pair, calibration: calibration, depth: ready.depth, confidence: ready.confidence, command: command)
+            cached = (pair.time, prepared, command)
+            if let next = reader.following(entry) { request(next, seekGeneration: seekGeneration) }
+            return prepared
+        }
+        request(entry, seekGeneration: seekGeneration)
+        return nil
+    }
+
+    private func request(_ entry: INSVDepthSidecar.Manifest.Frame, seekGeneration: Int) {
+        guard requestedTime != entry.ptsSeconds, load == nil else { return }
+        requestedTime = entry.ptsSeconds
+        let reader = self.reader, device = renderer.engine.device
+        load = Task { [weak self] in
+            do {
+                let samples = try await reader.read(entry)
+                guard !Task.isCancelled, let self, self.generation == seekGeneration else { return }
+                let loaded = try samples.textures(on: device)
+                self.ready = (entry.ptsSeconds, loaded.depth, loaded.confidence)
+            } catch {
+                if !Task.isCancelled { print("[INSV] Spherical depth frame unavailable: \(error)") }
+            }
+            guard !Task.isCancelled, let self, self.generation == seekGeneration else { return }
+            self.load = nil
+        }
+    }
+
+    func target(frame: XRFrame, eye: Int, primary: PreparedObservation, worldToBody: simd_float3x3,
+                width: Int, height: Int) -> TargetView {
+        func position(_ view: XRView) -> SIMD3<Float> {
+            let p = view.pose.position
+            return SIMD3(p.x, p.y, p.z)
+        }
+        if origin == nil { origin = 0.5 * (position(frame.views[0]) + position(frame.views[1])) }
+        let toRecording = primary.observation.pose.orientation * renderer.atlasToBody.inverse * simd_quatf(worldToBody)
+        let view = frame.views[eye]
+        let pose = Pose(orientation: simd_normalize(toRecording * VideoProjectionAnchor.orientation(of: view)),
+                        position: toRecording.act(position(view) - origin!))
+        let fov = view.fov
+        let projection = ProjectionModel.perspective(tanLeft: tan(fov.angleLeft), tanRight: tan(fov.angleRight),
+                                                     tanDown: tan(fov.angleDown), tanUp: tan(fov.angleUp))
+        return TargetView(pose: pose, projection: projection, width: width, height: height)
+    }
+}
+#endif

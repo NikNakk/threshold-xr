@@ -10,6 +10,9 @@ public final class AppPreferences: @unchecked Sendable {
         public static let windowsRigRoot = "windowsRigRoot"
         public static let pathOverrides = "componentPathOverrides"
         public static let showAdvancedSettings = "showAdvancedSettings"
+        public static let showDeveloperOptions = "showDeveloperOptions"
+        public static let wantsWindowsGames = "wantsWindowsGames"
+        public static let followExperimentalStacks = "followExperimentalStacks"
         static let externalComponentRegistrations = "externalComponentRegistrations"
     }
 
@@ -72,6 +75,25 @@ public final class AppPreferences: @unchecked Sendable {
     public var showAdvancedSettings: Bool {
         get { defaults.bool(forKey: Key.showAdvancedSettings) }
         set { defaults.set(newValue, forKey: Key.showAdvancedSettings) }
+    }
+
+    /// Shows GitHub Builds, per-component installs, Shared Builds, path overrides and the
+    /// other developer controls (design §5.9). Hiding them changes nothing they set up.
+    public var showDeveloperOptions: Bool {
+        get { defaults.bool(forKey: Key.showDeveloperOptions) }
+        set { defaults.set(newValue, forKey: Key.showDeveloperOptions) }
+    }
+
+    /// Adds the Windows-game steps to the setup assistant.
+    public var wantsWindowsGames: Bool {
+        get { defaults.bool(forKey: Key.wantsWindowsGames) }
+        set { defaults.set(newValue, forKey: Key.wantsWindowsGames) }
+    }
+
+    /// Recommends the newest experimental stack instead of the newest stable one.
+    public var followExperimentalStacks: Bool {
+        get { defaults.bool(forKey: Key.followExperimentalStacks) }
+        set { defaults.set(newValue, forKey: Key.followExperimentalStacks) }
     }
 
     /// Per-component detection path overrides.

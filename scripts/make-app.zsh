@@ -90,6 +90,7 @@ mkdir -p "$app/Contents/Helpers"
 cp "$bin_path/threshold-xr-service" "$app/Contents/Helpers/"
 codesign "${sign_options[@]}" "$app/Contents/Helpers/threshold-xr-service"
 cp -R "$bin_path/ThresholdXR_ThresholdCore.bundle" "$app/Contents/Resources/"
+cp -R "$bin_path/ThresholdXR_ThresholdXRService.bundle" "$app/Contents/Resources/"
 
 # Every standard macOS icon size from 1024px artwork
 # (Resources/AppIcon.png and ThresholdHome/Resources/AppIcon.png).
@@ -110,6 +111,7 @@ if [[ -z ${SKIP_HOME:-} ]]; then
   home_app="$app/Contents/Helpers/$home_name.app"
   mkdir -p "$home_app/Contents/MacOS" "$home_app/Contents/Resources"
   cp "$bin_path/$home_executable" "$home_app/Contents/MacOS/$home_executable"
+  cp "$repo/docs/third-party/GyroView-MIT.txt" "$home_app/Contents/Resources/"
   make_icns "$home_icon_source" "$home_app/Contents/Resources/AppIcon.icns"
   cat > "$home_app/Contents/Info.plist" <<HOMEPLIST
 <?xml version="1.0" encoding="UTF-8"?>

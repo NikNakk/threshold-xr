@@ -46,6 +46,42 @@ struct StackActivationTests {
         #expect(await fixture.runner.installCalls == 0)
     }
 
+    @Test func nativeOnlyActivationLeavesTheWindowsPluginAlone() async throws {
+        let fixture = try Fixture()
+        let receipt = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        #expect(receipt.composition == nil)
+        #expect(!FileProbe.exists(fixture.plugin))
+        #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).program == fixture.executable.path)
+        #expect(await fixture.runner.runtime == fixture.runtime.path)
+        try await fixture.activation.rollback()
+        try await fixture.expectRestored()
+    }
+
+    @Test func curatedSetupActivatesAnInstalledStackWithoutDownloading() async throws {
+        let fixture = try Fixture()
+        try fixture.recordInstalledStack(fixture.release.stack)
+        let outcome = try await fixture.curated().installAndActivate(
+            PublishedStack(stack: fixture.release.stack, channel: .stable, publishedAt: nil))
+        #expect(!outcome.downloaded)
+        #expect(!outcome.windowsPluginNeedsRebuild)
+        #expect(outcome.receipt.buildTag == fixture.tag)
+        #expect(try fixture.activation.status().canRollBack)
+        try await fixture.activation.rollback()
+        try await fixture.expectRestored()
+    }
+
+    @Test func curatedSetupRefusesADifferentStackWithTheSameID() async throws {
+        let fixture = try Fixture()
+        try fixture.recordInstalledStack(fixture.release.stack)
+        var changed = fixture.release.stack
+        changed.releases[0].manifestSHA256 = String(repeating: "0", count: 64)
+        await #expect(throws: ReleaseError.self) {
+            try await fixture.curated().installAndActivate(PublishedStack(stack: changed, channel: .stable, publishedAt: nil))
+        }
+        #expect(await fixture.runner.installCalls == 0)
+        try await fixture.expectRestored()
+    }
+
     private struct Fixture {
         let home: TemporaryDirectory
         let release: InstalledReleaseStack
@@ -116,6 +152,23 @@ struct StackActivationTests {
             data.append(contentsOf: tag.utf8)
             data.append(0)
             return data
+        }
+
+        func recordInstalledStack(_ stack: ReleaseStack) throws {
+            let directory = ReleaseInstaller.defaultRoot(home: home.url).appending(path: "Stacks/\(stack.id)")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(stack).write(to: directory.appending(path: "stack.json"))
+        }
+
+        func curated() -> CuratedStackSetup {
+            struct Offline: ReleaseDownloading {
+                func download(_ url: URL, to destination: URL, maximumSize: Int64) async throws {
+                    throw ReleaseError.invalid("No network in tests")
+                }
+            }
+            return CuratedStackSetup(context: home.context(),
+                                     installer: ReleaseInstaller(root: ReleaseInstaller.defaultRoot(home: home.url), downloader: Offline()),
+                                     activation: activation)
         }
 
         func activate() async throws -> StackActivation.Receipt {

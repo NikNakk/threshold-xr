@@ -95,6 +95,7 @@ public struct GitHubBuildCatalogue: Sendable {
 struct GitHubPublishedRelease: Decodable {
     var tagName: String
     var draft: Bool
+    var prerelease: Bool?
     var publishedAt: String?
     var assets: [Asset]
     struct Asset: Decodable {
@@ -104,6 +105,6 @@ struct GitHubPublishedRelease: Decodable {
         var digest: String?
     }
     enum CodingKeys: String, CodingKey {
-        case tagName = "tag_name", publishedAt = "published_at", draft, assets
+        case tagName = "tag_name", publishedAt = "published_at", draft, prerelease, assets
     }
 }

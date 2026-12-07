@@ -1,12 +1,15 @@
 import AppKit
 import SwiftUI
 import ThresholdCore
+import UniformTypeIdentifiers
 
 /// Threshold Home's status and controls, as the Shell's status window and
 /// Mode/Input menus used to provide them.
 struct ThresholdHomePanel: View {
     @Environment(AppModel.self) private var model
     @State private var confirmStop = false
+    @State private var chooseVideo = false
+    private let insvType = UTType(filenameExtension: "insv") ?? .data
 
     var body: some View {
         GroupBox {
@@ -26,6 +29,18 @@ struct ThresholdHomePanel: View {
                     Text("\(busy.rawValue)…").foregroundStyle(.secondary).font(.callout)
                 }
             }
+        }
+        .fileImporter(isPresented: $chooseVideo, allowedContentTypes: [.movie, insvType]) { result in
+            switch result {
+            case let .success(url): _ = model.openVideoInHome(url)
+            case let .failure(error): model.record(.warning, error.localizedDescription)
+            }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard urls.count == 1, let url = urls.first, url.isFileURL else { return false }
+            let ext = url.pathExtension.lowercased()
+            guard ext == "insv" || UTType(filenameExtension: ext)?.conforms(to: .movie) == true else { return false }
+            return model.openVideoInHome(url)
         }
         .confirmationDialog("Stop Threshold Home?", isPresented: $confirmStop) {
             Button("Stop Home", role: .destructive) { model.stopThresholdHome() }
@@ -116,6 +131,12 @@ struct ThresholdHomePanel: View {
         }
 
         HStack(spacing: 8) {
+            Button {
+                chooseVideo = true
+            } label: {
+                Label("Open Video…", systemImage: "folder")
+            }
+            .disabled(!status.canSwitchModes)
             Button {
                 model.sendToHome(.recenter)
             } label: {

@@ -8,6 +8,9 @@ mkdir -p "$work" "$PREFIX/bin" "$PREFIX/lib" "$PREFIX/licenses"
 for license in LICENSE LICENSE.* COPYING COPYING.* NOTICE NOTICE.*; do
   if [[ -f "$license" ]]; then cp "$license" "$PREFIX/licenses/"; fi
 done
+# Mesa keeps its licence texts in licenses/ (REUSE layout) and docs/license.rst.
+if [[ -d licenses ]]; then cp -R licenses/. "$PREFIX/licenses/"; fi
+if [[ -f docs/license.rst ]]; then cp docs/license.rst "$PREFIX/licenses/"; fi
 if [[ "$PLATFORM" == macos-arm64 ]]; then expected_arch=arm64; else expected_arch=x86_64; fi
 [[ "$(uname -m)" == "$expected_arch" ]] || { echo "Wrong runner architecture" >&2; exit 1; }
 export MACOSX_DEPLOYMENT_TARGET=14.0
@@ -103,6 +106,8 @@ kosmickrisp)
   test -n "$(find "$PREFIX" -name '*kosmickrisp*.json' -print -quit)"
   # Zink's Metal interop and surfaceless fixes currently live on a separate
   # Mesa branch. Build its pinned source independently of the Vulkan driver.
+  # Zink builds GL, whose GLSL preprocessor needs a newer bison than macOS ships.
+  export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
   zink_revision=7dd363ca8deb91ba9aa95c7a1cf41c79fc4672a6
   git fetch origin "$zink_revision"
   git worktree add --detach "$work/zink-source" "$zink_revision"

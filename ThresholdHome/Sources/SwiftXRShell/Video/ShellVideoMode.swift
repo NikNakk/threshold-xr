@@ -5,6 +5,7 @@ import CoreMedia
 import Foundation
 import QuartzCore
 import SwiftXR
+import simd
 
 @MainActor
 final class ShellVideoMode {
@@ -20,6 +21,8 @@ final class ShellVideoMode {
         case .controls: return controlsModel.title
         }
     }
+    var statusError: String? { libraryModel.errorText }
+
     private let session: XRSession
     private let swapchain: XRSwapchain
     private let onRequestHome: () -> Void
@@ -30,6 +33,7 @@ final class ShellVideoMode {
     private var mediaOpenGeneration = 0
 
     private var source: VideoSource?
+    private let insvPerformance = INSVPerformance()
     private var renderer: VideoRenderer?
     private var controller: VideoControllerInput
     private var ambisonic: AmbisonicAudio?
@@ -165,11 +169,14 @@ final class ShellVideoMode {
         }
 
         if let failure = source?.failureDescription {
-            throw NSError(
-                domain: "SwiftXRShell.Video",
-                code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "AVPlayer failed: \(failure)"]
-            )
+            source?.pause()
+            source = nil
+            renderer = nil
+            ambisonic?.pause()
+            ambisonic = nil
+            libraryModel.showError(failure)
+            panelVisible = true
+            panel.invalidate()
         }
 
         if libraryModel.mode == .youtube {
@@ -183,10 +190,16 @@ final class ShellVideoMode {
         ShellDiagnostics.shared.recordPanelUpdate(seconds: CACurrentMediaTime() - refreshStarted, refreshed: refreshed)
 
         let videoFrame = try source?.latestFrame()
+        let insv = source?.insv
+        let insvFrame = insv?.latestFrame()
+        let bodyRotation = insvFrame.flatMap { insv?.bodyRotation(for: $0.time) } ?? INSVMotion.identity
+        let calibration = insv?.calibration
+        let showSeams = insv?.seamOverlay ?? false
         let currentRenderer = renderer
         let presentation = panelPresentation(for: libraryModel.mode)
         var trackedCommands = TrackedPanelCommands()
 
+        let frameStarted = CACurrentMediaTime()
         let xrFrame = try session.renderFrame(to: swapchain) {
             frame,
             texture,
@@ -217,10 +230,16 @@ final class ShellVideoMode {
                     frame: frame,
                     swapchainTexture: texture,
                     videoTexture: videoFrame?.texture,
+                    insvFrame: insvFrame,
+                    calibration: calibration,
+                    bodyRotation: bodyRotation,
+                    showSeams: showSeams,
+                    seekGeneration: insv?.seekGeneration ?? 0,
                     commandBuffer: commandBuffer
                 )
             }
 
+            if insv != nil { insvPerformance.track(commandBuffer) }
             if libraryModel.mode != .controls || panelVisible {
                 try panelRenderer.encode(
                     frame: frame,
@@ -236,6 +255,10 @@ final class ShellVideoMode {
             }
         }
 
+        if let insv {
+            insvPerformance.record(startedAt: frameStarted, frame: xrFrame, decoder: insv.decoder,
+                                   usedDepth: xrFrame.shouldRender && (currentRenderer?.renderedINSVDepth ?? false))
+        }
         if trackedInput.isFocused {
             if trackedCommands.usesControllers { try applyTrackedCommands(trackedCommands) }
             else { try applyController(controller.poll()) }
@@ -251,7 +274,7 @@ final class ShellVideoMode {
         }
     }
 
-    private func beginOpenMedia(_ input: String) {
+    func beginOpenMedia(_ input: String) {
         mediaOpenGeneration += 1
         let generation = mediaOpenGeneration
         mediaOpenTask?.cancel()
@@ -304,7 +327,7 @@ final class ShellVideoMode {
                 _ = VideoAudioRouting.routeToPSVR2(newSource.player)
 
                 var newAmbisonic: AmbisonicAudio?
-                if let sidecar = resolved.ambisonicURL {
+                if newSource.insv == nil, let sidecar = resolved.ambisonicURL {
                     do {
                         let spatial = try AmbisonicAudio(sidecarURL: sidecar)
                         spatial.setVolume(newSource.volume)
@@ -325,11 +348,30 @@ final class ShellVideoMode {
                     stereoLayout: stereoLayout
                 )
 
+                #if canImport(DepthReprojectionCore)
+                if let insv = newSource.insv {
+                    do {
+                        newRenderer.insvReprojection = try await INSVReprojectionPlayback.openIfRequested(
+                            source: insv, device: self.session.device, destinationFormat: self.swapchain.pixelFormat)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        print("[INSV] Shared reprojection unavailable: \(error)")
+                    }
+                    try Task.checkCancellation()
+                    guard generation == self.mediaOpenGeneration else { return }
+                }
+                #endif
+
                 self.source = newSource
                 self.ambisonic = newAmbisonic
                 self.renderer = newRenderer
                 self.playbackStarted = false
 
+                self.controlsModel.insvModes = newSource.insv?.availableModes ?? []
+                self.controlsModel.insvStabilization = newSource.insv?.stabilization ?? .off
+                self.controlsModel.insvSeamOverlay = false
+                if let insv = newSource.insv, INSVPerformance.enabled { print(insv.metadata.report) }
                 self.controlsModel.title = resolved.url.deletingPathExtension().lastPathComponent
                 self.onStatusChanged?()
                 _ = self.controlsModel.update(
@@ -355,7 +397,8 @@ final class ShellVideoMode {
                 return
             } catch {
                 guard generation == self.mediaOpenGeneration else { return }
-                self.libraryModel.showError(String(describing: error))
+                self.playbackStarted = self.source != nil
+                self.libraryModel.showError((error as? LocalizedError)?.errorDescription ?? String(describing: error))
                 self.panelVisible = true
                 self.panelRenderer.recenter()
                 self.panel.invalidate()
@@ -480,6 +523,16 @@ final class ShellVideoMode {
             controlsModel.projectionMode = renderer.projectionMode
             controlsModel.stereoLayout = renderer.stereoLayout
             panel.invalidate()
+        case let .setStabilization(mode):
+            guard let insv = source.insv, insv.availableModes.contains(mode) else { return }
+            insv.stabilization = mode
+            controlsModel.insvStabilization = mode
+            panel.invalidate()
+        case .toggleINSVSeamOverlay:
+            guard let insv = source.insv else { return }
+            insv.seamOverlay.toggle()
+            controlsModel.insvSeamOverlay = insv.seamOverlay
+            panel.invalidate()
         case let .setStereoLayout(layout):
             renderer.setStereoLayout(layout)
             controlsModel.stereoLayout = renderer.stereoLayout
@@ -500,11 +553,7 @@ final class ShellVideoMode {
                 mediaTimeSeconds: target
             )
         } else {
-            source.player.seek(
-                to: CMTime(seconds: target, preferredTimescale: 600),
-                toleranceBefore: .zero,
-                toleranceAfter: .zero
-            )
+            source.seek(to: target)
         }
     }
 
@@ -657,7 +706,7 @@ final class ShellVideoMode {
 
     private func showError(_ error: Error) {
         fputs("swiftxr-shell video: \(error)\n", stderr)
-        libraryModel.showError(String(describing: error))
+        libraryModel.showError((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         panelVisible = true
         panel.invalidate()
     }

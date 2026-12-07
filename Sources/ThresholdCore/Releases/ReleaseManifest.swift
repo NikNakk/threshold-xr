@@ -46,8 +46,20 @@ public struct ReleaseStack: Codable, Sendable {
     public var id: String
     public var channel: String
     public var releases: [Pin]
+    /// Hardware evidence recorded by `release/make-stack.py`; required for published stable stacks.
+    public var verified: Verified? = nil
 
-    public struct Pin: Codable, Sendable {
+    public struct Verified: Codable, Sendable, Equatable {
+        public var evidence: String?
+        public var date: String?
+    }
+
+    /// The Windows side a stack was tested with. Runners are not pinned in the stack:
+    /// users bring their own CrossOver and NotProton. Below the minimum is unsupported;
+    /// newer than the tested versions is allowed and shown as untested.
+    public var windows: WindowsCompatibility? = nil
+
+    public struct Pin: Codable, Sendable, Equatable {
         public var component: String
         public var repository: String
         public var tag: String
@@ -71,6 +83,52 @@ public struct ReleaseStack: Codable, Sendable {
                 throw ReleaseError.invalid("Invalid release pin for \(pin.component).")
             }
         }
+        try windows?.validate()
+    }
+}
+
+public struct WindowsCompatibility: Codable, Sendable, Equatable {
+    public struct Minimum: Codable, Sendable, Equatable {
+        public var crossover: String?
+        public var notproton: String?
+    }
+
+    /// One tested runner. `runner` is `crossover` (with the NotProton version it ran under,
+    /// for Steam Play) or `wine` (open-source Wine, for standalone applications).
+    public struct Tested: Codable, Sendable, Equatable {
+        public var runner: String
+        public var version: String
+        public var notproton: String?
+    }
+
+    public var minimum: Minimum
+    public var tested: [Tested]
+
+    public func validate() throws {
+        let versions = [minimum.crossover, minimum.notproton].compactMap { $0 }
+            + tested.flatMap { [$0.version] + ($0.notproton.map { [$0] } ?? []) }
+        guard versions.allSatisfy(ReleaseRepository.token),
+              tested.allSatisfy({ ["crossover", "wine"].contains($0.runner) && ($0.runner == "crossover" || $0.notproton == nil) }) else {
+            throw ReleaseError.invalid("The stack's Windows compatibility information is malformed.")
+        }
+    }
+
+    /// Compares the leading numeric parts of dotted versions: `27.0.0.41303-fex` ≥ `26.3.0.39832`.
+    public static func isAtLeast(_ version: String, _ minimum: String) -> Bool {
+        func numbers(_ value: String) -> [Int] {
+            var result: [Int] = []
+            for part in value.split(whereSeparator: { $0 == "." || $0 == "-" }) {
+                guard let number = Int(part) else { break }
+                result.append(number)
+            }
+            return result
+        }
+        let (a, b) = (numbers(version), numbers(minimum))
+        for index in 0..<max(a.count, b.count) {
+            let (x, y) = (index < a.count ? a[index] : 0, index < b.count ? b[index] : 0)
+            if x != y { return x > y }
+        }
+        return true
     }
 }
 

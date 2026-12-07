@@ -1,6 +1,6 @@
 import Foundation
 
-/// A game macOS Steam has installed and that supports VR.
+/// A game macOS Steam has installed and that supports VR, natively or through a VR mod.
 public struct SteamGame: Sendable, Hashable, Identifiable {
     public var appID: UInt32
     public var name: String
@@ -8,23 +8,28 @@ public struct SteamGame: Sendable, Hashable, Identifiable {
     public var installFolder: URL
     /// Whether it has a launch entry of type `vr` (Steam's "Launch in VR").
     public var hasVRLaunch: Bool
+    /// The VR mod that makes it a VR game, when Steam does not list it as one.
+    public var vrMod: SteamVRMod?
     /// Steam's library artwork, when cached.
     public var coverArt: URL?
 
     public var id: UInt32 { appID }
 
-    public init(appID: UInt32, name: String, installFolder: URL, hasVRLaunch: Bool, coverArt: URL? = nil) {
+    public init(appID: UInt32, name: String, installFolder: URL, hasVRLaunch: Bool, vrMod: SteamVRMod? = nil,
+                coverArt: URL? = nil) {
         self.appID = appID
         self.name = name
         self.installFolder = installFolder
         self.hasVRLaunch = hasVRLaunch
+        self.vrMod = vrMod
         self.coverArt = coverArt
     }
 }
 
 /// Reads macOS Steam's own files, offline and without signing in:
 /// `steamapps/libraryfolders.vdf`, each library's `appmanifest_<appid>.acf`
-/// for what is installed, and the app info cache for VR support. Games
+/// for what is installed, the app info cache for VR support, and Steam's settings
+/// and each game's folder for a VR mod (see `SteamVRMod`). Games
 /// installed through compatibility tools such as NotProton are ordinary installs here.
 public enum SteamLibrary {
     /// Steamworks Common Redistributables and SteamVR: installed, never games.
@@ -34,7 +39,7 @@ public enum SteamLibrary {
         context.home("Library/Application Support/Steam")
     }
 
-    /// Installed VR games, by name.
+    /// Installed VR games, including those set up with a VR mod, by name.
     public static func installedVRGames(context: DiscoveryContext) throws -> [SteamGame] {
         try scan(context: context).games
     }
@@ -55,14 +60,18 @@ public enum SteamLibrary {
         let installed = installedApps(steam: steam)
         guard !installed.isEmpty else { return Scan() }
         let appInfo = metadata(for: Set(installed.keys), in: steam.appending(path: "appcache"))
+        let settings = SteamSettings.read(steam: steam)
         let games = installed.compactMap { appID, app -> SteamGame? in
-            guard let info = appInfo[appID], isGame(info), isVR(info) else { return nil }
+            guard let info = appInfo[appID], isGame(info) else { return nil }
+            let mod = isVR(info) ? nil : SteamVRMod.detect(appID: appID, installFolder: app.folder, steam: settings)
+            guard isVR(info) || mod != nil else { return nil }
             let cover = steam.appending(path: "appcache/librarycache/\(appID)/library_600x900.jpg")
             return SteamGame(
                 appID: appID,
                 name: info["common"]?["name"]?.string ?? app.name,
                 installFolder: app.folder,
                 hasVRLaunch: launchEntries(info).contains { $0["type"]?.string?.lowercased() == "vr" },
+                vrMod: mod,
                 coverArt: FileProbe.exists(cover) ? cover : nil
             )
         }
@@ -106,8 +115,8 @@ public enum SteamLibrary {
         return (hash ^ (hash >> 16)) & 0xff
     }
 
-    /// Fully installed apps (StateFlags has bit 4) whose folder exists, from every library.
-    static func installedApps(steam: URL) -> [UInt32: (name: String, folder: URL)] {
+    /// Steam's own library and the others it lists, each once.
+    static func libraries(steam: URL) -> [URL] {
         var libraries = [steam]
         if let text = try? String(contentsOf: steam.appending(path: "steamapps/libraryfolders.vdf"), encoding: .utf8),
            let folders = try? KeyValues.parse(text)["libraryfolders"] {
@@ -115,9 +124,14 @@ public enum SteamLibrary {
                 if let path = library["path"]?.string { libraries.append(URL(fileURLWithPath: path)) }
             }
         }
-        var apps: [UInt32: (name: String, folder: URL)] = [:]
         var seen = Set<String>()
-        for library in libraries where seen.insert(library.standardizedFileURL.path).inserted {
+        return libraries.filter { seen.insert($0.standardizedFileURL.path).inserted }
+    }
+
+    /// Fully installed apps (StateFlags has bit 4) whose folder exists, from every library.
+    static func installedApps(steam: URL) -> [UInt32: (name: String, folder: URL)] {
+        var apps: [UInt32: (name: String, folder: URL)] = [:]
+        for library in libraries(steam: steam) {
             let steamapps = library.appending(path: "steamapps")
             for manifest in FileProbe.directoryContents(steamapps)
             where manifest.lastPathComponent.hasPrefix("appmanifest_") && manifest.pathExtension == "acf" {

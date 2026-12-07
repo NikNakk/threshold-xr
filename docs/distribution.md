@@ -10,8 +10,8 @@ build, the package tests, and ad hoc bundle signing on an arm64 macOS runner.
 
 | Source or asset | Distribution |
 | --- | --- |
-| Threshold XR desktop, threshold-wine-xr bridge, Monado, xrizer, and DXMT | Build from their appropriate release source. Stage the desktop bundle separately from component releases. |
-| The Mesa/KosmicKrisp fork, threshold-runtime, threshold-foveation, SwiftXR and Threshold Home | Private. Keep them and artifacts built from the private sources out of public releases until their distribution is cleared. |
+| Threshold XR desktop, threshold-wine-xr bridge, Monado, xrizer, DXMT, and KosmicKrisp (the public `NikNakk/mesa` fork) | Build from their appropriate release source. Stage the desktop bundle separately from component releases. Mesa's archives must keep its licence notices. |
+| threshold-runtime, threshold-foveation, SwiftXR and Threshold Home | Private. Keep them and artifacts built from the private sources out of public releases until their distribution is cleared. |
 | Steam client, Steamworks-derived payloads, CrossOver, local developer builds and game files | Acquired separately or imported locally. The distribution policy excludes proprietary assets from public archives. |
 
 The Windows setup checklist explains the separately licensed CrossOver

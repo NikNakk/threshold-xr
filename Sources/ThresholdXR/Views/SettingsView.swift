@@ -22,6 +22,7 @@ struct SettingsView: View {
             presetSection
             monadoSection
             appSection
+            stackSection
         }
         .formStyle(.grouped)
         .toolbar {
@@ -177,6 +178,20 @@ struct SettingsView: View {
     // MARK: Threshold XR
 
     @ViewBuilder
+    private var stackSection: some View {
+        Section {
+            Toggle("Recommend experimental stacks", isOn: Binding(
+                get: { model.followExperimentalStacks }, set: { model.followExperimentalStacks = $0 }))
+            Toggle("Show developer options", isOn: Binding(
+                get: { model.showDeveloperOptions }, set: { model.showDeveloperOptions = $0 }))
+        } header: {
+            Text("Stacks").font(.title3.weight(.semibold))
+        } footer: {
+            Text("Experimental stacks pass automated checks but have no headset sign-off. Developer options show GitHub Builds, Shared Builds, single-component installs, launch-stack selection and detection paths in Components. Hiding them changes nothing they set up.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var appSection: some View {
         Section {
             ForEach(SettingsCatalog.app) { descriptor in

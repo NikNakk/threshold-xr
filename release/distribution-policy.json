@@ -41,7 +41,9 @@
     "Contents/Resources/ThresholdXR_ThresholdCore.bundle/Contents/Resources/SteamBridge/inputs/COPYING.LIB",
     "Contents/Resources/ThresholdXR_ThresholdCore.bundle/Contents/Resources/SteamBridge/inputs/NOTICE.md",
     "Contents/Resources/ThresholdXR_ThresholdCore.bundle/Contents/Resources/SteamBridge/inputs/steam_stand_in.c",
-    "Contents/Resources/ThresholdXR_ThresholdCore.bundle/Contents/Resources/WineKit/prototype.json"
+    "Contents/Resources/ThresholdXR_ThresholdCore.bundle/Contents/Resources/WineKit/prototype.json",
+    "Contents/Resources/ThresholdXR_ThresholdXRService.bundle/Contents/Info.plist",
+    "Contents/Resources/ThresholdXR_ThresholdXRService.bundle/Contents/Resources/OpenXRSmoke.m"
   ],
   "desktop_optional_files": [
     "Contents/CodeResources"

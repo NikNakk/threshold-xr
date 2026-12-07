@@ -80,6 +80,7 @@ public enum HomeControl {
     enum Message: Codable, Equatable {
         case status(HomeStatus)
         case command(HomeCommand)
+        case openVideo(URL)
     }
 
     /// `~/Library/Application Support/Threshold XR/home-control.sock`, or a
@@ -242,9 +243,13 @@ public final class HomeControlServer: @unchecked Sendable {
     private var clients: [SocketConnection] = []
     private var lastStatus: HomeStatus?
     private let onCommand: @Sendable (HomeCommand) -> Void
+    private let onOpenVideo: @Sendable (URL) -> Void
 
-    public init(socketURL: URL = HomeControl.socketURL(), onCommand: @escaping @Sendable (HomeCommand) -> Void) {
+    public init(socketURL: URL = HomeControl.socketURL(),
+                onOpenVideo: @escaping @Sendable (URL) -> Void = { _ in },
+                onCommand: @escaping @Sendable (HomeCommand) -> Void) {
         self.socketURL = socketURL
+        self.onOpenVideo = onOpenVideo
         self.onCommand = onCommand
     }
 
@@ -312,9 +317,17 @@ public final class HomeControlServer: @unchecked Sendable {
         guard fd >= 0, (try? UnixSocket.configure(fd)) != nil else { return }
         weak var weakConnection: SocketConnection?
         let connection = SocketConnection(fd: fd, queue: queue, onLine: { [weak self] line in
-            guard case let .command(command)? = HomeControl.decode(line), let self else { return }
-            let handler = self.onCommand
-            DispatchQueue.main.async { handler(command) }
+            guard let self, let message = HomeControl.decode(line) else { return }
+            switch message {
+            case let .command(command):
+                let handler = self.onCommand
+                DispatchQueue.main.async { handler(command) }
+            case let .openVideo(url) where url.isFileURL:
+                let handler = self.onOpenVideo
+                DispatchQueue.main.async { handler(url) }
+            default:
+                break
+            }
         }, onClose: { [weak self] in
             self?.clients.removeAll { $0 === weakConnection }
         })
@@ -365,8 +378,17 @@ public final class HomeControlClient: @unchecked Sendable {
     /// Sends a command; false when not connected.
     @discardableResult
     public func send(_ command: HomeCommand) -> Bool {
+        sendMessage(.command(command))
+    }
+
+    @discardableResult
+    public func openVideo(_ url: URL) -> Bool {
+        url.isFileURL && sendMessage(.openVideo(url))
+    }
+
+    private func sendMessage(_ message: HomeControl.Message) -> Bool {
         queue.sync {
-            guard let connection, let data = HomeControl.encode(.command(command)) else { return false }
+            guard let connection, let data = HomeControl.encode(message) else { return false }
             return connection.send(data)
         }
     }

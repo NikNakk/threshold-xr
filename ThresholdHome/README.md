@@ -491,3 +491,9 @@ SwiftXR Shell
 ```
 
 The Shell remains separate from SwiftXR itself: SwiftXR is the reusable SDK/framework; SwiftXR Shell is a user-facing environment built with it.
+
+### Antigravity A1 camera originals
+
+Use Open Video… or drag an original `.insv` onto Threshold XR's Home panel.
+In the headset, use Video → Files. See [native INSV playback](../docs/insv-playback.md)
+for controls, supported formats, diagnostics and measured desktop results.
