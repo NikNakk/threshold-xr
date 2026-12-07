@@ -1,6 +1,9 @@
 @preconcurrency import AVFoundation
 import CoreGraphics
 import CryptoKit
+#if canImport(DepthReprojectionCore)
+import DepthReprojectionCore
+#endif
 import ImageIO
 import Metal
 import QuartzCore
@@ -168,12 +171,62 @@ enum INSVDepthSidecar {
             try encoder.encode(manifest).write(to: destination.appendingPathComponent("manifest.json"), options: .atomic)
         }
 
+        func depthTexture(_ half: Data) throws -> any MTLTexture {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Float, width: width, height: height, mipmapped: false)
+            descriptor.storageMode = .shared
+            descriptor.usage = .shaderRead
+            guard let texture = device.makeTexture(descriptor: descriptor) else { throw INSVError.invalid("Could not allocate depth") }
+            half.withUnsafeBytes {
+                texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: width * 2)
+            }
+            return texture
+        }
+
         let views = INSVDepthView.cube(aspect: Float(inference.width) / Float(inference.height))
         let firstTarget = frames.last.map { $0.ptsSeconds + step } ?? min(start, max(0, source.duration.seconds - 0.5 * interval))
-        _ = source.decoder.request(time: firstTarget, seeking: true)
         let resumed = frames.count
         var origin: Double?
         var previous = frames.last?.ptsSeconds ?? -.infinity
+
+        // The metric scale track, measured as depth arrives (DA360 only; needs the recording's GPS).
+        #if canImport(DepthReprojectionCore)
+        let live = panoramic ? INSVScaleTrack.Live.make(source: source, atlasToBody: simd_quatf(atlasToCamera),
+                                                        sampleStride: INSVScaleTrack.defaultSampleStride, device: device) : nil
+        let samplesURL = destination.appendingPathComponent(INSVScaleTrack.samplesFile)
+        var seekTarget = firstTarget
+        if let live, !frames.isEmpty {
+            // Resuming: restore the saved samples, or measure the listed frames again, then re-add the
+            // last two sample frames so the next sample has its neighbours.
+            let sampleFrames = Swift.stride(from: 0, to: frames.count, by: live.sampleStride).map { frames[$0] }
+            let saved = (try? Data(contentsOf: samplesURL)).flatMap { try? JSONDecoder().decode([ScaleTrackSample].self, from: $0) }
+            let reAdd = saved != nil ? Array(sampleFrames.suffix(2)) : sampleFrames
+            if let saved { live.restore(saved, frameTimes: sampleFrames.map(\.ptsSeconds)) }
+            print(saved != nil ? "Restored \(saved!.count) scale-track samples" : "Measuring the scale track of the listed frames")
+            let depthReader = try INSVDepthReader(directory: destination)
+            seekTarget = reAdd.first?.ptsSeconds ?? firstTarget
+            _ = source.decoder.request(time: seekTarget, seeking: true)
+            var last = -Double.infinity
+            for (k, entry) in reAdd.enumerated() {
+                let pair = try await frame(source, at: entry.ptsSeconds, after: last)
+                last = pair.time
+                let depth = try await depthReader.read(entry).textures(on: device).depth
+                try await live.add(pair, depth: depth, replacing: saved != nil ? sampleFrames.count - reAdd.count + k : nil)
+            }
+            previous = max(previous, last)
+        } else {
+            _ = source.decoder.request(time: seekTarget, seeking: true)
+        }
+        func track(_ manifest: inout Manifest) throws {
+            guard let live, let result = live.fit() else { return }
+            INSVScaleTrack.apply(result, to: &manifest)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(live.samples).write(to: samplesURL, options: .atomic)
+        }
+        #else
+        _ = source.decoder.request(time: firstTarget, seeking: true)
+        func track(_ manifest: inout Manifest) throws {}
+        #endif
         let started = CACurrentMediaTime()
         var checkpoint = started
 
@@ -185,6 +238,7 @@ enum INSVDepthSidecar {
             let pair = try await frame(source, at: target, after: previous)
             if origin == nil { origin = pair.time }
             let entry: Manifest.Frame
+            var storedDepth: Data?
             if panoramic {
                 // One camera-fixed panorama, as tools/da360_sidecar.py got it from --export-da360-insv.
                 let depth = try await inference.predict(pair: pair, calibration: source.calibration, renderer: renderer,
@@ -196,7 +250,8 @@ enum INSVDepthSidecar {
                     throw INSVError.invalid(String(format: "DA360 gave invalid disparity at %.6f s", pair.time))
                 }
                 let half = values.map { Float16(min($0, 65000)).bitPattern.littleEndian }
-                let block = try Block.append(half.withUnsafeBytes { Data($0) }, to: depthFile)
+                storedDepth = half.withUnsafeBytes { Data($0) }
+                let block = try Block.append(storedDepth!, to: depthFile)
                 let confidence = try Block.append(Data(repeating: 255, count: width * height), to: confidenceFile)
                 entry = Manifest.Frame(ptsSeconds: pair.time, depth: block, confidence: confidence, coverage: 1,
                                        overlapRMSBefore: 0, overlapRMSAfter: 0,
@@ -218,14 +273,20 @@ enum INSVDepthSidecar {
             }
             frames.append(entry)
             previous = pair.time
+            #if canImport(DepthReprojectionCore)
+            if let live, let storedDepth, (frames.count - 1).isMultiple(of: live.sampleStride) {
+                try await live.add(pair, depth: try depthTexture(storedDepth))
+            }
+            #endif
             let done = frames.count - resumed
             if done == 1 || done.isMultiple(of: 50) || done == count {
                 print(String(format: "Depth frame %d PTS %.6f s, coverage %.2f%%, %.0f ms", frames.count, pair.time,
                              entry.coverage * 100, (CACurrentMediaTime() - frameStarted) * 1000))
             }
-            if CACurrentMediaTime() - checkpoint > 2, let partial = manifest(complete: false) {
+            if CACurrentMediaTime() - checkpoint > 2, var partial = manifest(complete: false) {
                 try depthFile.synchronize()
                 try confidenceFile.synchronize()
+                try track(&partial)
                 try write(partial)
                 checkpoint = CACurrentMediaTime()
             }
@@ -236,8 +297,16 @@ enum INSVDepthSidecar {
         if identity.value == nil, let hashing { identity.value = try await hashing.value }
         // Only a run that reached the end of the clip is complete; a shorter range can be resumed.
         let reachedEnd = (frames.last!.ptsSeconds + step) >= source.duration.seconds - 0.2 * interval
-        try write(manifest(complete: reachedEnd)!)
+        var final = manifest(complete: reachedEnd)!
+        try track(&final)
+        try write(final)
         let added = frames.count - resumed
+        #if canImport(DepthReprojectionCore)
+        if let live, let summary = final.scaleTrack {
+            print(String(format: "Scale track: %d samples, %d GPS, s %.0f–%.0f; measuring took %.1f s",
+                         summary.samples, summary.gpsRows, summary.minimumScale, summary.maximumScale, live.measureSeconds))
+        }
+        #endif
         print(String(format: "Wrote %d spherical depth frames in %.2f s (%.1f per second)%@", added,
                      CACurrentMediaTime() - started, Double(added) / (CACurrentMediaTime() - started),
                      reachedEnd ? "" : "; incomplete, run again to continue"))

@@ -67,42 +67,79 @@ enum INSVScaleTrack {
         return SIMD3(Float(speed * sin(track)), Float(speed * cos(track)), Float(climb))
     }
 
-    static func run(source: INSVPlayback, sidecar: URL, stride: Int, device: any MTLDevice) async throws {
-        guard let motion = source.motion else { throw INSVError.invalid("The scale track needs the camera's motion record") }
-        let reader = try INSVDepthReader(directory: sidecar)
-        let manifest = reader.manifest
-        guard manifest.valueFormat == INSVDepthSidecar.scaledInverseDepth else {
-            throw INSVError.invalid("The scale track needs a sidecar of raw DA360 disparity (\(INSVDepthSidecar.scaledInverseDepth))")
-        }
-        guard manifest.isComplete else { throw INSVError.invalid("Finish the sidecar before fitting its scale track") }
-        print("Checking the recording")
-        try await reader.verifyRecording(source.metadata.url)
-        let fixes = try gps(source.metadata)
-        let chosen = Swift.stride(from: 0, to: manifest.frames.count, by: stride).map { manifest.frames[$0] }
-        let frames = chosen.map { ScaleTrack.Frame(time: $0.ptsSeconds, gpsVelocity: velocity(fixes, at: $0.ptsSeconds)) }
+    /// Every this many sidecar frames, one scale-track sample (section 39's default).
+    nonisolated static let defaultSampleStride = 5
+    nonisolated static let samplesFile = "scale-track-samples.json"
 
-        let engine = try ReprojectionEngine(device: device)
-        guard let queue = device.makeCommandQueue() else { throw INSVError.invalid("Could not create a Metal command queue") }
-        let renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm)
-        let atlasToCamera = simd_float3x3(INSVMotion.a1Mounting) * simd_float3x3(diagonal: SIMD3(1, -1, -1))
-        // The playback convention (INSVReprojection.prepare): atlas → upright body → world.
-        let uprightFromAtlas = simd_quatf(ix: 1, iy: 0, iz: 0, r: 0) * motion.mounting.inverse * reader.atlasToBody
+    /// The track built frame by frame, as depth arrives: each sample is measured once the sample frame
+    /// after it exists, and `fit` refits the whole track so far (milliseconds). Frames newer than the last
+    /// sample hold its scale. Replayed on the coast clip, the newest frame's scale is within 1.2% of the
+    /// final track at the median (18% at worst), and 5 s behind it within 1.5%.
+    @MainActor
+    final class Live {
+        let sampleStride: Int
+        private let source: INSVPlayback
+        private let motion: INSVMotion
+        private let fixes: [GPSFix]
+        private let device: any MTLDevice
+        private let engine: ReprojectionEngine
+        private let queue: any MTLCommandQueue
+        private let renderer: INSVRenderer
+        private let atlasToCamera: simd_float3x3
+        private let uprightFromAtlas: simd_quatf
+        private(set) var frames: [ScaleTrack.Frame] = []
+        private(set) var samples: [ScaleTrackSample] = []
+        private var window: [Int: SourceObservation] = [:]
+        private(set) var measureSeconds = 0.0
 
-        // Observations are built in clip order, so the decoder only ever moves forward.
-        let interval = source.frameInterval
-        _ = source.decoder.request(time: frames[0].time, seeking: true)
-        var previous = -Double.infinity
-        var loaded: [Int: SourceObservation] = [:]
-        func observation(_ i: Int) async throws -> SourceObservation {
-            if let o = loaded[i] { return o }
-            let entry = chosen[i]
-            let pair = try await INSVDepthSidecar.frame(source, at: entry.ptsSeconds, after: previous)
-            guard abs(pair.time - entry.ptsSeconds) < 0.45 * interval else {
-                throw INSVError.invalid(String(format: "Could not decode the frame at %.6f s", entry.ptsSeconds))
+        /// Nil (with the reason printed) when the recording has no motion or GPS record, or it is turned off.
+        static func make(source: INSVPlayback, atlasToBody: simd_quatf, sampleStride: Int, device: any MTLDevice) -> Live? {
+            // THRESHOLD_INSV_SCALE_TRACK=off leaves the provisional scale (for measuring the track's cost).
+            if ProcessInfo.processInfo.environment["THRESHOLD_INSV_SCALE_TRACK"] == "off" {
+                print("Scale track off: keeping the provisional depth scale")
+                return nil
             }
-            previous = pair.time
-            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: manifest.width,
-                                                                      height: manifest.height, mipmapped: false)
+            guard let motion = source.motion else {
+                print("No motion record: keeping the provisional depth scale")
+                return nil
+            }
+            do {
+                return try Live(source: source, motion: motion, fixes: gps(source.metadata), atlasToBody: atlasToBody,
+                                sampleStride: sampleStride, device: device)
+            } catch {
+                print("No usable GPS (\(error.localizedDescription)): keeping the provisional depth scale")
+                return nil
+            }
+        }
+
+        private init(source: INSVPlayback, motion: INSVMotion, fixes: [GPSFix], atlasToBody: simd_quatf,
+                     sampleStride: Int, device: any MTLDevice) throws {
+            guard let queue = device.makeCommandQueue() else { throw INSVError.invalid("Could not create a Metal command queue") }
+            self.source = source
+            self.motion = motion
+            self.fixes = fixes
+            self.sampleStride = sampleStride
+            self.device = device
+            self.queue = queue
+            engine = try ReprojectionEngine(device: device)
+            renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm)
+            atlasToCamera = simd_float3x3(INSVMotion.a1Mounting) * simd_float3x3(diagonal: SIMD3(1, -1, -1))
+            // The playback convention (INSVReprojection.prepare): atlas → upright body → world.
+            uprightFromAtlas = simd_quatf(ix: 1, iy: 0, iz: 0, r: 0) * motion.mounting.inverse * atlasToBody
+        }
+
+        /// Restores samples measured by an earlier run (their frame times must match).
+        func restore(_ earlier: [ScaleTrackSample], frameTimes: [Double]) {
+            frames = frameTimes.map { ScaleTrack.Frame(time: $0, gpsVelocity: velocity(fixes, at: $0)) }
+            samples = earlier.filter { $0.index > 0 && $0.index < frames.count - 1 }
+        }
+
+        /// Adds the next sample frame: its decoded pair and its raw disparity (sidecar layout). Measures the
+        /// sample before it once its neighbours exist; a restored track first needs its last two frames re-added.
+        func add(_ pair: INSVFramePair, depth: any MTLTexture, replacing index: Int? = nil) async throws {
+            let i = index ?? frames.count
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: depth.width,
+                                                                      height: depth.height, mipmapped: false)
             descriptor.usage = [.renderTarget, .shaderRead]
             descriptor.storageMode = .private
             guard let color = device.makeTexture(descriptor: descriptor), let command = queue.makeCommandBuffer() else {
@@ -113,52 +150,91 @@ enum INSVScaleTrack {
             renderer.encode(pair, calibration: source.calibration, viewToBody: atlasToCamera, fov: .zero, panorama: true, encoder: encoder)
             encoder.endEncoding()
             try await INSVDepthInference.complete(command)
-            let depth = try await reader.read(entry).textures(on: device).depth
             let attitude = INSVReprojection.engineOrientation(motion.interpolated(at: motion.midExposure(pair.time)).attitude)
-            let o = SourceObservation(color: color, depth: depth, depthEncoding: .naturalInverseDepth,
-                                      pose: Pose(orientation: simd_normalize(attitude * uprightFromAtlas), position: .zero),
-                                      projection: .fullEquirectangular, timestamp: pair.time, sourceID: "INSV scale track")
-            loaded[i] = o
-            return o
-        }
-        // ScaleTrack.measure asks for frames i - 1, i, i + 1 in turn; preload each one ahead of it.
-        let started = CACurrentMediaTime()
-        for i in 0..<min(2, frames.count) { _ = try await observation(i) }
-        var samples: [ScaleTrackSample] = []
-        for i in 1..<max(1, frames.count - 1) {
-            _ = try await observation(i + 1)
-            loaded[i - 2] = nil
-            let window = [i - 1, i, i + 1].map { loaded[$0]! }
-            // Measure the one sample at the centre of a three-frame window.
-            var sample = try ScaleTrack.measure(frames: [frames[i - 1], frames[i], frames[i + 1]],
-                                                observation: { window[$0] }, engine: engine, queue: queue)[0]
-            sample.index = i
+            window[i] = SourceObservation(color: color, depth: depth, depthEncoding: .naturalInverseDepth,
+                                          pose: Pose(orientation: simd_normalize(attitude * uprightFromAtlas), position: .zero),
+                                          projection: .fullEquirectangular, timestamp: pair.time, sourceID: "INSV scale track")
+            window[i - 3] = nil
+            guard index == nil else { return }
+            frames.append(ScaleTrack.Frame(time: pair.time, gpsVelocity: velocity(fixes, at: pair.time)))
+            guard i >= 2, let a = window[i - 2], let b = window[i - 1], let c = window[i] else { return }
+            let started = CACurrentMediaTime()
+            var sample = try ScaleTrack.measure(frames: Array(frames[(i - 2)...i]), observation: { [a, b, c][$0] },
+                                                engine: engine, queue: queue)[0]
+            measureSeconds += CACurrentMediaTime() - started
+            sample.index = i - 1
             samples.append(sample)
-            if i == 1 || i.isMultiple(of: 50) {
-                print(String(format: "Scale track sample %d/%d at %.2f s: GPS %@, relative %@ (%.1f s)", i, frames.count - 2,
-                             frames[i].time, sample.gpsScale.map { String(format: "%.0f", $0) } ?? "–",
+        }
+
+        struct Result {
+            let times: [Double]
+            let logScale: [Double]
+            let summary: INSVDepthSidecar.ScaleTrackSummary
+        }
+
+        /// The track so far; nil until there is a sample with GPS.
+        func fit() -> Result? {
+            guard samples.contains(where: { $0.gpsScale != nil }) else { return nil }
+            let fit = ScaleTrack.fit(samples, count: frames.count)
+            let scales = fit.logScale.map(exp)
+            return Result(times: frames.map(\.time), logScale: fit.logScale, summary: .init(
+                samples: frames.count, sampleStride: sampleStride, gpsRows: fit.gpsRows, gpsDownweighted: fit.gpsDownweighted,
+                relativeRows: fit.relativeRows, relativeDownweighted: fit.relativeDownweighted,
+                minimumScale: scales.min() ?? 0, maximumScale: scales.max() ?? 0))
+        }
+    }
+
+    /// Fits a finished sidecar's track from scratch (for sidecars generated without one, or to refit).
+    static func run(source: INSVPlayback, sidecar: URL, stride: Int, device: any MTLDevice) async throws {
+        let reader = try INSVDepthReader(directory: sidecar)
+        let manifest = reader.manifest
+        guard manifest.valueFormat == INSVDepthSidecar.scaledInverseDepth else {
+            throw INSVError.invalid("The scale track needs a sidecar of raw DA360 disparity (\(INSVDepthSidecar.scaledInverseDepth))")
+        }
+        guard manifest.isComplete else { throw INSVError.invalid("Finish the sidecar before fitting its scale track") }
+        print("Checking the recording")
+        try await reader.verifyRecording(source.metadata.url)
+        guard let live = Live.make(source: source, atlasToBody: reader.atlasToBody, sampleStride: stride, device: device) else {
+            throw INSVError.invalid("The scale track needs the recording's motion and GPS")
+        }
+        let chosen = Swift.stride(from: 0, to: manifest.frames.count, by: stride).map { manifest.frames[$0] }
+        let interval = source.frameInterval
+        _ = source.decoder.request(time: chosen[0].ptsSeconds, seeking: true)
+        var previous = -Double.infinity
+        let started = CACurrentMediaTime()
+        for (i, entry) in chosen.enumerated() {
+            let pair = try await INSVDepthSidecar.frame(source, at: entry.ptsSeconds, after: previous)
+            guard abs(pair.time - entry.ptsSeconds) < 0.45 * interval else {
+                throw INSVError.invalid(String(format: "Could not decode the frame at %.6f s", entry.ptsSeconds))
+            }
+            previous = pair.time
+            try await live.add(pair, depth: try await reader.read(entry).textures(on: device).depth)
+            if i.isMultiple(of: 50), let sample = live.samples.last {
+                print(String(format: "Scale track sample %d/%d at %.2f s: GPS %@, relative %@ (%.1f s)", sample.index,
+                             chosen.count - 2, sample.time, sample.gpsScale.map { String(format: "%.0f", $0) } ?? "–",
                              sample.relativeNext.map { String(format: "%.3f", $0) } ?? "–", CACurrentMediaTime() - started))
             }
         }
-        let fit = ScaleTrack.fit(samples, count: frames.count)
-        let times = frames.map(\.time)
+        guard let result = live.fit() else { throw INSVError.invalid("No GPS measurements: the scale track cannot be fitted") }
         var updated = manifest
-        for k in updated.frames.indices {
-            let s = ScaleTrack.interpolate(times: times, logScale: fit.logScale, at: updated.frames[k].ptsSeconds)
-            updated.frames[k].inverseDepthScale = Float(1 / s)
-        }
-        let scales = fit.logScale.map(exp)
-        updated.scaleTrack = INSVDepthSidecar.ScaleTrackSummary(samples: frames.count, sampleStride: stride, gpsRows: fit.gpsRows,
-                                     gpsDownweighted: fit.gpsDownweighted, relativeRows: fit.relativeRows,
-                                     relativeDownweighted: fit.relativeDownweighted,
-                                     minimumScale: scales.min() ?? 0, maximumScale: scales.max() ?? 0)
+        apply(result, to: &updated)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(samples).write(to: sidecar.appendingPathComponent("scale-track-samples.json"), options: .atomic)
+        try encoder.encode(live.samples).write(to: sidecar.appendingPathComponent(samplesFile), options: .atomic)
         try encoder.encode(updated).write(to: sidecar.appendingPathComponent("manifest.json"), options: .atomic)
+        let s = result.summary
         print(String(format: "Scale track: %d samples, %d GPS (%d down-weighted), %d relative (%d down-weighted); s %.0f–%.0f; %.1f s",
-                     frames.count, fit.gpsRows, fit.gpsDownweighted, fit.relativeRows, fit.relativeDownweighted,
-                     scales.min() ?? 0, scales.max() ?? 0, CACurrentMediaTime() - started))
+                     s.samples, s.gpsRows, s.gpsDownweighted, s.relativeRows, s.relativeDownweighted,
+                     s.minimumScale, s.maximumScale, CACurrentMediaTime() - started))
+    }
+
+    /// Sets every frame's inverse-depth scale from the track (log-linear in time, held at the ends).
+    static func apply(_ result: Live.Result, to manifest: inout INSVDepthSidecar.Manifest) {
+        for k in manifest.frames.indices {
+            let s = ScaleTrack.interpolate(times: result.times, logScale: result.logScale, at: manifest.frames[k].ptsSeconds)
+            manifest.frames[k].inverseDepthScale = Float(1 / s)
+        }
+        manifest.scaleTrack = result.summary
     }
 }
 #endif
