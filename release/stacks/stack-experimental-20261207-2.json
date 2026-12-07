@@ -1,0 +1,62 @@
+{
+  "schema": "threshold-xr/stack-1",
+  "id": "stack-experimental-20261207-2",
+  "channel": "experimental",
+  "releases": [
+    {
+      "component": "dxmt",
+      "repository": "NikNakk/dxmt",
+      "tag": "threshold-ci-3d5830edf5f7",
+      "manifest_sha256": "24be1fdd8928b754f1293133f1dc8822e145d88428b84ac7cee7f1e467e9797f"
+    },
+    {
+      "component": "klepton",
+      "repository": "NikNakk/Klepton",
+      "tag": "threshold-ci-1f01e032d0b2",
+      "manifest_sha256": "4cd973b60f9df471f6ed439fc71900cbd02f767f71a6bdb333fddb0430541049"
+    },
+    {
+      "component": "kosmickrisp",
+      "repository": "NikNakk/mesa",
+      "tag": "threshold-ci-742defd7ef30",
+      "manifest_sha256": "e518658cb76387308743bc82da105ad7fc3ecd53a06bb9c2e4078958132b4790"
+    },
+    {
+      "component": "monado",
+      "repository": "NikNakk/monado",
+      "tag": "threshold-ci-8f3790d64e2e",
+      "manifest_sha256": "750f36f00c62ebc41f6e9d9b8e3f6be19b809ec5a9e2080885d8f8e4eec09768"
+    },
+    {
+      "component": "threshold-runtime",
+      "repository": "NikNakk/threshold-runtime",
+      "tag": "threshold-ci-cd8cdbbb34e3",
+      "manifest_sha256": "fbe74b2237a749acdfb0623ced346f64cc2f864c41463b4c0a0b8318de3b3856"
+    },
+    {
+      "component": "threshold-wine-xr",
+      "repository": "NikNakk/threshold-wine-xr",
+      "tag": "threshold-ci-e7250b730ef4",
+      "manifest_sha256": "ed7d3d557549265a06ca10384b4438bad20a3d5586654f82382563fea6a40158"
+    },
+    {
+      "component": "xrizer",
+      "repository": "NikNakk/xrizer",
+      "tag": "threshold-ci-ea9e60b183c9",
+      "manifest_sha256": "ef44a1bc4e089175fcbc0f463854725514f93fe60f0bd1c3f400ab575b268764"
+    }
+  ],
+  "windows": {
+    "minimum": {
+      "crossover": "26.3.0.39832",
+      "notproton": "1.2.8"
+    },
+    "tested": [
+      {
+        "runner": "crossover",
+        "version": "26.3.0.39832",
+        "notproton": "1.2.9"
+      }
+    ]
+  }
+}
