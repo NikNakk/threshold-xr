@@ -76,8 +76,8 @@ No selected stack falls back to central workspace paths in
 
 Monado client and service changes must be coordinated. The CLI's
 `threshold-packages activate` command selects client files and checks the installed
-service's tag and service artifact hash. **Components → Launch Stack → Activate or
-Roll Back…** switches the installed service, native selection and NotProton
+service's tag and service artifact hash. **Components → More → Roll Back or
+Switch Stack…** switches the installed service, native selection and NotProton
 composition together after explicit confirmation. It uses the packaged service
 helper to register Monado and updates the user-session runtime. The receipt also
 backs up the prior agent files and descriptors, which the same screen can restore.

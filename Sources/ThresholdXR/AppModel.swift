@@ -137,7 +137,8 @@ final class AppModel {
         guard !isCheckingRecommendedStack else { return }
         isCheckingRecommendedStack = true
         defer { isCheckingRecommendedStack = false }
-        recommendedStack = await stackCatalogue.latest(followExperimentalStacks ? .experimental : .stable)
+        var channel: PublishedStack.Channel { followExperimentalStacks ? .experimental : .stable }
+        repeat { recommendedStack = await stackCatalogue.latest(channel) } while recommendedStack?.channel != channel
     }
 
     func refreshWindowsRequirements() async {

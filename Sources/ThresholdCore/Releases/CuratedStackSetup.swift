@@ -5,7 +5,7 @@ import Foundation
 /// Every component is downloaded and verified first; nothing is activated unless the
 /// whole stack installed. Activation records the previous configuration, so the switch
 /// can be rolled back with `StackActivation.rollback()`. Single-component installs and
-/// **Install Stack…** keep their install-only behaviour.
+/// **Developer → Install Stack from File…** keep their install-only behaviour.
 public struct CuratedStackSetup: Sendable {
     public struct Outcome: Sendable {
         public var receipt: StackActivation.Receipt

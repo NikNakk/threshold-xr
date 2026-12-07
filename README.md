@@ -191,7 +191,7 @@ compatibility layer, runner and game prefixes. [NotProton installation](https://
 In Threshold XR, open **Applications → Steam → Set Up Windows Games… → Compose Plugin…**.
 Register each component from an installed release or an external component folder,
 select the versions and a NotProton Rosetta tool, then choose **Build and Install**.
-Use **Build** to prepare a composition for **Launch Stack → Activate or Roll Back…**.
+Use **Build** to prepare a composition for **Components → More → Roll Back or Switch Stack…**.
 The app still accepts an existing composition through **Import Composition…**.
 See [Windows component layouts](docs/notproton-components.md) for external builds.
 
@@ -215,17 +215,17 @@ and the legacy native Steam bridge. [Legacy Steam bridge setup](docs/steam-bridg
 
 ### Managed dependencies
 
-Components → **GitHub Builds…** checks our forks at startup and hourly, and offers
+Components → **Developer → GitHub Builds…** checks our forks at startup and hourly, and offers
 **Install** or **Update** for complete published preview builds. No GitHub login or
 stack JSON is needed. Downloads are checked and installed alongside older versions;
-activation remains separate. **Install Stack…** remains available for pinned stacks. See the
+activation remains separate. **Developer → Install Stack from File…** remains available for pinned stacks. See the
 [implementation and rollout plan](docs/dependency-releases.md) for the release format,
 workflow branches, maintainer commands, validation and remaining stages.
 
 
 ### Activate or restore a stack
 
-Open **Components → Launch Stack → Activate or Roll Back…**. Choose an installed
+Open **Components → More → Roll Back or Switch Stack…**. Choose an installed
 shared build or release stack and a prepared NotProton composition. Threshold XR
 checks the service, native client and x86_64 client build tags and verifies the
 composition before asking launchd to switch. Confirming activation can interrupt

@@ -8,7 +8,7 @@ threshold-runtime and alyx-native workspaces remain external application provide
 
 ## What is implemented
 
-- Components → **GitHub Builds…** discovers complete published builds from the seven
+- Components → **Developer → GitHub Builds…** discovers complete published builds from the seven
   allowlisted forks, including experimental prereleases. It checks at startup and hourly
   while the app is open; **Check for Updates** also checks manually (one-minute cooldown).
   **Install** / **Update** downloads a component without a login or local stack JSON.
@@ -29,7 +29,7 @@ threshold-runtime and alyx-native workspaces remain external application provide
 - `ThresholdCore/Releases` decodes `threshold-xr/stack-1` and `threshold-xr/release-1`.
   The public components plus the legacy private integration repository are explicitly allowed; unknown components, path-like IDs,
   duplicate pins/platforms, malformed checksums and mismatched release identities fail.
-- Components → **Install Stack…** imports a local stack JSON and downloads its pinned
+- Components → **Developer → Install Stack from File…** imports a local stack JSON and downloads its pinned
   release manifests with URLSession. Every manifest must match the stack's SHA-256
   before any archive is downloaded. Every archive must match its declared size and
   SHA-256 before extraction. Downloads enforce size limits and require HTTPS success.
@@ -58,7 +58,7 @@ an XR stack.** Existing discovery, profiles and service configuration continue t
 the running components. The Installed Releases toolbar button opens the managed folder.
 Updates are detected automatically but installed only by a click. There is no automatic
 service restart, system OpenXR registration change
-or rollback UI. The Launch Stack menu now selects managed client paths for native
+or rollback UI. The Developer menu now selects managed client paths for native
 profiles. A separate local tool prepares a private Wine overlay from explicitly
 supplied external Steam bridge components.
 
@@ -141,7 +141,7 @@ python3 release/make-stack.py --id psvr2-experimental-2026-11 \
 Include all seven manifests to create the full dependency stack, or a subset when
 installing a component independently. `--channel stable` also requires `--evidence`
 pointing to recorded hardware results. Publish reviewed stack JSON in threshold-xr,
-then import it in Components → Install Stack…. The local import is the current trust
+then import it in Components → Developer → Install Stack from File…. The local import is the current trust
 boundary: hashes pin content but are not a detached signature or a trusted catalog.
 Only import a stack obtained from a trusted maintainer.
 
@@ -297,4 +297,4 @@ checks nor a queued rerun establish that those builds now pass.
 
 The public bridge component is `threshold-wine-xr` from `NikNakk/threshold-wine-xr`, with `macos-x86_64` and `windows-x86_64` archives. Its own release workflow publishes a `threshold-xr/release-1` manifest and pinned dependency source/provenance. The desktop app validates and installs it like other independent components; Wine, DXMT, xrizer and Monado remain separate.
 
-Wine setup defaults to Windows Steam. After composing a local public runtime with the public bridge's preparation tool, **Components → Launch Stack → Select Windows XR Profile…** verifies its inventory and stores the exact prepared profile. Public profiles use `windows_xr.integration: windows-steam`, private profiles use `steam_play.integration: native-steam`, and legacy `steam_play` profiles retain their private meaning. Both modes keep their own prefixes and runtime directories; mixed profiles are rejected. Profile selection does not start/stop services, copy game data or alter the existing private installation. See the [public managed-profile guide](https://github.com/NikNakk/threshold-wine-xr/blob/main/docs/managed-profiles.md).
+Wine setup defaults to Windows Steam. After composing a local public runtime with the public bridge's preparation tool, **Components → Developer → Select Windows XR Profile…** verifies its inventory and stores the exact prepared profile. Public profiles use `windows_xr.integration: windows-steam`, private profiles use `steam_play.integration: native-steam`, and legacy `steam_play` profiles retain their private meaning. Both modes keep their own prefixes and runtime directories; mixed profiles are rejected. Profile selection does not start/stop services, copy game data or alter the existing private installation. See the [public managed-profile guide](https://github.com/NikNakk/threshold-wine-xr/blob/main/docs/managed-profiles.md).

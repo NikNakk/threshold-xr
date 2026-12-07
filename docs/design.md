@@ -283,7 +283,7 @@ from Steam". Someone who only uses native apps never sees them.
 
 **Installing a curated stack also activates it.** In §5.8, installing makes files
 available and changes nothing that runs. That stays true for single components and
-for **Install Stack…**. A stack installed from the assistant or from a stable or
+for **Install Stack from File…**. A stack installed from the assistant or from a stable or
 experimental stack release instead installs and activates in one operation:
 
 1. Download and verify every component (unchanged from §5.8). Nothing is activated
@@ -355,7 +355,7 @@ Differences from the design above:
   have registered the stack's Monado executable and the client environment must have
   updated, or the previous configuration is restored. Monado is on-demand, so it is not
   listening after activation and a socket check would always fail. Rollback stays available
-  from **Launch Stack → Activate or Roll Back…**.
+  from **More → Roll Back or Switch Stack…**.
 - The OpenXR registration step explains the problem but has no fix button. There is still no
   privileged helper for the system registration (§5.6), and activation already selects
   Monado for the login session.

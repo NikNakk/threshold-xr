@@ -109,7 +109,7 @@ public struct SetupChecklist: Sendable, Equatable {
     }
 
     /// Shared builds are identified by a SHA-256; show a short form.
-    static func stackName(_ id: String) -> String {
+    public static func stackName(_ id: String) -> String {
         ReleaseRepository.isDigest(id) ? "the shared build \(id.prefix(12))" : id
     }
 

@@ -76,7 +76,7 @@ shipping. No tool will contact Valve or anyone else automatically.
 
 ## Local operation and validation
 
-Threshold XR's Launch Stack menu exports `threshold-xr/launch-stack-1`. Updated
+Threshold XR's Components → Developer menu exports `threshold-xr/launch-stack-1`. Updated
 threshold-runtime uses it for profile listing and launch, keeping native hosts and
 ANGLE as adopted external components and refusing mismatched Monado service/client
 tags. The private threshold-runtime repository remains private.

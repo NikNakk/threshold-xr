@@ -69,7 +69,7 @@ struct SetupAssistantView: View {
         ), presenting: confirmInstall) { stack in
             Button("Install and Activate") { Task { await model.installAndActivate(stack) } }
         } message: { _ in
-            Text("Threshold XR downloads and verifies every component, then switches Monado to this stack. Running XR sessions will be interrupted. You can roll back from Components → Launch Stack.")
+            Text("Threshold XR downloads and verifies every component, then switches Monado to this stack. Running XR sessions will be interrupted. You can go back with Components → More → Roll Back or Switch Stack.")
         }
     }
 

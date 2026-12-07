@@ -6,7 +6,7 @@ The registered build for the bridge, DXMT and Vulkan Wine must match the tool’
 CrossOver build. **Build and Install** checks the x86_64 Monado client against the
 registered Monado service. **Build** also supports a client intended for another
 stack. To switch the service and plugin together, choose that composition in
-**Components → Launch Stack → Activate or Roll Back…**.
+**Components → More → Roll Back or Switch Stack…**.
 
 Register the bridge, DXMT, Monado and xrizer from releases already installed in
 TXR. For a development build, register the folder as an external version and

@@ -53,96 +53,172 @@ struct ComponentsView: View {
     }
 
     private var actionBar: some View {
+        StackHeader(
+            showStackActivation: $showStackActivation, showGitHubBuilds: $showGitHubBuilds,
+            showLocalBuilds: $showLocalBuilds, showSteamBridgeBuild: $showSteamBridgeBuild)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
+    }
+}
+
+/// The stack this Mac runs, the newest published one on the followed channel, and the one
+/// button that installs it. Everything else lives in the More and Developer menus.
+private struct StackHeader: View {
+    @Environment(AppModel.self) private var model
+    @Binding var showStackActivation: Bool
+    @Binding var showGitHubBuilds: Bool
+    @Binding var showLocalBuilds: Bool
+    @Binding var showSteamBridgeBuild: Bool
+    @State private var confirmInstall: PublishedStack?
+
+    private var activeID: String? { model.stackActivationStatus?.active?.stackID }
+    private var channel: PublishedStack.Channel { model.followExperimentalStacks ? .experimental : .stable }
+    private var available: PublishedStack? {
+        guard let stack = model.recommendedStack?.stack, stack.channel == channel else { return nil }
+        return stack
+    }
+    private var busy: Bool {
+        model.busyAction != nil || model.isInstallingRelease || model.buildCatalogue.installing != nil
+    }
+
+    var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { primaryActions; secondaryActions }
-                .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) { primaryActions }.fixedSize(horizontal: true, vertical: false)
-                HStack(spacing: 8) { secondaryActions }.fixedSize(horizontal: true, vertical: false)
+            HStack(spacing: 16) { summary; Spacer(minLength: 12); controls }
+            VStack(alignment: .leading, spacing: 10) { summary; controls }
+        }
+        .task { await model.checkRecommendedStack() }
+        .confirmationDialog("Install and activate \(confirmInstall?.id ?? "")?", isPresented: Binding(
+            get: { confirmInstall != nil }, set: { if !$0 { confirmInstall = nil } }
+        ), presenting: confirmInstall) { stack in
+            Button("Install and Activate") { Task { await model.installAndActivate(stack) } }
+        } message: { _ in
+            Text("Threshold XR downloads and verifies every component, then switches Monado to this stack. Running XR sessions will be interrupted. You can go back with More → Roll Back or Switch Stack.")
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Release stack").font(.caption).foregroundStyle(.secondary)
+            Text(activeID.map { let name = SetupChecklist.stackName($0); return name.prefix(1).uppercased() + name.dropFirst() } ?? "No release stack installed")
+                .font(.title3.weight(.semibold))
+                .textSelection(.enabled)
+            HStack(spacing: 6) {
+                if model.isCheckingRecommendedStack { ProgressView().controlSize(.mini) }
+                Text(status).font(.callout).foregroundStyle(.secondary)
             }
         }
-        .labelStyle(.titleAndIcon)
-        .buttonStyle(.bordered)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.bar)
-        .overlay(alignment: .bottom) { Divider() }
     }
 
-    @ViewBuilder private var primaryActions: some View {
-        if model.showDeveloperOptions { developerActions } else {
-            Button("Set Up…", systemImage: "checklist") { model.showSetupAssistant = true }
-                .help("Install the recommended stack and check what Threshold XR needs.")
+    private var status: String {
+        if model.busyAction == .installStack { return "Downloading and verifying components…" }
+        if model.isCheckingRecommendedStack && available == nil { return "Checking for the newest \(channel.rawValue) stack…" }
+        guard let stack = available else {
+            if let error = model.recommendedStack?.error { return "Could not check for stacks: \(error)" }
+            return channel == .stable
+                ? "No stable stack has been published yet. Choose Experimental to try a preview."
+                : "No experimental stack has been published yet."
         }
+        if stack.id == activeID { return "Up to date with the newest \(channel.rawValue) stack." }
+        let windows = stack.stack.windows != nil ? ", including Windows games support" : ""
+        return "\(stack.id) is available: \(stack.stack.releases.count) components\(windows)."
     }
 
-    @ViewBuilder private var developerActions: some View {
-        Button(model.buildCatalogue.updateCount > 0 ? "GitHub Builds (\(model.buildCatalogue.updateCount))…" : "GitHub Builds…",
-               systemImage: "arrow.down.circle") { showGitHubBuilds = true }
-            .help("Find new dependency builds on GitHub and install or update them.")
-        Button("Shared Builds…", systemImage: "shippingbox.circle") { showLocalBuilds = true }
-        Button("Set Up Wine…", systemImage: "shippingbox") { showSteamBridgeBuild = true }
-            .help("Prepare Wine for standalone Windows applications or a legacy Steam setup.")
-        Button {
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.json]
-            panel.message = "Choose a pinned Threshold XR release stack from a trusted source."
-            if panel.runModal() == .OK, let url = panel.url {
-                Task { await model.installReleaseStack(url) }
+    private var controls: some View {
+        HStack(spacing: 8) {
+            Picker("Channel", selection: Binding(
+                get: { model.followExperimentalStacks }, set: { model.followExperimentalStacks = $0 }
+            )) {
+                Text("Stable").tag(false)
+                Text("Experimental").tag(true)
             }
-        } label: {
-            if model.isInstallingRelease {
-                HStack { ProgressView().controlSize(.small); Text("Installing Stack…") }
-            } else { Label("Install Stack…", systemImage: "doc.text") }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help("Stable stacks are tested on a headset. Experimental stacks are built and checked automatically.")
+            installButton
+            moreMenu
+            if model.showDeveloperOptions { developerMenu }
         }
-        .disabled(model.isInstallingRelease || model.buildCatalogue.installing != nil)
-        .help("Install a pinned set of dependencies from a release-stack JSON file.")
     }
 
-    @ViewBuilder private var secondaryActions: some View {
-        Menu("Launch Stack", systemImage: "square.stack.3d.up") {
-            Button("Activate or Roll Back…", systemImage: "arrow.trianglehead.clockwise.rotate.90") {
+    @ViewBuilder private var installButton: some View {
+        if model.busyAction == .installStack {
+            HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Installing…") }
+        } else if let stack = available, stack.id != activeID {
+            Button("Install \(stack.id)", systemImage: "arrow.down.circle") { confirmInstall = stack }
+                .buttonStyle(.borderedProminent)
+                .disabled(busy)
+                .help("Download, verify and activate this stack.")
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button("Set Up Threshold XR…", systemImage: "checklist") { model.showSetupAssistant = true }
+            Button("Roll Back or Switch Stack…", systemImage: "arrow.trianglehead.clockwise.rotate.90") {
                 showStackActivation = true
             }
-            if model.showDeveloperOptions { developerStackItems }
+            .disabled(busy)
+            if let stack = available {
+                Button("Release Notes for \(stack.id)", systemImage: "doc.text") { NSWorkspace.shared.open(stack.page) }
+            }
+            Divider()
+            Button("Check for New Stacks", systemImage: "arrow.triangle.2.circlepath") {
+                Task { await model.checkRecommendedStack() }
+            }
+            .disabled(model.isCheckingRecommendedStack)
+            Button("Detect Components Again", systemImage: "arrow.clockwise") {
+                Task { await model.discoverComponents() }
+            }
+            .disabled(model.isDiscoveringComponents)
+        } label: {
+            Label("More", systemImage: "ellipsis.circle")
         }
-        .disabled(model.isInstallingRelease || model.buildCatalogue.installing != nil)
         .fixedSize()
-        .help("Activate a complete stack, restore a previous configuration, or select client dependencies.")
-        if model.showDeveloperOptions {
-            Button("Installed Releases", systemImage: "folder") {
+    }
+
+    private var developerMenu: some View {
+        Menu {
+            Button("GitHub Builds…", systemImage: "arrow.down.circle") { showGitHubBuilds = true }
+            Button("Shared Builds…", systemImage: "shippingbox.circle") { showLocalBuilds = true }
+            Button("Set Up Wine…", systemImage: "shippingbox") { showSteamBridgeBuild = true }
+            Button("Install Stack from File…", systemImage: "doc.badge.arrow.up") {
+                let panel = NSOpenPanel()
+                panel.allowedContentTypes = [.json]
+                panel.message = "Choose a pinned Threshold XR release stack from a trusted source."
+                if panel.runModal() == .OK, let url = panel.url {
+                    Task { await model.installReleaseStack(url) }
+                }
+            }
+            .disabled(busy)
+            Button("Show Installed Releases", systemImage: "folder") {
                 NSWorkspace.shared.open(ReleaseInstaller.defaultRoot())
             }
             .disabled(model.buildCatalogue.installed.isEmpty)
-            .help("Open the folder containing installed dependency releases.")
-        }
-        Button {
-            Task { await model.discoverComponents() }
-        } label: {
-            if model.isDiscoveringComponents {
-                HStack { ProgressView().controlSize(.small); Text("Detecting…") }
-            } else { Label("Detect Again", systemImage: "arrow.clockwise") }
-        }
-        .help("Scan local paths again to detect installed components.")
-        .disabled(model.isDiscoveringComponents)
-    }
-
-    @ViewBuilder private var developerStackItems: some View {
-            Divider()
-            Button("Select Windows XR Profile…", systemImage: "person.crop.rectangle") {
-                let panel = NSOpenPanel()
-                panel.allowedContentTypes = [.json]
-                panel.message = "Choose a prepared Windows Steam or private native Steam launch-stack profile."
-                if panel.runModal() == .OK, let url = panel.url {
-                    Task { await model.selectWindowsXRProfile(url) }
+            Section("Client dependencies") {
+                Button("Select Windows XR Profile…", systemImage: "person.crop.rectangle") {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.json]
+                    panel.message = "Choose a prepared Windows Steam or private native Steam launch-stack profile."
+                    if panel.runModal() == .OK, let url = panel.url {
+                        Task { await model.selectWindowsXRProfile(url) }
+                    }
                 }
+                ForEach(model.installedReleaseStacks) { installed in
+                    Button("Use \(installed.id)") { Task { await model.selectLaunchStack(installed) } }
+                }
+                Button("Use Profile Dependencies") { Task { await model.clearLaunchStack() } }
             }
-            Divider()
-            ForEach(model.installedReleaseStacks) { installed in
-                Button(installed.id) { Task { await model.selectLaunchStack(installed) } }
-            }
-            Divider()
-            Button("Use Profile Dependencies") { Task { await model.clearLaunchStack() } }
+        } label: {
+            let updates = model.buildCatalogue.updateCount
+            Label(updates > 0 ? "Developer (\(updates))" : "Developer", systemImage: "hammer")
+        }
+        .fixedSize()
+        .disabled(model.isInstallingRelease || model.buildCatalogue.installing != nil)
+        .help("Component builds, Wine setup and launch dependencies for development.")
     }
 }
 
