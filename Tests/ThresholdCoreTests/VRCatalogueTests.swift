@@ -187,7 +187,7 @@ struct VRCatalogueTests {
     @Test func findsTheCatalogueFromTheEnvironment() throws {
         let home = try TemporaryDirectory()
         let context = home.context(environment: ["THRESHOLD_VR_CATALOGUE": "~/catalogue.json"])
-        #expect(VRCatalogue.bundledURL(context: context) == home.url.appending(path: "catalogue.json"))
+        #expect(VRCatalogueUpdate.source(context: context)?.url == home.url.appending(path: "catalogue.json"))
     }
 
     /// The catalogue in the repository decodes, so a schema change there cannot leave the app unable to read it.

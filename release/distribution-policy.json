@@ -45,6 +45,7 @@
     "Contents/Resources/ThresholdXR_ThresholdCore.bundle/Contents/Resources/WineKit/prototype.json",
     "Contents/Resources/ThresholdXR_ThresholdXRService.bundle/Contents/Info.plist",
     "Contents/Resources/ThresholdXR_ThresholdXRService.bundle/Contents/Resources/OpenXRSmoke.m",
+    "Contents/Resources/vr-catalogue-version.json",
     "Contents/Resources/vr-catalogue.json"
   ],
   "desktop_optional_files": [

@@ -20,8 +20,13 @@ final class VRCatalogueController {
     /// Results recorded on this Mac (see `CompatibilityResults`), shown with the catalogue's.
     private(set) var localResults: [CompatibilityRecord] = []
 
-    /// The catalogue as this build ships it, before local results are merged in.
+    /// The catalogue as shipped or downloaded, before local results are merged in.
     private var shippedCatalogue: VRCatalogue?
+    /// Where the catalogue in use came from.
+    private(set) var source: VRCatalogueUpdate.Source?
+    private(set) var isCheckingForUpdate = false
+    /// The outcome of the last check the user asked for.
+    var updateMessage: String?
 
     private var installedKeys: Set<OwnedGame> = []
     private var libraryKeys: Set<OwnedGame> = []
@@ -47,10 +52,16 @@ final class VRCatalogueController {
         defer { isLoading = false }
         let loaded = await Task.detached(priority: .userInitiated) { () -> Loaded in
             var result = Loaded()
-            if let url = VRCatalogue.bundledURL(context: context) {
+            var source = VRCatalogueUpdate.source(context: context)
+            // A download that no longer reads falls back to the app's own copy.
+            if case .downloaded(let url, _) = source, (try? VRCatalogue.load(url)) == nil {
+                try? VRCatalogueUpdate.useBuiltIn(context: context)
+                source = VRCatalogueUpdate.source(context: context)
+            }
+            result.source = source
+            if let source {
                 do {
-                    let catalogue = try VRCatalogue.load(url)
-                    result.catalogue = catalogue
+                    result.catalogue = try VRCatalogue.load(source.url)
                 } catch {
                     result.error = "The VR catalogue could not be read: \(error.localizedDescription)"
                 }
@@ -64,12 +75,53 @@ final class VRCatalogueController {
             return result
         }.value
         shippedCatalogue = loaded.catalogue
+        source = loaded.source
         loadError = loaded.error
         installed = loaded.installed
         steamLibrary = loaded.steamLibrary
         imported = loaded.imported
         localResults = loaded.localResults
         applyLocalResults()
+    }
+
+    /// Checks GitHub for a newer catalogue and switches to it. An automatic check runs at
+    /// most once a day and says nothing when it fails; one the user asks for reports back.
+    func checkForUpdate(context: DiscoveryContext, automatic: Bool) async {
+        guard !isCheckingForUpdate else { return }
+        if automatic {
+            // Only a released catalogue is replaced: not an override or a developer's own.
+            switch source {
+            case .builtIn(_, .some), .downloaded: break
+            default: return
+            }
+            guard VRCatalogueUpdate.isDue(context: context) else { return }
+        }
+        isCheckingForUpdate = true
+        defer { isCheckingForUpdate = false }
+        if !automatic { updateMessage = nil }
+        do {
+            let outcome = try await Task.detached { try await VRCatalogueUpdate.check(context: context) }.value
+            switch outcome {
+            case .updated(let version):
+                await load(context: context)
+                if !automatic { updateMessage = "Updated to the catalogue from \(version.day)." }
+            case .upToDate(let version):
+                if !automatic { updateMessage = "The catalogue is up to date (\(version.day))." }
+            }
+        } catch {
+            if !automatic { updateMessage = error.localizedDescription }
+        }
+    }
+
+    /// Goes back to the catalogue this version of the app shipped with.
+    func useBuiltInCatalogue(context: DiscoveryContext) async {
+        do {
+            try VRCatalogueUpdate.useBuiltIn(context: context)
+            updateMessage = nil
+            await load(context: context)
+        } catch {
+            updateMessage = error.localizedDescription
+        }
     }
 
     /// This Mac's results for one implementation, newest first.
@@ -139,5 +191,6 @@ final class VRCatalogueController {
         var steamLibrary: [OwnedGame] = []
         var imported: [OwnedGame] = []
         var localResults: [CompatibilityRecord] = []
+        var source: VRCatalogueUpdate.Source?
     }
 }

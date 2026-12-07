@@ -15,6 +15,7 @@ struct VRCatalogueView: View {
     @SceneStorage("vrCatalogueInstalledOnly") private var installedOnly = false
     @SceneStorage("vrCataloguePage") private var page: Page = .yours
     @State private var recording: RecordingTarget?
+    @AppStorage("vrCatalogueAutoUpdate") private var autoUpdate = true
 
     /// Your games and the whole catalogue are separate views, so a catalogue game is
     /// never shown where it could be read as one of yours.
@@ -53,7 +54,10 @@ struct VRCatalogueView: View {
             .padding(24)
             .frame(maxWidth: 960, alignment: .leading)
         }
-        .task { if controller.catalogue == nil { await controller.load(context: model.context) } }
+        .task {
+            if controller.catalogue == nil { await controller.load(context: model.context) }
+            if autoUpdate { await controller.checkForUpdate(context: model.context, automatic: true) }
+        }
         .toolbar {
             ToolbarItem {
                 Button {
@@ -237,9 +241,49 @@ struct VRCatalogueView: View {
 
     // MARK: Sources
 
+    private var catalogueSource: String {
+        switch controller.source {
+        case .override(let url): "From \(url.lastPathComponent), set by THRESHOLD_VR_CATALOGUE."
+        case .downloaded(_, let version): "Updated from GitHub: the catalogue from \(version.day) (\(version.shortCommit))."
+        case .builtIn(_, let version?): "Built into this version of Threshold XR: the catalogue from \(version.day) (\(version.shortCommit))."
+        case .builtIn(_, nil): "Built into this development build, from uncommitted changes."
+        case nil: "No catalogue."
+        }
+    }
+
+    private var canUpdate: Bool {
+        switch controller.source {
+        case .builtIn(_, .some), .downloaded: true
+        default: false
+        }
+    }
+
     private var sources: some View {
         VStack(alignment: .leading, spacing: 4) {
+            Text("Catalogue").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+            Text(catalogueSource).font(.caption).foregroundStyle(.secondary)
+            if canUpdate {
+                HStack(spacing: 10) {
+                    Button("Check for Updates") {
+                        Task { await controller.checkForUpdate(context: model.context, automatic: false) }
+                    }
+                    .disabled(controller.isCheckingForUpdate)
+                    if case .downloaded = controller.source {
+                        Button("Use Built-in Catalogue") {
+                            Task { await controller.useBuiltInCatalogue(context: model.context) }
+                        }
+                    }
+                    Toggle("Check daily", isOn: $autoUpdate)
+                        .help("Once a day, ask GitHub whether the reviewed catalogue on main has changed. Nothing about you or your games is sent.")
+                    if controller.isCheckingForUpdate { ProgressView().controlSize(.small) }
+                }
+                .controlSize(.small)
+                if let message = controller.updateMessage {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Text("Sources").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.top, 6)
             ForEach(controller.catalogue?.sources ?? [], id: \.id) { source in
                 Text("\(source.name)\(source.licence.map { " (\($0))" } ?? "")")
                     .font(.caption).foregroundStyle(.secondary)

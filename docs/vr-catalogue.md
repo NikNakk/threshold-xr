@@ -290,7 +290,21 @@ Do not scrape web pages when a source has no stable machine-readable form. Curat
 
 ## In the app
 
-`scripts/make-app.zsh` copies `catalogue.json` into the app as `Contents/Resources/vr-catalogue.json`, with the hub's MIT licence. The app reads the copy it ships and never fetches one, so a release carries the catalogue as last reviewed on `main`. `THRESHOLD_VR_CATALOGUE` points a development build at another file. `VRCatalogue` (ThresholdCore) decodes only the fields the page shows and rejects any other `schema`.
+`scripts/make-app.zsh` copies `catalogue.json` into the app as `Contents/Resources/vr-catalogue.json`, with the hub's MIT licence, and records the commit it comes from in `vr-catalogue-version.json` (`{}` when `catalogue.json` has uncommitted changes). `THRESHOLD_VR_CATALOGUE` points a development build at another file. `VRCatalogue` (ThresholdCore) decodes only the fields the page shows and rejects any other `schema`.
+
+### Catalogue updates
+
+The page can use a newer catalogue than the app shipped with, without a new app version (`VRCatalogueUpdate`):
+
+1. It asks GitHub's API for the latest commit on `main` that changed `catalogue/catalogue.json` (`/repos/NikNakk/threshold-xr/commits?sha=main&path=catalogue/catalogue.json&per_page=1`).
+2. If that commit is later than the catalogue in use, it downloads `catalogue.json` at that exact commit from `raw.githubusercontent.com`.
+3. The download is used only if it is under 16 MB, decodes as `threshold-xr/vr-catalogue-1`, and lists at least 100 games. It is saved as `~/Library/Application Support/Threshold XR/VR Catalogue/catalogue.json`, with its commit in `catalogue-update.json`.
+
+Whichever of the built-in and downloaded copies comes from the later commit is used, so updating the app never leaves an older download in place. A download that stops reading falls back to the built-in copy, as does **Use Built-in Catalogue**. A catalogue from `THRESHOLD_VR_CATALOGUE`, or a development build's catalogue with uncommitted changes, is never replaced.
+
+The page checks by itself at most once a day (**Check daily**, on by default) and quietly keeps what it has if GitHub can't be reached; **Check for Updates** reports what happened. The requests send no account, library or result data: GitHub sees only the address they come from. Unauthenticated API calls are limited to 60 an hour, far more than this uses.
+
+Everything on `main` has been reviewed in a pull request, and the catalogue is data the page only shows: nothing in it is run, and links are offered only when they are https. That changes if the catalogue ever drives downloads or installs (the `install` recipe below): before that, downloaded catalogues must be signed and the app must check the signature.
 
 The VR Catalogue page has two lists:
 
@@ -344,4 +358,4 @@ The same files are the route to community results later: anyone can send theirs 
 - **Match Windows installs:** NotProton prefixes and CrossOver bottles have their own `libraryfolders.vdf` and `appmanifest_*.acf`; GOG Galaxy and Heroic keep their own install records.
 - **Show routes per game:** in Applications, show each implementation's type, XR APIs, controls and Threshold XR status. Link existing launch profiles rather than duplicating them.
 - **Report results from sessions:** prefill Record Result from a session recording (duration, frame timing measured by the runtime). Community results would need a submission path (such as an issue form a workflow turns into a draft pull request) and a review queue, and must never be merged unreviewed.
-- **Install declaratively:** the `install` recipe (`threshold-xr/vr-install-recipe-1`) is reserved for this, with pinned versions, SHA-256 checksums, backups and an uninstall policy. Nothing reads it yet.
+- **Install declaratively:** the `install` recipe (`threshold-xr/vr-install-recipe-1`) is reserved for this, with pinned versions, SHA-256 checksums, backups and an uninstall policy. Nothing reads it yet. Since the app can update its catalogue from GitHub, reading it requires signed catalogues first (see [Catalogue updates](#catalogue-updates)).

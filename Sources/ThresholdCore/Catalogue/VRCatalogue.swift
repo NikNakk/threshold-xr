@@ -258,15 +258,6 @@ public struct VRCatalogue: Decodable, Sendable {
         try JSONDecoder().decode(VRCatalogue.self, from: Data(contentsOf: url))
     }
 
-    /// The catalogue this build ships: `THRESHOLD_VR_CATALOGUE` if set, else
-    /// `vr-catalogue.json` in the app's resources (copied there by scripts/make-app.zsh).
-    public static func bundledURL(context: DiscoveryContext, bundle: Bundle = .main) -> URL? {
-        if let path = context.environment["THRESHOLD_VR_CATALOGUE"], !path.isEmpty {
-            return context.expand(path)
-        }
-        return bundle.url(forResource: "vr-catalogue", withExtension: "json")
-    }
-
     // MARK: Lookup
 
     /// Implementations by game, each list sorted with tested and built-in routes first.
