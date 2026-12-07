@@ -12,6 +12,14 @@ public struct VRCatalogue: Decodable, Sendable {
     public var games: [Game]
     public var implementations: [Implementation]
     public var sources: [Source]
+    /// The compatibility records the catalogue was built from, by name only.
+    public var compatibility: [RecordName]
+
+    public struct RecordName: Decodable, Sendable, Hashable {
+        public var game: String
+        public var id: String
+        public var ref: String { "\(game)/\(id)" }
+    }
 
     public static let schema = "threshold-xr/vr-catalogue-1"
 
@@ -129,7 +137,14 @@ public struct VRCatalogue: Decodable, Sendable {
             public var date: String
             public var basis: String?
             public var regression: Bool?
+            /// Recorded on this Mac and not yet in the catalogue (see `applying(localResults:)`).
+            public var isLocal = false
+
+            enum CodingKeys: String, CodingKey { case route, status, record, date, basis, regression }
         }
+
+        /// Whether a result recorded on this Mac is shown.
+        public var hasLocalResult: Bool { txr?.contains { $0.isLocal } ?? false }
 
         /// The best Threshold XR status across routes; `.untested` without results.
         public var bestStatus: Status {
@@ -217,13 +232,14 @@ public struct VRCatalogue: Decodable, Sendable {
         }
     }
 
-    public init(games: [Game], implementations: [Implementation], sources: [Source] = []) {
+    public init(games: [Game], implementations: [Implementation], sources: [Source] = [], compatibility: [RecordName] = []) {
         self.games = games
         self.implementations = implementations
         self.sources = sources
+        self.compatibility = compatibility
     }
 
-    enum CodingKeys: String, CodingKey { case schema, games, implementations, sources }
+    enum CodingKeys: String, CodingKey { case schema, games, implementations, sources, compatibility }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -235,6 +251,7 @@ public struct VRCatalogue: Decodable, Sendable {
         games = try container.decode([Game].self, forKey: .games)
         implementations = try container.decode([Implementation].self, forKey: .implementations)
         sources = try container.decodeIfPresent([Source].self, forKey: .sources) ?? []
+        compatibility = try container.decodeIfPresent([RecordName].self, forKey: .compatibility) ?? []
     }
 
     public static func load(_ url: URL) throws -> VRCatalogue {

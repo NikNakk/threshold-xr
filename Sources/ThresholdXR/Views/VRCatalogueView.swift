@@ -14,6 +14,7 @@ struct VRCatalogueView: View {
     @State private var testedOnly = false
     @SceneStorage("vrCatalogueInstalledOnly") private var installedOnly = false
     @SceneStorage("vrCataloguePage") private var page: Page = .yours
+    @State private var recording: RecordingTarget?
 
     /// Your games and the whole catalogue are separate views, so a catalogue game is
     /// never shown where it could be read as one of yours.
@@ -68,6 +69,9 @@ struct VRCatalogueView: View {
                                                  set: { if !$0 { controller.importError = nil } })) {
             Button("OK") { controller.importError = nil }
         } message: { Text(controller.importError ?? "") }
+        .sheet(item: $recording) { target in
+            RecordResultSheet(target: target)
+        }
     }
 
     // MARK: Your games
@@ -105,7 +109,8 @@ struct VRCatalogueView: View {
                                 implementations: match.implementations,
                                 otherEditions: match.otherEditions,
                                 ownership: ownership(match),
-                                links: links(match.game, match)
+                                links: links(match.game, match),
+                                record: { recording = RecordingTarget(game: match.game, implementation: $0) }
                             )
                         }
                     }
@@ -207,7 +212,8 @@ struct VRCatalogueView: View {
                         let match = owned[entry.game.id]
                         CatalogueGameCard(game: entry.game, implementations: entry.implementations,
                                           otherEditions: [], ownership: match.map(ownership),
-                                          links: links(entry.game, match))
+                                          links: links(entry.game, match),
+                                          record: { recording = RecordingTarget(game: entry.game, implementation: $0) })
                     }
                 }
             }
@@ -274,6 +280,8 @@ private struct CatalogueGameCard: View {
     /// How the user has it, when they have it.
     let ownership: String?
     let links: GameLinks
+    /// Opens Record Result for one of the routes.
+    let record: (VRCatalogue.Implementation) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -312,10 +320,10 @@ private struct CatalogueGameCard: View {
                     }
                 }
                 ForEach(implementations) { implementation in
-                    CatalogueRouteRow(implementation: implementation)
+                    CatalogueRouteRow(implementation: implementation) { record(implementation) }
                 }
                 ForEach(otherEditions) { implementation in
-                    CatalogueRouteRow(implementation: implementation, otherEdition: true)
+                    CatalogueRouteRow(implementation: implementation, otherEdition: true) { record(implementation) }
                 }
             }
         }
@@ -328,6 +336,7 @@ private struct CatalogueGameCard: View {
 private struct CatalogueRouteRow: View {
     let implementation: VRCatalogue.Implementation
     var otherEdition = false
+    let record: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -341,6 +350,11 @@ private struct CatalogueRouteRow: View {
                     if implementation.isWorkInProgress {
                         Text("Work in progress").font(.caption).foregroundStyle(.secondary)
                     }
+                    if implementation.hasLocalResult {
+                        Label("Your result", systemImage: "person.crop.circle.badge.checkmark")
+                            .font(.caption).foregroundStyle(.secondary)
+                            .help("Includes a result recorded on this Mac that isn't in the catalogue yet")
+                    }
                 }
                 Text(details)
                     .font(.caption).foregroundStyle(.secondary)
@@ -348,6 +362,12 @@ private struct CatalogueRouteRow: View {
             }
             Spacer()
             status
+            Button(action: record) {
+                Image(systemName: "square.and.pencil")
+            }
+            .buttonStyle(.borderless)
+            .help(implementation.hasLocalResult ? "Record or update your result for \(implementation.name)" : "Record how \(implementation.name) ran")
+            .accessibilityLabel("Record a result for \(implementation.name)")
             if let link = implementation.link {
                 Link(destination: link) {
                     Image(systemName: "arrow.up.right.square")
@@ -401,7 +421,7 @@ private struct CatalogueRouteRow: View {
     }
 
     private func resultHelp(_ results: [VRCatalogue.Implementation.Result]) -> String {
-        results.map { "\(VRCatalogue.routeTitle($0.route)): \($0.status.title) (\($0.date))\($0.regression == true ? ", regressed" : "")" }
+        results.map { "\(VRCatalogue.routeTitle($0.route)): \($0.status.title) (\($0.date))\($0.regression == true ? ", regressed" : "")\($0.isLocal ? ", your result" : "")" }
             .joined(separator: "\n")
     }
 

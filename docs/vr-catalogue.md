@@ -192,7 +192,7 @@ An override whose record has gone upstream is reported as `stale-override`.
 
 ## Recording a Threshold XR result
 
-Add `catalogue/compatibility/<game>/<id>.json` (schema `threshold-xr/vr-compatibility-1`). Name it by date and configuration, for example `2026-11-24-notproton-foveation`.
+Add `catalogue/compatibility/<game>/<id>.json` (schema `threshold-xr/vr-compatibility-1`). Name it by date and configuration, for example `2026-11-24-notproton-foveation`. The app's **Record Result** form writes these for you (see [Recording results in the app](#recording-results-in-the-app)).
 
 | Status | Meaning |
 | --- | --- |
@@ -311,11 +311,37 @@ The page reads which games are in Steam's library on this Mac from Steam's own f
 
 Steam's app info cache leaves out DLC, tools and soundtracks and supplies names. Steam's licence cache (`userdata/<account>/config/licensecache`) is encrypted and is not read, so this is what Steam's library has shown on this Mac rather than a list of purchases: it includes every account that has signed in here, and it may miss games Steam's library has not shown on this Mac. Opening Steam's library usually fills that in.
 
+### Recording results in the app
+
+Each route has a **Record Result** button (the pencil). The form asks for:
+
+- the route, suggested from Steam's compatibility tool for the game (NotProton), else the Mac build for built-in VR, else NotProton
+- the result, with each status's meaning
+- the day you played, and optionally the session length
+- optionally the headset and foveation mode; the headset is remembered for next time
+- problems (one per line) and notes
+
+Saving writes a `threshold-xr/vr-compatibility-1` record with `basis: observed` and `report` evidence naming the app, its version and the date, plus the macOS version and Mac model. It is saved as `~/Library/Application Support/Threshold XR/VR Catalogue/Results/<game>/<id>.json`, with an ID like `2026-12-07-notproton-black-mesa-vr-macos`. Nothing is sent anywhere.
+
+The page shows your results at once, merged with the catalogue's in the same way as the build: per route, the latest observed run wins, and one that ranks below an earlier result is marked as a regression. Routes with one of your results say **Your result**. Opening the form again for a route loads your latest result for it to update or delete; **Record a New Run Instead** starts another. A result already in the shipped catalogue (by `game/id`) is not counted twice.
+
+To add results to the catalogue:
+
+```bash
+python3 catalogue/vrcat.py import-results --dry-run
+python3 catalogue/vrcat.py import-results
+python3 catalogue/vrcat.py build
+```
+
+`import-results` reads the app's folder (or a folder you name) as data only. A file is copied into `compatibility/` only if it is JSON that passes the schema, is filed under its own game and ID, and leaves the catalogue buildable (a known game and implementation); anything else is reported and left out. It reports each file as imported, updated, unchanged or rejected, and exits 1 if any were rejected. Review the records, especially notes, before committing them in a pull request.
+
+The same files are the route to community results later: anyone can send theirs for review in a pull request, and nothing is merged unreviewed.
+
 **Import Game List…** adds games from elsewhere: a Steam library export (for an account not signed in on this Mac) or a `threshold-xr/game-library-1` list for GOG, Epic and other stores. Only store, ID and name are saved, as `~/Library/Application Support/Threshold XR/VR Catalogue/library.json`; account IDs and export times are dropped. **Forget Imported List** deletes it.
 
 ## Integrating further
 
 - **Match Windows installs:** NotProton prefixes and CrossOver bottles have their own `libraryfolders.vdf` and `appmanifest_*.acf`; GOG Galaxy and Heroic keep their own install records.
 - **Show routes per game:** in Applications, show each implementation's type, XR APIs, controls and Threshold XR status. Link existing launch profiles rather than duplicating them.
-- **Report results:** let the app write a draft compatibility record (`basis: observed`) from a session recording, for a person to review and commit. A community version would need its own review queue and must never be merged unreviewed.
+- **Report results from sessions:** prefill Record Result from a session recording (duration, frame timing measured by the runtime). Community results would need a submission path (such as an issue form a workflow turns into a draft pull request) and a review queue, and must never be merged unreviewed.
 - **Install declaratively:** the `install` recipe (`threshold-xr/vr-install-recipe-1`) is reserved for this, with pinned versions, SHA-256 checksums, backups and an uninstall policy. Nothing reads it yet.

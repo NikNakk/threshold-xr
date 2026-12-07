@@ -17,6 +17,11 @@ final class VRCatalogueController {
     private(set) var matches: [VRCatalogueMatch] = []
     private(set) var isLoading = false
     var importError: String?
+    /// Results recorded on this Mac (see `CompatibilityResults`), shown with the catalogue's.
+    private(set) var localResults: [CompatibilityRecord] = []
+
+    /// The catalogue as this build ships it, before local results are merged in.
+    private var shippedCatalogue: VRCatalogue?
 
     private var installedKeys: Set<OwnedGame> = []
     private var libraryKeys: Set<OwnedGame> = []
@@ -46,7 +51,6 @@ final class VRCatalogueController {
                 do {
                     let catalogue = try VRCatalogue.load(url)
                     result.catalogue = catalogue
-                    result.byGame = catalogue.implementationsByGame()
                 } catch {
                     result.error = "The VR catalogue could not be read: \(error.localizedDescription)"
                 }
@@ -56,14 +60,49 @@ final class VRCatalogueController {
             result.installed = GameLibrary.installedSteamGames(context: context)
             result.steamLibrary = GameLibrary.steamLibraryGames(context: context)
             result.imported = GameLibrary.imported(context: context)
+            result.localResults = CompatibilityResults.load(context: context)
             return result
         }.value
-        catalogue = loaded.catalogue
-        implementationsByGame = loaded.byGame
+        shippedCatalogue = loaded.catalogue
         loadError = loaded.error
         installed = loaded.installed
         steamLibrary = loaded.steamLibrary
         imported = loaded.imported
+        localResults = loaded.localResults
+        applyLocalResults()
+    }
+
+    /// This Mac's results for one implementation, newest first.
+    func localResults(for implementation: VRCatalogue.Implementation) -> [CompatibilityRecord] {
+        localResults.filter { $0.implementation == implementation.id }.reversed()
+    }
+
+    /// Whether the shipped catalogue already holds this record (it was imported).
+    func isInCatalogue(_ record: CompatibilityRecord) -> Bool {
+        shippedCatalogue?.compatibility.contains { $0.ref == record.ref } ?? false
+    }
+
+    /// Saves a result, replacing `previous` when it is an edit of one with another ID.
+    func save(_ record: CompatibilityRecord, replacing previous: CompatibilityRecord?, context: DiscoveryContext) throws {
+        try CompatibilityResults.save(record, context: context)
+        if let previous, previous.ref != record.ref {
+            try CompatibilityResults.delete(previous, context: context)
+        }
+        localResults.removeAll { $0.ref == record.ref || $0.ref == previous?.ref }
+        localResults.append(record)
+        localResults.sort { ($0.date, $0.ref) < ($1.date, $1.ref) }
+        applyLocalResults()
+    }
+
+    func delete(_ record: CompatibilityRecord, context: DiscoveryContext) throws {
+        try CompatibilityResults.delete(record, context: context)
+        localResults.removeAll { $0.ref == record.ref }
+        applyLocalResults()
+    }
+
+    private func applyLocalResults() {
+        catalogue = shippedCatalogue?.applying(localResults: localResults)
+        implementationsByGame = catalogue?.implementationsByGame() ?? [:]
         rematch()
     }
 
@@ -95,10 +134,10 @@ final class VRCatalogueController {
 
     private struct Loaded: Sendable {
         var catalogue: VRCatalogue?
-        var byGame: [String: [VRCatalogue.Implementation]] = [:]
         var error: String?
         var installed: [OwnedGame] = []
         var steamLibrary: [OwnedGame] = []
         var imported: [OwnedGame] = []
+        var localResults: [CompatibilityRecord] = []
     }
 }
