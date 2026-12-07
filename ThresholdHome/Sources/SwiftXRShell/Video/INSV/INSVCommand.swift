@@ -84,12 +84,18 @@ enum INSVCommand {
         if args[0] == "--export-da360-insv" {
             // Camera-fixed blended panoramas for offline panoramic depth, in the sidecar's
             // atlas orientation: records of PTS (Float64) then BGRA rows, for every frame.
-            guard args.count == 5, let width = Int(args[3]), let height = Int(args[4]), width == 2 * height, height > 0 else {
-                throw INSVError.invalid("Usage: --export-da360-insv FILE RAW WIDTH HEIGHT")
+            // Optional FIRST-FRAME and COUNT export part of the clip, e.g. a high-resolution colour guide.
+            guard args.count == 5 || args.count == 7, let width = Int(args[3]), let height = Int(args[4]), width == 2 * height, height > 0 else {
+                throw INSVError.invalid("Usage: --export-da360-insv FILE RAW WIDTH HEIGHT [FIRST-FRAME COUNT]")
             }
             let atlas = simd_float3x3(INSVMotion.a1Mounting) * simd_float3x3(diagonal: SIMD3(1, -1, -1))
-            let frames = Int((source.duration.seconds / source.frameInterval).rounded(.up))
-            try await exportPanoramas(source, device: device, to: URL(fileURLWithPath: args[2]), start: 0, count: frames,
+            let all = Int((source.duration.seconds / source.frameInterval).rounded(.up))
+            let first = args.count == 7 ? Int(args[5]) : 0, count = args.count == 7 ? Int(args[6]) : all
+            guard let first, let count, first >= 0, count > 0, first < all else {
+                throw INSVError.invalid("Specify a first frame inside the clip and a positive count")
+            }
+            let frames = min(count, all - first)
+            try await exportPanoramas(source, device: device, to: URL(fileURLWithPath: args[2]), start: first, count: frames,
                                       width: width, height: height, layers: 1, rotation: { _ in atlas }, stopAtEnd: true)
             return
         }
