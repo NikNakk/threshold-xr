@@ -137,7 +137,7 @@ public struct LaunchStack: Codable, Sendable {
             (FileProbe.readJSONObject($0)?["ICD"] as? [String: Any])?["library_path"] is String
         }
         guard icds.count == 1 else { throw ReleaseError.invalid("Expected one installed KosmicKrisp ICD.") }
-        var components = ["xrizer": xrizer.path, "kk_icd": icds[0].path]
+        var components = ["xrizer": xrizer.path, "kk_icd": icds[0].path, "monado_client_manifest": runtime.path]
         // Component releases can provide the native hosts and GLES backend. Prefer
         // packaged loaders when present, otherwise retain the profile's adopted loaders.
         for (name, library) in [("openxr_loader", "libopenxr_loader.dylib"), ("vulkan_loader", "libvulkan.1.dylib")] {
@@ -167,6 +167,23 @@ public struct LaunchStack: Codable, Sendable {
         return LaunchStack(id: installed.id, monadoBuildTag: tag,
                            native: Native(components: components, runtimeJSON: runtime.path, guestComponents: guests),
                            artifacts: directories.mapValues(\.path), provenance: provenance, frameworkRunner: frameworkRunner)
+    }
+
+    /// Public stacks never carry threshold-runtime, whose hosts are private. Keep the hosts
+    /// and runner of the selection being replaced, when they still exist, so a developer's
+    /// runtime profiles keep resolving after a published stack is activated.
+    mutating func keepRuntimeHosts(from selection: URL) {
+        guard frameworkRunner == nil, let data = try? Data(contentsOf: selection),
+              let previous = try? JSONDecoder().decode(LaunchStack.self, from: data) else { return }
+        let fm = FileManager.default
+        for (guest, components) in previous.native.guestComponents {
+            guard native.guestComponents[guest]?["host"] == nil, let host = components["host"],
+                  host.hasPrefix("/"), fm.isExecutableFile(atPath: host) else { continue }
+            native.guestComponents[guest, default: [:]]["host"] = host
+        }
+        if let runner = previous.frameworkRunner, runner.hasPrefix("/"), fm.isExecutableFile(atPath: runner) {
+            frameworkRunner = runner
+        }
     }
 
     public func write(to url: URL) throws {

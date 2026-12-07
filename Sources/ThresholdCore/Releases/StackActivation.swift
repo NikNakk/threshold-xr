@@ -92,7 +92,9 @@ public struct StackActivation: Sendable {
     /// environment and the native selection change.
     public func activate(release: InstalledReleaseStack, composition: URL?) async throws -> Receipt {
         try await activate(composition: composition) {
-            try LaunchStack.resolve(release, root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
+            var stack = try LaunchStack.resolve(release, root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
+            stack.keepRuntimeHosts(from: selection)
+            return stack
         }
     }
 

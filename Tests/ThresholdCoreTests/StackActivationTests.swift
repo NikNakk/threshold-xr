@@ -57,6 +57,23 @@ struct StackActivationTests {
         try await fixture.expectRestored()
     }
 
+    @Test func publishedStackKeepsTheRuntimeHostsAlreadySelected() async throws {
+        let fixture = try Fixture()
+        let host = fixture.home.url.appending(path: "runtime/bin/alyx_host")
+        try FileManager.default.createDirectory(at: host.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\n".utf8).write(to: host)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: host.path)
+        let previous = LaunchStack(id: "local", monadoBuildTag: fixture.tag, native: .init(
+            components: [:], runtimeJSON: "/prior.json",
+            guestComponents: ["linux": ["host": host.path], "android": ["host": "/missing/quest_host"]]))
+        try previous.write(to: fixture.selection)
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        let selected = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: fixture.selection))
+        #expect(selected.native.guestComponents["linux"]?["host"] == host.path)
+        #expect(selected.native.guestComponents["android"]?["host"] == nil, "a host that no longer exists is dropped")
+        #expect(selected.native.runtimeJSON == fixture.runtime.path)
+    }
+
     @Test func curatedSetupActivatesAnInstalledStackWithoutDownloading() async throws {
         let fixture = try Fixture()
         try fixture.recordInstalledStack(fixture.release.stack)

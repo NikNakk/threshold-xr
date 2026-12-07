@@ -38,6 +38,8 @@ final class LaunchStackTests: XCTestCase {
         XCTAssertEqual(selection.provenance.count, 3)
         XCTAssertTrue(selection.native.components["xrizer"]!.hasSuffix("xrizer/test/macos-arm64/libxrizer.dylib"))
         XCTAssertNil(selection.native.components["host"])
+        XCTAssertEqual(selection.native.components["monado_client_manifest"], selection.native.runtimeJSON,
+                       "runtime profiles ask for the client manifest as a shared component")
         XCTAssertNil(selection.native.components["angle"])
         let output = temporary.url.appending(path: "selected.json")
         try selection.write(to: output)
