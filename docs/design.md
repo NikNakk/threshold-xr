@@ -9,7 +9,7 @@ Status: proposal after Milestone 1. Everything below is grounded in the infrastr
 | Monado service | `~/.local/monado-psvr2` (prefix), LaunchAgent `org.freedesktop.monado.service` | On-demand Mach service `org.freedesktop.monado.metal-ipc`; `RunAtLoad=false`; idle exit after `IPC_EXIT_WHEN_IDLE_DELAY_MS`; exits when the display is lost; logs in `~/Library/Logs/Monado/`. |
 | Monado configuration | The LaunchAgent's `EnvironmentVariables` | `monado-service-xpc-control install` and `scripts/macos/install-local-preferences.py` both preserve it. There is no `config_v0.json`. |
 | Client environment | LaunchAgent `org.freedesktop.monado.client-environment` | Runs `launchctl setenv XR_RUNTIME_JSON …` and `XRT_MACOS_CLIENT_COMPOSITOR=1` at login. |
-| System registration | `/usr/local/share/openxr/1/active_runtime.json` → the prefix's manifest (root-owned symlink) | Read-only. |
+| System registration | `/usr/local/share/openxr/1/active_runtime.json` → a runtime manifest (root-owned symlink) | Changed only by an explicit action on the Home page, which links it to `~/Library/Application Support/Threshold XR/OpenXR/active_runtime.json` (§5.6). |
 | Session control | libmonado API 1.8: client list, primary/focus, I/O blocks, devices, recentre, reference-space offsets; `monado-ctl` | SwiftXR's `XRMonadoRuntimeControl` already wraps the client parts. |
 | Threshold Home | SwiftXR Shell (`/Applications/SwiftXR Shell.app`, `com.nickkennedy.swiftxr-shell`) | Already does launch, focus handoff, return-on-exit, overlay dashboard, and the catalog `~/Library/Application Support/SwiftXRShell/apps.json`. |
 | Native Alyx | `~/Code/alyx-native` (`run-alyx`, `run-alyx-profile`, `source-revisions.json`) | `play` runs on the installed Monado service (`--monado-service installed`, which checks the service and runtime tags match). `play-recorded` and the diagnostic profiles start a temporary service from a matching build. The play profile names the KosmicKrisp ICD, xrizer library and host. xrizer reports the host executable's name (`alyx_host`) as the OpenXR application name. |
@@ -20,7 +20,7 @@ Status: proposal after Milestone 1. Everything below is grounded in the infrastr
 - **Monado owns its settings.** Threshold XR edits the agent's environment in place (with a backup), shows when saved values differ from the loaded job, and asks for an explicit reload. It never mirrors those values into its own preferences.
 - **Readiness checks don't disturb the service.** They use the launchd PID plus `libproc` socket inspection. libmonado is used only when another client is connected, because a connect when Monado is idle starts it over XPC, and a disconnect that leaves no clients arms idle exit.
 - **No new persistent process.** Everything that must outlive the app already does: launchd keeps Monado alive, and Threshold Home is an ordinary app.
-- **The app reads the system OpenXR registration.** Explicit stack activation updates the per-user client-environment LaunchAgent and its session runtime (see §5.6).
+- **The app reads the system OpenXR registration and changes it only when asked.** Explicit stack activation updates the per-user client-environment LaunchAgent and its session runtime. Registering Threshold XR's Monado system-wide is a separate action (see §5.6).
 
 ## 3. Threshold Agent
 
@@ -143,7 +143,7 @@ Constraints use semver ranges where upstream versions mean something (Wine, the 
 
 ### 5.6 Privileged operations
 
-The only root-owned file is `/usr/local/share/openxr/1/active_runtime.json`, and its symlink already points at the user's prefix. Normally, switching Monado versions only changes the target of the user-owned pointer, so no privileges are needed. Changing the system registration to a different runtime is an explicit action, done through a one-shot `SMAppService` helper or an `osascript … with administrator privileges` prompt. It is never automatic.
+The only root-owned files are the loader's active runtime files, `active_runtime.json` and `active_runtime.aarch64.json` in `/usr/local/share/openxr/1` (or whichever folder the loader currently finds them in). **Use Threshold XR's Monado for All Apps…** on the Home page replaces both with symlinks to `~/Library/Application Support/Threshold XR/OpenXR/active_runtime.json`, through an `osascript … with administrator privileges` prompt. Earlier files are kept with `.before-threshold-xr` added to their names. That manifest is user-owned and has absolute library paths. Threshold XR rewrites it whenever its Monado changes, such as on stack activation or rollback, so no further privileges are needed. Threshold XR never registers itself automatically, and it never touches the manifest until the user has registered it once.
 
 ### 5.7 Building from source
 

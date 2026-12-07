@@ -109,7 +109,7 @@ Existing infrastructure, used as it is:
   ~/Library/LaunchAgents/org.freedesktop.monado.service.plist   (launchd, on-demand Mach service)
   ~/Library/LaunchAgents/org.freedesktop.monado.client-environment.plist
   <prefix>/bin/monado-service, lib/libmonado.dylib, share/openxr/1/openxr_monado.json
-  /usr/local/share/openxr/1/active_runtime.json                 (system registration, read-only)
+  /usr/local/share/openxr/1/active_runtime.json                 (system registration, changed only on request)
 ```
 
 ThresholdCore has no UI code and no link-time XR dependencies, so Threshold Home or an agent can reuse it later. External effects all go through injectable protocols: `CommandRunning`, `ProcessSocketInspecting`, `USBDeviceEnumerating` and `RuntimeQuerying`. That keeps discovery and service control testable without launchd or a headset.
@@ -126,7 +126,7 @@ ThresholdCore has no UI code and no link-time XR dependencies, so Threshold Home
    - Reload: `bootout` then `bootstrap`
 
    Starting asks for confirmation, because a manually started service keeps the headset until it is stopped.
-4. **System OpenXR registration is read-only.** An explicit stack activation switches the per-user client-environment agent and its session `XR_RUNTIME_JSON`. Diagnostics shows both registrations and the loader's search order.
+4. **System OpenXR registration changes only on request.** An explicit stack activation switches the per-user client-environment agent and its session `XR_RUNTIME_JSON`. On the Home page, **Use Threshold XR's Monado for All Apps…** asks for an administrator password and links the system registration to a manifest that Threshold XR then keeps in step with its Monado. Diagnostics shows both registrations and the loader's search order.
 5. **The installed binaries define what is real.** The Monado build tag is read from `monado-service`. Each setting's variable is checked against the binary's strings. Wine's x86_64 Monado client is compared with the service's build tag, because a mismatch makes Windows XR applications fail to connect.
 6. **Development builds come from their own records.** KosmicKrisp, the native xrizer library and the Alyx host are taken from `alyx-native/run-alyx-profile`'s `CURRENT_PLAY` list, not guessed from the many builds in the workspace.
 

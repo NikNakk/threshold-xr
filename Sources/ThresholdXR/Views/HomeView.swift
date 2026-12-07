@@ -6,6 +6,7 @@ struct HomeView: View {
     @Binding var selection: SidebarItem
     @State private var confirmStop = false
     @State private var confirmStart = false
+    @State private var confirmSystemRuntime = false
 
     var body: some View {
         ScrollView {
@@ -144,19 +145,24 @@ struct HomeView: View {
     // MARK: Registration
 
     private func registration(_ status: MonadoStatus) -> some View {
-        GroupBox {
+        let active = status.registration.activeRuntime
+        let managed = SystemRuntimeRegistration.isManaged(status.registration, context: model.context)
+        return GroupBox {
             VStack(alignment: .leading, spacing: 8) {
                 LabeledContent("System runtime") {
                     if status.isSystemRuntime {
-                        StatusPill(text: "Monado", tone: .good)
-                    } else if let name = status.registration.activeRuntime?.manifest?.name {
-                        StatusPill(text: name, tone: .caution)
+                        StatusPill(text: "Threshold XR's Monado", tone: .good)
+                    } else if let name = active?.manifest?.name {
+                        StatusPill(text: name.localizedCaseInsensitiveContains("monado") ? "Another Monado build" : name, tone: .caution)
                     } else {
                         StatusPill(text: "None registered", tone: .caution)
                     }
                 }
-                if let active = status.registration.activeRuntime {
+                if let active {
                     LabeledContent("Active runtime file") { PathText(path: active.url.path) }
+                    if !status.isSystemRuntime, let library = active.manifest?.libraryURL {
+                        LabeledContent("Loads") { PathText(path: library.path) }
+                    }
                 }
                 LabeledContent("Login session override") {
                     if let override = status.registration.sessionOverride {
@@ -165,15 +171,43 @@ struct HomeView: View {
                         Text("None").foregroundStyle(.secondary)
                     }
                 }
-                Text("Threshold XR does not change the system OpenXR registration. Applications started from Finder, the Dock or a terminal find Monado through the standard loader.")
+                Text(registrationNote(status, managed: managed))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if !status.isSystemRuntime, status.installation.runtimeManifest != nil {
+                    HStack {
+                        Button("Use Threshold XR's Monado for All Apps…") { confirmSystemRuntime = true }
+                            .disabled(model.isRegisteringSystemRuntime)
+                        if model.isRegisteringSystemRuntime { ProgressView().controlSize(.small) }
+                    }
+                }
             }
             .padding(6)
         } label: {
             Text("OpenXR registration").font(.headline)
         }
+        .confirmationDialog("Change the system OpenXR runtime?", isPresented: $confirmSystemRuntime) {
+            Button("Change System Runtime") { Task { await model.registerSystemRuntime() } }
+        } message: {
+            Text("Applications started from Finder, the Dock or a terminal will use the Monado from your active stack, and follow it when you change stacks. macOS asks for an administrator password. The current files in \(SystemRuntimeRegistration.targetDirectory(status.registration).path) are kept with “\(SystemRuntimeRegistration.backupSuffix)” added to their names.")
+        }
+        .alert(item: Bindable(model).systemRuntimeError) { error in
+            Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
+        }
+    }
+
+    private func registrationNote(_ status: MonadoStatus, managed: Bool) -> String {
+        if managed && status.isSystemRuntime {
+            return "Applications started from Finder, the Dock or a terminal use the same Monado as Threshold XR, and follow it when you change stacks."
+        }
+        if status.isSystemRuntime {
+            return "Applications started from Finder, the Dock or a terminal find this Monado through the standard loader."
+        }
+        if status.isSessionRuntime {
+            return "Applications in this login session use Threshold XR's Monado through the login session override. Anything that does not inherit it, such as a program started over SSH or by another user, loads the system runtime above instead."
+        }
+        return "Applications load the system runtime above, which is not the Monado Threshold XR runs."
     }
 
     // MARK: Modes

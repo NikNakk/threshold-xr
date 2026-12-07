@@ -85,6 +85,8 @@ final class AppModel {
     var isInstallingRelease = false
     var stackActivationStatus: StackActivation.Status?
     var stackActivationError: UserFacingError?
+    var systemRuntimeError: UserFacingError?
+    private(set) var isRegisteringSystemRuntime = false
     var isSwitchingStack: Bool { [.activateStack, .rollBackStack, .installStack].contains(busyAction) }
 
     // MARK: Setup assistant (design §5.9)
@@ -418,9 +420,54 @@ final class AppModel {
         noteTransitions(to: status)
         if !status.isServiceRunning { offerForceStop = false }
         monado = status
+        do {
+            if try SystemRuntimeRegistration.sync(status.installation.runtimeManifest, context: context) {
+                record(.info, "Applications outside Threshold XR now use the same Monado.")
+                monado = await controller.refresh(explicitQuery: false, trackImmersiveSessions: trackAudio)
+            }
+        } catch {
+            record(.warning, "Could not update the system OpenXR runtime: \(error.localizedDescription)")
+        }
         launches.observe(status)
         connectToHomeIfRunning()
         loadMonadoSettings(status: status)
+    }
+
+    /// Makes the Monado Threshold XR uses the system OpenXR runtime. Asks for an
+    /// administrator password; the previous registration is kept beside the new one.
+    func registerSystemRuntime() async {
+        guard !isRegisteringSystemRuntime, let status = monado, let runtime = status.installation.runtimeManifest else { return }
+        isRegisteringSystemRuntime = true
+        defer { isRegisteringSystemRuntime = false }
+        let context = self.context
+        let directory = SystemRuntimeRegistration.targetDirectory(status.registration)
+        do {
+            try SystemRuntimeRegistration.write(runtime, context: context)
+            let script = SystemRuntimeRegistration.installScript(
+                manifest: SystemRuntimeRegistration.manifestURL(context: context), directory: directory)
+            let result = try await Task.detached { () throws -> (Int32, String) in
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                process.arguments = ["-e", "on run argv", "-e", "do shell script (item 1 of argv) with administrator privileges",
+                                     "-e", "end run", "--", script]
+                let errors = Pipe()
+                process.standardError = errors
+                process.standardOutput = FileHandle.nullDevice
+                try process.run()
+                let output = errors.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                return (process.terminationStatus, String(decoding: output, as: UTF8.self))
+            }.value
+            if result.0 == 0 {
+                record(.info, "Registered Threshold XR's Monado as the system OpenXR runtime in \(directory.path).")
+            } else if !result.1.contains("-128") {
+                throw ApplicationEditingError.invalid(result.1.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        } catch {
+            record(.error, error.localizedDescription)
+            systemRuntimeError = UserFacingError("Could not change the system OpenXR runtime", error)
+        }
+        await refreshStatus()
     }
 
     func discoverComponents() async {
