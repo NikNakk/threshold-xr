@@ -221,11 +221,20 @@ final class INSVReprojectionPlayback {
     static func openIfRequested(source: INSVPlayback, device: MTLDevice, destinationFormat: MTLPixelFormat) async throws -> INSVReprojectionPlayback? {
         let env = ProcessInfo.processInfo.environment
         guard let path = env["THRESHOLD_INSV_DEPTH_SIDECAR"] else { return nil }
-        let reader = try INSVDepthReader(directory: URL(fileURLWithPath: path, isDirectory: true))
-        // Scaled sidecars carry their own inverse-depth scale; the variables then default to no change.
+        return try await open(directory: URL(fileURLWithPath: path, isDirectory: true), source: source, device: device,
+                              destinationFormat: destinationFormat,
+                              scale: env["THRESHOLD_INSV_DEPTH_SCALE"].flatMap(Float.init),
+                              offset: env["THRESHOLD_INSV_DEPTH_OFFSET"].flatMap(Float.init))
+    }
+
+    /// `scale` and `offset` map stored values to inverse metres after each frame's own scale; scaled
+    /// sidecars need neither (1 and 0), earlier ones need both.
+    static func open(directory: URL, source: INSVPlayback, device: MTLDevice, destinationFormat: MTLPixelFormat,
+                     scale: Float? = nil, offset: Float? = nil) async throws -> INSVReprojectionPlayback {
+        let reader = try INSVDepthReader(directory: directory)
         let scaled = reader.manifest.valueFormat == INSVDepthSidecar.scaledInverseDepth
-        guard let scale = env["THRESHOLD_INSV_DEPTH_SCALE"].flatMap(Float.init) ?? (scaled ? 1 : nil), scale.isFinite, scale > 0,
-              let offset = env["THRESHOLD_INSV_DEPTH_OFFSET"].flatMap(Float.init) ?? (scaled ? 0 : nil), offset.isFinite,
+        guard let scale = scale ?? (scaled ? 1 : nil), scale.isFinite, scale > 0,
+              let offset = offset ?? (scaled ? 0 : nil), offset.isFinite,
               let motion = source.motion else {
             throw INSVError.invalid("INSV reprojection needs physical motion and, for this sidecar, an explicit inverse-depth scale and offset")
         }
@@ -233,7 +242,7 @@ final class INSVReprojectionPlayback {
         let renderer = try INSVReprojection(device: device, destinationFormat: destinationFormat, motion: motion,
                                             atlasToBody: reader.atlasToBody, scale: scale, offset: offset,
                                             tearThreshold: reader.manifest.tearThreshold)
-        return INSVReprojectionPlayback(renderer: renderer, reader: reader, directory: URL(fileURLWithPath: path, isDirectory: true),
+        return INSVReprojectionPlayback(renderer: renderer, reader: reader, directory: directory,
                                         tolerance: 0.45 * source.frameInterval)
     }
 

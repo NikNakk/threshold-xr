@@ -115,6 +115,7 @@ final class VideoLibraryModel: ObservableObject {
 
             currentDirectory = expanded
             entries = result
+            INSVDepthLibrary.shared.refresh(files.map(\.path))
             selectionIndex = 0
             pageOffset = 0
             errorText = nil
@@ -184,6 +185,24 @@ struct VideoPlayerRootView: View {
 @MainActor
 private struct VideoFileBrowserView: View {
     @ObservedObject var model: VideoLibraryModel
+    @ObservedObject private var depth = INSVDepthLibrary.shared
+
+    /// Background depth for A1 originals: its state, and a button to queue a clip without playing it.
+    @ViewBuilder private func depthControl(_ entry: VideoFileEntry) -> some View {
+        if !entry.isDirectory, depth.isAvailable, INSVDepthLibrary.isDepthCandidate(entry.path) {
+            let state = depth.state(for: entry.path)
+            let canQueue = state == .none || state == .partial || { if case .failed = state { true } else { false } }()
+            Button { depth.enqueue(entry.path) } label: {
+                Label(canQueue && state == .none ? "Make depth" : (state.label ?? ""),
+                      systemImage: state == .ready ? "cube.fill" : canQueue ? "cube" : "hourglass")
+                    .font(.system(size: 15, weight: .medium))
+                    .frame(minWidth: 150, minHeight: 46)
+            }
+            .buttonStyle(.bordered)
+            .tint(state == .ready ? .green : { if case .failed = state { Color.red } else { Color.white } }())
+            .disabled(!canQueue)
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -244,6 +263,7 @@ private struct VideoFileBrowserView: View {
                         }
                         .buttonStyle(.plain)
                         .onHover { hovering in if hovering { model.select(entry) } }
+                        .overlay(alignment: .trailing) { depthControl(entry).padding(.trailing, 4) }
                     }
 
                     if model.visibleEntries.isEmpty {

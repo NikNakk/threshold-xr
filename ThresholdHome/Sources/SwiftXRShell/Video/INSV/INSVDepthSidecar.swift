@@ -98,6 +98,15 @@ enum INSVDepthSidecar {
                          count: Int?, stride: Int, device: any MTLDevice) async throws {
         let manager = FileManager.default
         let sourceURL = source.metadata.url
+        // One writer per sidecar: a second generator (say, one the app started and one by hand) fails here.
+        let lockPath = destination.deletingLastPathComponent().appendingPathComponent(destination.lastPathComponent + ".lock").path
+        try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let lock = open(lockPath, O_CREAT | O_RDWR, 0o644)
+        guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else {
+            if lock >= 0 { close(lock) }
+            throw INSVError.invalid("\(inUseMessage): \(destination.path)")
+        }
+        defer { flock(lock, LOCK_UN); close(lock) }
         let inference = try await INSVDepthInference(modelURL: modelURL, device: device, computeUnits: .cpuAndNeuralEngine)
         let panoramic = inference.width == 2 * inference.height
         let renderer = try INSVRenderer(device: device, pixelFormat: .bgra8Unorm)
@@ -288,6 +297,7 @@ enum INSVDepthSidecar {
                 try confidenceFile.synchronize()
                 try track(&partial)
                 try write(partial)
+                reportProgress(pair.time, of: source.duration.seconds)
                 checkpoint = CACurrentMediaTime()
             }
         }
@@ -300,6 +310,7 @@ enum INSVDepthSidecar {
         var final = manifest(complete: reachedEnd)!
         try track(&final)
         try write(final)
+        reportProgress(frames.last!.ptsSeconds, of: source.duration.seconds)
         let added = frames.count - resumed
         #if canImport(DepthReprojectionCore)
         if let live, let summary = final.scaleTrack {
@@ -310,6 +321,15 @@ enum INSVDepthSidecar {
         print(String(format: "Wrote %d spherical depth frames in %.2f s (%.1f per second)%@", added,
                      CACurrentMediaTime() - started, Double(added) / (CACurrentMediaTime() - started),
                      reachedEnd ? "" : "; incomplete, run again to continue"))
+    }
+
+    nonisolated static let inUseMessage = "Another process is writing this depth"
+
+    /// A line for a parent process (INSVDepthLibrary), flushed at once. When that parent has quit, the
+    /// write fails with SIGPIPE and ends this generator, which a later run resumes.
+    private static func reportProgress(_ time: Double, of duration: Double) {
+        print(String(format: "Progress %.3f %.3f", time, duration))
+        fflush(stdout)
     }
 
     private final class HashBox { var value: (video: String, model: String)? }
@@ -357,15 +377,31 @@ enum INSVDepthSidecar {
     /// `contentHash` of a recording, remembered by path, size and modification time in the user's
     /// caches, so reopening or resuming depth for a large file does not reread all of it (about 25 s
     /// for a 1.7 GB A1 original on an external drive). Directories (model packages) are not cached.
+    /// The cached hash of a recording, if it is cached and the file is unchanged; never reads the file.
+    nonisolated static func knownContentHash(sourceURL: URL) -> String? {
+        let url = sourceURL.standardizedFileURL.resolvingSymlinksInPath()
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
+              let size = values.fileSize, let modified = values.contentModificationDate,
+              let data = try? Data(contentsOf: hashCacheURL),
+              let entries = try? JSONDecoder().decode([String: HashCacheEntry].self, from: data),
+              let entry = entries[url.path], entry.size == size, entry.modified == modified.timeIntervalSince1970 else { return nil }
+        return entry.sha256
+    }
+
+    private struct HashCacheEntry: Codable { let size: Int; let modified: Double; let sha256: String }
+    private nonisolated static var hashCacheURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("SwiftXRShell", isDirectory: true).appendingPathComponent("content-hashes.json")
+    }
+
     nonisolated static func cachedContentHash(sourceURL: URL) throws -> String {
         let url = sourceURL.standardizedFileURL.resolvingSymlinksInPath()
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
         guard values.isRegularFile == true, let size = values.fileSize, let modified = values.contentModificationDate else {
             return try contentHash(sourceURL: url)
         }
-        struct Entry: Codable { let size: Int; let modified: Double; let sha256: String }
-        let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SwiftXRShell", isDirectory: true).appendingPathComponent("content-hashes.json")
+        typealias Entry = HashCacheEntry
+        let cache = hashCacheURL
         func load() -> [String: Entry] {
             (try? JSONDecoder().decode([String: Entry].self, from: Data(contentsOf: cache))) ?? [:]
         }

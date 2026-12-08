@@ -31,6 +31,7 @@ final class ShellVideoMode {
 
     private var mediaOpenTask: Task<Void, Never>?
     private var mediaOpenGeneration = 0
+    private var depthAttachTask: Task<Void, Never>?
 
     private var source: VideoSource?
     private let insvPerformance = INSVPerformance()
@@ -283,6 +284,37 @@ final class ShellVideoMode {
         }
     }
 
+    #if canImport(DepthReprojectionCore)
+    /// Background depth for an opened A1 clip: queue it first, then attach its sidecar as soon as one
+    /// exists (within a few seconds of generation starting). Until then, and for frames not yet
+    /// generated, playback shows direct video.
+    private func attachLibraryDepth(_ insv: INSVPlayback, path: String, renderer: VideoRenderer, generation: Int) {
+        let library = INSVDepthLibrary.shared
+        guard library.isAvailable, INSVDepthLibrary.isDepthCandidate(path) else { return }
+        library.enqueue(path, first: true)
+        let device = session.device, format = swapchain.pixelFormat
+        depthAttachTask?.cancel()
+        depthAttachTask = Task { @MainActor [weak self, weak renderer] in
+            guard let directory = try? await library.sidecarURL(forClip: path) else { return }
+            let manifest = directory.appendingPathComponent("manifest.json")
+            while !Task.isCancelled {
+                guard let self, let renderer, generation == self.mediaOpenGeneration else { return }
+                if FileManager.default.fileExists(atPath: manifest.path) {
+                    do {
+                        renderer.insvReprojection = try await INSVReprojectionPlayback.open(
+                            directory: directory, source: insv, device: device, destinationFormat: format)
+                        print("[INSV] Attached background depth \(directory.lastPathComponent)")
+                        return
+                    } catch {
+                        print("[INSV] Background depth not attached yet: \(error)")
+                    }
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+    #endif
+
     func beginOpenMedia(_ input: String) {
         mediaOpenGeneration += 1
         let generation = mediaOpenGeneration
@@ -376,6 +408,9 @@ final class ShellVideoMode {
                     }
                     try Task.checkCancellation()
                     guard generation == self.mediaOpenGeneration else { return }
+                    if newRenderer.insvReprojection == nil {
+                        self.attachLibraryDepth(insv, path: resolved.url.path, renderer: newRenderer, generation: generation)
+                    }
                 }
                 #endif
 

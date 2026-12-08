@@ -31,6 +31,40 @@ enum INSVCommand {
             print("Other tracks: \(other.map { $0.mediaType.rawValue }.joined(separator: ", "))")
             return
         }
+        if args[0] == "--depth-queue-insv" {
+            // Drives the background depth queue from the command line: --depth-queue-insv FILE [FILE...]
+            // [--first-after SECONDS FILE] queues the files, optionally opens another "for playback" later,
+            // and prints each state change until the queue is empty.
+            var files = Array(args.dropFirst())
+            var later: (seconds: Double, path: String)?
+            if let k = files.firstIndex(of: "--first-after"), k + 2 < files.count + 1, let seconds = Double(files[k + 1]) {
+                later = (seconds, files[k + 2])
+                files.removeSubrange(k...(k + 2))
+            }
+            let library = INSVDepthLibrary.shared
+            guard library.isAvailable else { throw INSVError.invalid("Set THRESHOLD_DA360_MODEL to the DA360 model package") }
+            for file in files { library.enqueue(file) }
+            let started = ProcessInfo.processInfo.systemUptime
+            var shown: [String: String] = [:]
+            while true {
+                let elapsed = ProcessInfo.processInfo.systemUptime - started
+                if let pending = later, elapsed >= pending.seconds {
+                    library.enqueue(pending.path, first: true)
+                    later = nil
+                }
+                for (path, state) in library.states {
+                    let text = "\(state)"
+                    let coarse = if case let .generating(f) = state { "generating \(Int(f * 10) * 10)%" } else { text }
+                    if shown[path] != coarse {
+                        shown[path] = coarse
+                        print(String(format: "%6.1f s  %@: %@", elapsed, URL(fileURLWithPath: path).lastPathComponent, coarse))
+                    }
+                }
+                if later == nil, library.isIdle { break }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            return
+        }
         guard let device = MTLCreateSystemDefaultDevice() else { throw INSVError.invalid("Metal is unavailable") }
         let source = try await INSVPlayback.open(url, device: device)
         try await source.prepare()
