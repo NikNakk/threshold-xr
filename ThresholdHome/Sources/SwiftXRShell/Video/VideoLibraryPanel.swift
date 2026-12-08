@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor
 enum VideoPanelMode: Equatable {
     case files
+    /// The depth tracks on disk, with their sizes, to delete.
+    case depthTracks
     case youtube
     case loading
     case controls
@@ -28,6 +30,10 @@ final class VideoLibraryModel: ObservableObject {
     @Published var errorText: String?
     @Published var youtubeSnapshot: NSImage?
     @Published var youtubeStatus = "Loading YouTube VR…"
+    @Published var depthPageOffset = 0
+    /// The depth track whose Delete was pressed once; a second press deletes it.
+    @Published var armedDepthDelete: String?
+    private var disarmTask: Task<Void, Never>?
 
     let pageSize = 6
     var openMedia: ((String) -> Void)?
@@ -55,6 +61,34 @@ final class VideoLibraryModel: ObservableObject {
     func showFiles() {
         if currentDirectory.isEmpty { openInitialDirectory() }
         else { mode = .files; errorText = nil }
+    }
+
+    func showDepthTracks() {
+        INSVDepthLibrary.shared.reloadTracks()
+        depthPageOffset = 0
+        armedDepthDelete = nil
+        errorText = nil
+        mode = .depthTracks
+    }
+
+    func pageDepthTracks(_ delta: Int) {
+        let count = INSVDepthLibrary.shared.tracks.count
+        depthPageOffset = min(max(depthPageOffset + delta * pageSize, 0), max(count - 1, 0) / pageSize * pageSize)
+    }
+
+    func deleteDepthTrack(_ hash: String) {
+        disarmTask?.cancel()
+        if armedDepthDelete == hash {
+            armedDepthDelete = nil
+            Task { await INSVDepthLibrary.shared.delete(hash: hash) }
+        } else {
+            armedDepthDelete = hash
+            disarmTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled, let self, self.armedDepthDelete == hash else { return }
+                self.armedDepthDelete = nil
+            }
+        }
     }
 
     func showYouTube() {
@@ -172,6 +206,7 @@ struct VideoPlayerRootView: View {
         Group {
             switch library.mode {
             case .files: VideoFileBrowserView(model: library)
+            case .depthTracks: VideoDepthTracksView(model: library)
             case .youtube: VideoYouTubeBrowserView(model: library)
             case .loading: VideoLoadingView(model: library)
             case .controls: VideoControlsView(model: controls)
@@ -191,9 +226,9 @@ private struct VideoFileBrowserView: View {
     @ViewBuilder private func depthControl(_ entry: VideoFileEntry) -> some View {
         if !entry.isDirectory, depth.isAvailable, INSVDepthLibrary.isDepthCandidate(entry.path) {
             let state = depth.state(for: entry.path)
-            let canQueue = state == .none || state == .partial || { if case .failed = state { true } else { false } }()
+            let canQueue = { switch state { case .none, .paused, .failed: true; default: false } }()
             Button { depth.enqueue(entry.path) } label: {
-                Label(canQueue && state == .none ? "Make depth" : (state.label ?? ""),
+                Label(state == .none ? "Make depth" : { if case .paused = state { "Resume depth" } else { state.label ?? "" } }(),
                       systemImage: state == .ready ? "cube.fill" : canQueue ? "cube" : "hourglass")
                     .font(.system(size: 15, weight: .medium))
                     .frame(minWidth: 150, minHeight: 46)
@@ -278,6 +313,10 @@ private struct VideoFileBrowserView: View {
                     Button { model.page(-1) } label: { Label("Page up", systemImage: "chevron.up") }
                     Button { model.page(1) } label: { Label("Page down", systemImage: "chevron.down") }
                     Button { model.openDrives() } label: { Label("Drives", systemImage: "externaldrive.fill") }
+                    Button { model.showDepthTracks() } label: {
+                        Label(depth.tracks.isEmpty ? "Depth tracks" : "Depth tracks (\(depth.totalBytes.depthSizeLabel))",
+                              systemImage: "cube.fill")
+                    }
                     Spacer()
                     Button { model.showYouTube() } label: { Label("YouTube", systemImage: "play.rectangle.fill") }
                         .buttonStyle(.borderedProminent)
@@ -288,6 +327,117 @@ private struct VideoFileBrowserView: View {
             .padding(24)
         }
         .padding(6)
+    }
+}
+
+/// Every depth track on disk: its clip, how much is made, its size, and Delete (pressed twice).
+@MainActor
+private struct VideoDepthTracksView: View {
+    @ObservedObject var model: VideoLibraryModel
+    @ObservedObject private var depth = INSVDepthLibrary.shared
+
+    var body: some View {
+        let tracks = depth.tracks
+        let start = min(model.depthPageOffset, max(tracks.count - 1, 0))
+        let visible = tracks.isEmpty ? [] : Array(tracks[start..<min(start + model.pageSize, tracks.count)])
+        ZStack {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(.black.opacity(0.90))
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(.white.opacity(0.18), lineWidth: 1.5)
+
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    Button { model.showFiles() } label: { Label("Files", systemImage: "chevron.left") }
+                        .buttonStyle(.bordered)
+                    Image(systemName: "cube.fill").foregroundStyle(.blue)
+                    Text("Depth tracks")
+                        .font(.system(size: 26, weight: .semibold, design: .rounded))
+                    Spacer()
+                    Text("\(tracks.count) \(tracks.count == 1 ? "track" : "tracks") · \(depth.totalBytes.depthSizeLabel)")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.70))
+                }
+
+                VStack(spacing: 6) {
+                    ForEach(visible) { track in row(track) }
+                    if tracks.isEmpty {
+                        Text("No depth tracks yet. Play an A1 clip and choose Generate depth.")
+                            .foregroundStyle(.white.opacity(0.65))
+                            .font(.system(size: 20, weight: .medium))
+                            .frame(maxWidth: .infinity, minHeight: 160)
+                    }
+                }
+
+                Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    Button { model.pageDepthTracks(-1) } label: { Label("Page up", systemImage: "chevron.up") }
+                        .disabled(start == 0)
+                    Button { model.pageDepthTracks(1) } label: { Label("Page down", systemImage: "chevron.down") }
+                        .disabled(start + model.pageSize >= tracks.count)
+                    Spacer()
+                }
+                .controlSize(.large)
+            }
+            .foregroundStyle(.white)
+            .padding(24)
+        }
+        .padding(6)
+    }
+
+    private func row(_ track: INSVDepthLibrary.Track) -> some View {
+        let state = track.clipPath.map { depth.state(for: $0) } ?? .none
+        let armed = model.armedDepthDelete == track.hash
+        return HStack(spacing: 12) {
+            Image(systemName: track.complete ? "cube.fill" : "cube")
+                .foregroundStyle(track.complete ? .green : .white)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(track.name).lineLimit(1)
+                    .font(.system(size: 20, weight: .medium))
+                Text(status(track, state))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(track.bytes.depthSizeLabel)
+                .font(.system(size: 17, weight: .medium))
+                .monospacedDigit()
+            if case .paused = state, let clip = track.clipPath, track.clipAvailable {
+                Button { depth.enqueue(clip) } label: { Label("Resume", systemImage: "play.fill") }
+                    .buttonStyle(.bordered)
+            } else if case .generating = state, let clip = track.clipPath {
+                Button { depth.pause(clip) } label: { Label("Pause", systemImage: "pause.fill") }
+                    .buttonStyle(.bordered)
+            }
+            Button(role: .destructive) { model.deleteDepthTrack(track.hash) } label: {
+                Label(armed ? "Confirm delete" : "Delete", systemImage: "trash")
+                    .frame(minWidth: 150)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(armed ? .red : .gray)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.07)))
+    }
+
+    private func status(_ track: INSVDepthLibrary.Track, _ state: INSVDepthLibrary.State) -> String {
+        var parts: [String] = []
+        switch state {
+        case let .generating(fraction, left):
+            parts.append(String(format: "Generating %.0f%%", fraction * 100))
+            if let left { parts.append("\(depthDurationLabel(left)) left") }
+        case .queued, .hashing:
+            parts.append("Queued")
+        default:
+            if track.complete { parts.append("Complete") }
+            else { parts.append("Partial" + (track.fraction.map { String(format: " %.0f%%", $0 * 100) } ?? "")) }
+        }
+        if track.clipPath != nil, !track.clipAvailable { parts.append("clip not available") }
+        else if let path = track.clipPath { parts.append(URL(fileURLWithPath: path).deletingLastPathComponent().path) }
+        return parts.joined(separator: " · ")
     }
 }
 

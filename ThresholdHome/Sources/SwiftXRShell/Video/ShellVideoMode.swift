@@ -16,6 +16,7 @@ final class ShellVideoMode {
     var statusTitle: String {
         switch libraryModel.mode {
         case .files: return "Video library"
+        case .depthTracks: return "Depth tracks"
         case .youtube: return "YouTube"
         case .loading: return "Opening video…"
         case .controls: return controlsModel.title
@@ -32,6 +33,12 @@ final class ShellVideoMode {
     private var mediaOpenTask: Task<Void, Never>?
     private var mediaOpenGeneration = 0
     private var depthAttachTask: Task<Void, Never>?
+    private var depthObservations: [AnyCancellable] = []
+    /// The library sidecar playback is using, so deleting it can detach it first.
+    private var attachedLibrarySidecar: URL?
+    /// Waits again for the playing clip's sidecar (after its track was deleted, to pick up a new one).
+    private var reattachLibraryDepth: (() -> Void)?
+    private var depthDeleteDisarm: Task<Void, Never>?
 
     private var source: VideoSource?
     private let insvPerformance = INSVPerformance()
@@ -101,6 +108,14 @@ final class ShellVideoMode {
         libraryObservation = library.objectWillChange.sink { [weak self, weak panel] _ in
             DispatchQueue.main.async { panel?.invalidate(); self?.onStatusChanged?() }
         }
+
+        let depthLibrary = INSVDepthLibrary.shared
+        depthObservations.append(depthLibrary.objectWillChange.sink { [weak panel] _ in
+            DispatchQueue.main.async { panel?.invalidate() }
+        })
+        depthObservations.append(depthLibrary.willDelete.sink { [weak self] url in
+            MainActor.assumeIsolated { self?.libraryDepthWillDelete(url) }
+        })
 
         controls.commandHandler = { [weak self] command in
             guard let self else { return }
@@ -285,13 +300,19 @@ final class ShellVideoMode {
     }
 
     #if canImport(DepthReprojectionCore)
-    /// Background depth for an opened A1 clip: queue it first, then attach its sidecar as soon as one
-    /// exists (within a few seconds of generation starting). Until then, and for frames not yet
-    /// generated, playback shows direct video.
+    /// Library depth for an opened A1 clip: attach its sidecar as soon as one exists, whether made
+    /// earlier or started from the controls while it plays (within a few seconds of starting). Nothing
+    /// starts by itself. Until then, and for frames not yet generated, playback shows direct video.
     private func attachLibraryDepth(_ insv: INSVPlayback, path: String, renderer: VideoRenderer, generation: Int) {
         let library = INSVDepthLibrary.shared
-        guard library.isAvailable, INSVDepthLibrary.isDepthCandidate(path) else { return }
-        library.enqueue(path, first: true)
+        guard INSVDepthLibrary.isDepthCandidate(path) else { return }
+        library.noteOpened(path, duration: insv.duration.seconds)
+        controlsModel.depthClip = path
+        controlsModel.depthEstimate = INSVDepthLibrary.estimate(duration: insv.duration.seconds, frameInterval: insv.frameInterval)
+        reattachLibraryDepth = { [weak self, weak insv, weak renderer] in
+            guard let self, let insv, let renderer else { return }
+            self.attachLibraryDepth(insv, path: path, renderer: renderer, generation: generation)
+        }
         let device = session.device, format = swapchain.pixelFormat
         depthAttachTask?.cancel()
         depthAttachTask = Task { @MainActor [weak self, weak renderer] in
@@ -303,6 +324,7 @@ final class ShellVideoMode {
                     do {
                         renderer.insvReprojection = try await INSVReprojectionPlayback.open(
                             directory: directory, source: insv, device: device, destinationFormat: format)
+                        self.attachedLibrarySidecar = directory
                         print("[INSV] Attached background depth \(directory.lastPathComponent)")
                         return
                     } catch {
@@ -315,10 +337,26 @@ final class ShellVideoMode {
     }
     #endif
 
+    private func libraryDepthWillDelete(_ url: URL) {
+        guard let attached = attachedLibrarySidecar, attached.standardizedFileURL == url.standardizedFileURL else { return }
+        #if canImport(DepthReprojectionCore)
+        renderer?.insvReprojection = nil
+        #endif
+        attachedLibrarySidecar = nil
+        print("[INSV] Detached deleted depth \(url.lastPathComponent)")
+        reattachLibraryDepth?()
+    }
+
     func beginOpenMedia(_ input: String) {
         mediaOpenGeneration += 1
         let generation = mediaOpenGeneration
         mediaOpenTask?.cancel()
+        depthAttachTask?.cancel()
+        attachedLibrarySidecar = nil
+        reattachLibraryDepth = nil
+        controlsModel.depthClip = nil
+        controlsModel.depthEstimate = nil
+        controlsModel.depthDeleteArmed = false
 
         libraryModel.showLoading(input.hasPrefix("http") ? "Resolving YouTube video…" : "Opening video…")
         panelVisible = true
@@ -464,7 +502,7 @@ final class ShellVideoMode {
     ) {
         switch mode {
         case .youtube: return (2.85, 1.50, -0.03)
-        case .files: return (2.15, 1.50, -0.08)
+        case .files, .depthTracks: return (2.15, 1.50, -0.08)
         case .loading: return (2.00, 1.50, -0.08)
         case .controls: return (2.00, 1.50, -0.14)
         }
@@ -544,6 +582,29 @@ final class ShellVideoMode {
         case .showYouTube:
             enterYouTubeBrowser()
             return
+        case .generateDepth:
+            if let clip = controlsModel.depthClip { INSVDepthLibrary.shared.enqueue(clip, first: true) }
+            return
+        case .pauseDepth:
+            if let clip = controlsModel.depthClip { INSVDepthLibrary.shared.pause(clip) }
+            return
+        case .deleteDepth:
+            guard let clip = controlsModel.depthClip else { return }
+            depthDeleteDisarm?.cancel()
+            if controlsModel.depthDeleteArmed {
+                controlsModel.depthDeleteArmed = false
+                Task { await INSVDepthLibrary.shared.delete(clip: clip) }
+            } else {
+                controlsModel.depthDeleteArmed = true
+                depthDeleteDisarm = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(4))
+                    guard !Task.isCancelled, let self else { return }
+                    self.controlsModel.depthDeleteArmed = false
+                    self.panel.invalidate()
+                }
+            }
+            panel.invalidate()
+            return
         default:
             break
         }
@@ -588,7 +649,7 @@ final class ShellVideoMode {
             renderer.setStereoLayout(layout)
             controlsModel.stereoLayout = renderer.stereoLayout
             panel.invalidate()
-        case .showFiles, .showYouTube, .home:
+        case .showFiles, .showYouTube, .home, .generateDepth, .pauseDepth, .deleteDepth:
             break
         }
     }
@@ -615,6 +676,11 @@ final class ShellVideoMode {
             if controls.navX != 0 { libraryModel.page(controls.navX); panel.invalidate() }
             if controls.select { libraryModel.activateSelection(); panel.invalidate() }
             if controls.back || controls.menu { onRequestHome() }
+
+        case .depthTracks:
+            if controls.navX != 0 { libraryModel.pageDepthTracks(controls.navX); panel.invalidate() }
+            if controls.back { libraryModel.showFiles(); panel.invalidate() }
+            if controls.menu { onRequestHome() }
 
         case .youtube:
             let now = Date()

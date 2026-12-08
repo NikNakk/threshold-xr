@@ -32,15 +32,18 @@ enum INSVCommand {
             return
         }
         if args[0] == "--depth-queue-insv" {
-            // Drives the background depth queue from the command line: --depth-queue-insv FILE [FILE...]
-            // [--first-after SECONDS FILE] queues the files, optionally opens another "for playback" later,
-            // and prints each state change until the queue is empty.
+            // Drives the depth library from the command line: --depth-queue-insv FILE [FILE...] queues the
+            // files; then any of --first-after / --pause-after / --resume-after / --delete-after SECONDS FILE
+            // ask for a clip first (as Generate depth does while it plays), pause it, resume it or delete its
+            // track at that time. Prints each state change until nothing is left to do, then the track list.
             var files = Array(args.dropFirst())
-            var later: (seconds: Double, path: String)?
-            if let k = files.firstIndex(of: "--first-after"), k + 2 < files.count + 1, let seconds = Double(files[k + 1]) {
-                later = (seconds, files[k + 2])
+            var actions: [(seconds: Double, verb: String, path: String)] = []
+            while let k = files.firstIndex(where: { $0.hasPrefix("--") && $0.hasSuffix("-after") }), k + 2 < files.count,
+                  let seconds = Double(files[k + 1]) {
+                actions.append((seconds, String(files[k].dropFirst(2).dropLast(6)), files[k + 2]))
                 files.removeSubrange(k...(k + 2))
             }
+            actions.sort { $0.seconds < $1.seconds }
             let library = INSVDepthLibrary.shared
             guard library.isAvailable else { throw INSVError.invalid("Set THRESHOLD_DA360_MODEL to the DA360 model package") }
             for file in files { library.enqueue(file) }
@@ -48,20 +51,30 @@ enum INSVCommand {
             var shown: [String: String] = [:]
             while true {
                 let elapsed = ProcessInfo.processInfo.systemUptime - started
-                if let pending = later, elapsed >= pending.seconds {
-                    library.enqueue(pending.path, first: true)
-                    later = nil
+                while let next = actions.first, elapsed >= next.seconds {
+                    actions.removeFirst()
+                    print(String(format: "%6.1f s  -- %@ %@", elapsed, next.verb, URL(fileURLWithPath: next.path).lastPathComponent))
+                    switch next.verb {
+                    case "first", "resume": library.enqueue(next.path, first: next.verb == "first")
+                    case "pause": library.pause(next.path)
+                    case "delete": await library.delete(clip: next.path)
+                    default: throw INSVError.invalid("Unknown action --\(next.verb)-after")
+                    }
                 }
                 for (path, state) in library.states {
-                    let text = "\(state)"
-                    let coarse = if case let .generating(f) = state { "generating \(Int(f * 10) * 10)%" } else { text }
+                    let coarse = if case let .generating(f, _) = state { "generating \(Int(f * 10) * 10)%" } else { "\(state)" }
                     if shown[path] != coarse {
                         shown[path] = coarse
                         print(String(format: "%6.1f s  %@: %@", elapsed, URL(fileURLWithPath: path).lastPathComponent, coarse))
                     }
                 }
-                if later == nil, library.isIdle { break }
+                if actions.isEmpty, library.isIdle { break }
                 try await Task.sleep(for: .milliseconds(250))
+            }
+            library.reloadTracks()
+            for track in library.tracks {
+                print("Track \(track.name): \(track.bytes.depthSizeLabel), complete \(track.complete), "
+                      + "fraction \(track.fraction.map { String(format: "%.3f", $0) } ?? "unknown")")
             }
             return
         }
