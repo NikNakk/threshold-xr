@@ -1,0 +1,87 @@
+{
+  "schema": "threshold-xr/vr-catalogue-game-1",
+  "id": "mirrors-edge",
+  "name": "Mirror's Edge",
+  "editions": [
+    {
+      "id": "steam",
+      "stores": {
+        "steam": [
+          17410
+        ]
+      }
+    },
+    {
+      "id": "gog",
+      "stores": {
+        "gog": [
+          "1893001152"
+        ]
+      },
+      "platforms": [
+        "windows"
+      ],
+      "notes": "The GOG offline installer of version 1.01 is the one the macOS port recompiles."
+    }
+  ],
+  "implementations": [
+    {
+      "id": "mac-native-vr",
+      "name": "Mirror's Edge VR Mac",
+      "description": "Runs natively on Apple Silicon, without Windows, Wine or Rosetta, and streams to a Meta Quest 3 over USB.",
+      "type": "engine_replacement",
+      "editions": [
+        "gog"
+      ],
+      "game_versions": [
+        "1.01"
+      ],
+      "authors": [
+        "mrchrisster"
+      ],
+      "project": {
+        "repository": "mrchrisster/mirrors-edge-vr-mac",
+        "homepage": "https://github.com/mrchrisster/mirrors-edge-vr-mac",
+        "download": "https://github.com/mrchrisster/mirrors-edge-vr-mac/releases"
+      },
+      "distribution": {
+        "kind": "github-release"
+      },
+      "licence": "MIT",
+      "maturity": "wip",
+      "xr": {
+        "apis": [
+          "openxr"
+        ],
+        "head_tracking": "6dof",
+        "motion_controls": "partial"
+      },
+      "requirements": {
+        "dependencies": [
+          "RunnerRecompiled (static recompilation of the game for arm64)",
+          "DXVK and MoltenVK",
+          "OXRSys (OpenXR runtime for macOS, with its Quest app)",
+          "Xcode Command Line Tools and Homebrew"
+        ],
+        "game_files": "The GOG offline installer of Mirror's Edge 1.01 (setup_mirrors_edge_1.01_jpfix_(41238).exe and its .bin parts)"
+      },
+      "references": [
+        {
+          "url": "https://github.com/mrchrisster/mirrors-edge-vr-mac",
+          "title": "README: setup, status and known issues",
+          "checked": "2026-12-07"
+        }
+      ],
+      "notes": "Reported working on an M4 Pro MacBook Pro with a Quest 3 at 72 Hz. The README lists Touch controller input and the mod's VR menu as working, but motion hands, pistols and parkour as mostly untested. It ports the Windows Mirror's Edge VR mod to arm64. Not yet run by Threshold XR.",
+      "source_refs": [
+        {
+          "source": "awesome-flat2vr",
+          "key": "mirrors-edge-vr-mac"
+        }
+      ]
+    }
+  ],
+  "engine": {
+    "name": "Unreal Engine 3"
+  }
+}
