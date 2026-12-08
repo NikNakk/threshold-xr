@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import sys
 import subprocess
@@ -103,6 +104,32 @@ class PackageTests(unittest.TestCase):
             dependencies = subprocess.check_output(['otool', '-L', str(unix)], text=True)
             self.assertIn('@rpath/winemac.so', dependencies)
             self.assertFalse((prefix / 'lib/winemac.so').exists())
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'Mach-O relocation requires macOS')
+    def test_dxmt_keeps_threshold_foveation_beside_winemetal(self):
+        # NotProton's composition bundles the library only while the reference is @rpath.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            build, unix = root / 'tf/lib', root / 'prefix/x86_64-unix'
+            build.mkdir(parents=True)
+            unix.mkdir(parents=True)
+            library = build / 'libthreshold_foveation.1.dylib'
+            source = root / 'tf.c'
+            source.write_text('int tf(void) { return 1; }')
+            subprocess.run(['clang', '-dynamiclib', '-o', str(library), str(source),
+                            '-install_name', '@rpath/libthreshold_foveation.1.dylib'], check=True, capture_output=True)
+            source = root / 'winemetal.c'
+            source.write_text('extern int tf(void); int metal(void) { return tf(); }')
+            module = unix / 'winemetal.so'
+            subprocess.run(['clang', '-dynamiclib', '-o', str(module), str(source), str(library),
+                            '-install_name', '@rpath/winemetal.so', '-Wl,-rpath,' + str(build)],
+                           check=True, capture_output=True)
+            shutil.copy2(library, unix / library.name)
+            package.relocate(root / 'prefix', package.HOST_PROVIDED['dxmt'])
+            dependencies = subprocess.check_output(['otool', '-L', str(module)], text=True)
+            self.assertIn('@rpath/libthreshold_foveation.1.dylib', dependencies)
+            self.assertNotIn(str(build), subprocess.check_output(['otool', '-l', str(module)], text=True))
+            self.assertFalse((root / 'prefix/lib').exists())
 
     def test_archive_and_manifest_hash_actual_bytes(self):
         with tempfile.TemporaryDirectory() as temporary:

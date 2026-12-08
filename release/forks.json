@@ -17,7 +17,7 @@
   },
   "kosmickrisp": {
     "repository": "NikNakk/mesa",
-    "base": "integration/native-alyx-20261115",
+    "base": "integration/kk-implicit-runtime-profiles",
     "artifacts": [
       {
         "platform": "macos-arm64",
@@ -55,7 +55,7 @@
   },
   "dxmt": {
     "repository": "NikNakk/dxmt",
-    "base": "macos-xr-native-sharing",
+    "base": "integration/shared-foveation",
     "artifacts": [
       {
         "platform": "macos-x86_64",
