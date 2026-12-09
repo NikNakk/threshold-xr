@@ -191,6 +191,134 @@ class PCVRModsHub(Source):
         return {k: v for k, v in record.items() if v not in (None, [], False)}
 
 
+class AwesomeFlat2VR(Source):
+    """jrejaud/awesome-flat2vr, CC0. Its build writes data/ports.json from one YAML file
+    per port. Almost every entry is written by its discovery bot, which uses a language
+    model and commits without review, so the build attaches a port to a game only after a
+    person has matched it (an override) and marks what it adds as not checked."""
+
+    id = 'awesome-flat2vr'
+    name = 'awesome-flat2vr'
+    url = 'https://github.com/jrejaud/awesome-flat2vr'
+    licence = 'CC0-1.0'
+    repository = 'jrejaud/awesome-flat2vr'
+    path = 'data/ports.json'
+    minimum_records = 100
+    #: Ports for a PC; standalone headset ports cannot run through Threshold XR.
+    platforms = {'pcvr', 'both'}
+    categories = {'mod', 'source-port', 'profile'}
+    statuses = {'alpha', 'beta', 'stable', 'abandoned'}
+    controls = {'6dof', '3dof', 'gamepad', 'mixed'}
+
+    def fetch(self, http, context):
+        body = http.get(f'https://api.github.com/repos/{self.repository}/commits/main', github=True)
+        if body is None:
+            raise SourceError('repository not found')
+        revision = json.loads(body)['sha']
+        raw = http.get(f'https://raw.githubusercontent.com/{self.repository}/{revision}/{self.path}')
+        if raw is None:
+            raise SourceError(f'{self.path} not found at {revision}')
+        records, warnings = self.parse(raw)
+        return records, revision, warnings
+
+    def parse(self, raw: bytes) -> tuple[list[dict], list[str]]:
+        try:
+            ports = json.loads(raw.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise SourceError(f'ports.json is not JSON: {error}') from error
+        if not isinstance(ports, list):
+            raise SourceError('ports.json is not a list of ports')
+        records, warnings, skipped = [], [], 0
+        for index, port in enumerate(ports):
+            try:
+                record = self.record(port)
+            except ValueError as error:
+                warnings.append(f'entry {index}: {error}')
+                continue
+            if record is None:
+                skipped += 1
+            else:
+                records.append(record)
+        if ports and len(warnings) > len(ports) // 10:
+            raise SourceError(f'{len(warnings)} of {len(ports)} entries are malformed')
+        keys = [r['key'] for r in records]
+        duplicates = sorted({k for k in keys if keys.count(k) > 1})
+        if duplicates:
+            raise SourceError(f'duplicate slugs: {", ".join(duplicates)}')
+        return sorted(records, key=lambda r: r['key']), warnings
+
+    def record(self, port) -> dict | None:
+        """The port's factual fields, or None for a standalone-only port. Free text (notes,
+        known bugs, required files), prices, images and review links are dropped."""
+        if not isinstance(port, dict):
+            raise ValueError('not an object')
+        key, name = port.get('slug'), port.get('name')
+        if not isinstance(key, str) or not re.match(r'^[a-z0-9]+(?:-[a-z0-9]+)*$', key):
+            raise ValueError(f'bad slug {key!r}')
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f'{key}: no name')
+        games = port.get('games')
+        if not isinstance(games, list) or not games:
+            raise ValueError(f'{key}: no games')
+        games = unique(g.strip() for g in games if isinstance(g, str) and g.strip())
+        if not games:
+            raise ValueError(f'{key}: no games')
+        if port.get('platform') not in self.platforms:
+            return None
+
+        def choice(field, allowed):
+            value = port.get(field)
+            return value if value in allowed else None
+
+        def text(field):
+            value = port.get(field)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                value = str(value)
+            return value.strip() if isinstance(value, str) and value.strip() else None
+
+        def repository(url):
+            found = re.match(r'^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#]|$)', url or '')
+            return found.group(1) if found and REPOSITORY.match(found.group(1)) else None
+
+        authors = [a.get('name').strip() for a in port.get('authors') or []
+                   if isinstance(a, dict) and isinstance(a.get('name'), str) and a.get('name').strip()]
+        source_url, download_url = https(port.get('source_url')), https(port.get('download_url'))
+        version_date, last_checked = text('version_date'), text('last_checked')
+        record = {
+            'key': key,
+            'name': name.strip(),
+            'games': games,
+            'category': choice('category', self.categories),
+            'platform': port['platform'],
+            'status': choice('status', self.statuses),
+            'controls': choice('controls', self.controls),
+            'authors': unique(authors),
+            'version': None if (text('version') or '').lower() in ('unversioned', 'unknown', 'latest', 'n/a', '-') else text('version'),
+            'version_date': version_date if DATE.match(version_date or '') else None,
+            'download_url': download_url,
+            'source_url': source_url,
+            'homepage': https(port.get('homepage')),
+            'repository': repository(source_url) or repository(download_url),
+            'licence': text('license'),
+            'added_by': choice('added_by', {'human', 'bot'}),
+            'last_checked': last_checked if DATE.match(last_checked or '') else None,
+        }
+        return {k: v for k, v in record.items() if v not in (None, [])}
+
+    @staticmethod
+    def pairs(record: dict) -> list[tuple[str, str]]:
+        """(key, game title) for each game a port covers. A port for one game keeps its
+        slug; one for several gets ``<slug>.<game slug>`` per game, so each match is
+        reviewed on its own."""
+        if len(record['games']) == 1:
+            return [(record['key'], record['games'][0])]
+        result = []
+        for title in record['games']:
+            game = re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', title.casefold())).strip('-') or 'game'
+            result.append((f'{record["key"]}.{game}', title))
+        return unique(result)
+
+
 class SteamStore(Source):
     """Steam's public store ``appdetails`` endpoint: names, platforms and VR categories for
     the AppIDs the catalogue uses. No key is needed; requests are spaced out."""
@@ -308,7 +436,7 @@ class GitHubReleases(Source):
         return {k: v for k, v in record.items() if v not in (None, False)}
 
 
-SOURCES: dict[str, Source] = {s.id: s for s in (PCVRModsHub(), SteamStore(), GitHubReleases())}
+SOURCES: dict[str, Source] = {s.id: s for s in (PCVRModsHub(), AwesomeFlat2VR(), SteamStore(), GitHubReleases())}
 
 
 def http_from_environment() -> Http:

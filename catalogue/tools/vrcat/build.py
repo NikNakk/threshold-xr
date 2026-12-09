@@ -6,7 +6,8 @@ Precedence for any implementation or game field, highest first:
 1. ``curated/overrides.json`` entries (``set``, ``steam_appid``, ``game``, ``exclude``)
 2. curated game files (``curated/games``)
 3. upstream facts: the GitHub API for releases and licences, the Steam store for names,
-   platforms and VR categories, the PCVR Mods Installer Hub for mod details
+   platforms and VR categories, the PCVR Mods Installer Hub for mod details, then
+   awesome-flat2vr (used only for ports a person has matched to a game)
 4. classification rules applied to upstream data (``rule:...`` in provenance)
 
 A lower-precedence value never replaces a higher one. When they differ, the catalogue
@@ -20,13 +21,13 @@ import re
 import unicodedata
 
 from .jsonschema import SchemaStore
-from .sources import SOURCES
+from .sources import SOURCES, AwesomeFlat2VR
 from .store import Layout, load, load_optional
 
 CATALOGUE = 'threshold-xr/vr-catalogue-1'
 STATUS_RANK = {'untested': 0, 'blocked': 1, 'launches': 2, 'vr_functional': 3, 'playable': 4, 'verified': 5}
 PRIORITY = {'override': 4, 'curated': 3}
-UPSTREAM_PRIORITY = {'github-releases': 2.3, 'steam-store': 2.2, 'pcvr-mods-hub': 2.1}
+UPSTREAM_PRIORITY = {'github-releases': 2.3, 'steam-store': 2.2, 'pcvr-mods-hub': 2.1, 'awesome-flat2vr': 2.0}
 #: Fields whose disagreement between sources is worth a reviewer's attention. Names,
 #: descriptions and links differ in wording all the time and are not reported.
 SUBSTANTIVE = {'type', 'editions', 'distribution.kind', 'distribution.steam_appid', 'project.repository', 'licence',
@@ -68,6 +69,31 @@ def same_title(a: str, b: str) -> bool:
     squash = lambda t: ''.join(re.findall(r'[^\W_]+', plain(t)))
     x, y = squash(a), squash(b)
     return bool(x and y) and (x in y or y in x)
+
+
+def title_key(name: str) -> str:
+    """A title for exact comparison: letters and digits only, without accents, case,
+    trademark signs or dotted initials. Edition words are kept, so Doom and Doom 3 differ."""
+    return ''.join(re.findall(r'[^\W_]+', plain(name)))
+
+
+def link_keys(repository: str | None, *urls: str | None) -> set[str]:
+    """What a route's links point at, in a comparable form: a GitHub repository (from its
+    own field or any github.com link), a Steam app, or the link without its query,
+    fragment, trailing slash or ``www.``."""
+    keys = {f'github:{repository.lower()}'} if repository else set()
+    for url in urls:
+        if not url:
+            continue
+        github = re.match(r'^https://(?:www\.)?github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#]|$)', url)
+        steam = re.match(r'^https://store\.steampowered\.com/app/(\d+)', url)
+        if github:
+            keys.add(f'github:{github.group(1).lower()}')
+        elif steam:
+            keys.add(f'steam:{steam.group(1)}')
+        else:
+            keys.add(re.sub(r'^https://(?:www\.)?', '', re.split(r'[?#]', url)[0]).rstrip('/').lower())
+    return keys
 
 
 def slug(text: str) -> str:
@@ -195,6 +221,52 @@ def hub_implementation(record: dict) -> tuple[dict, dict[str, str]]:
     elif 'patreon.com' in (homepage or ''):
         fields['distribution.kind'] = 'patreon'
     elif 'nexusmods.com' in (homepage or '') + (download or ''):
+        fields['distribution.kind'] = 'nexus'
+    return fields, rules
+
+
+FLAT2VR_TYPES = {'mod': 'dedicated_mod', 'source-port': 'engine_replacement', 'profile': 'uevr'}
+FLAT2VR_MATURITY = {'alpha': 'wip', 'beta': 'beta', 'stable': 'stable', 'abandoned': 'abandoned'}
+FLAT2VR_CONTROLS = {'6dof': 'yes', '3dof': 'partial', 'mixed': 'partial', 'gamepad': 'no'}
+
+
+def flat2vr_implementation(record: dict) -> tuple[dict, dict[str, str]]:
+    """What an awesome-flat2vr port says about itself, and the rules behind derived fields."""
+    fields: dict = {'name': record['name']}
+    rules: dict[str, str] = {}
+    if record.get('category'):
+        fields['type'] = FLAT2VR_TYPES[record['category']]
+        rules['type'] = f'rule:flat2vr-category-{record["category"]}'
+    else:
+        fields['type'] = 'other'
+        rules['type'] = 'rule:flat2vr-no-category'
+    if record.get('status'):
+        fields['maturity'] = FLAT2VR_MATURITY[record['status']]
+    if record.get('controls'):
+        fields['xr.motion_controls'] = FLAT2VR_CONTROLS[record['controls']]
+    if record.get('authors'):
+        fields['authors'] = record['authors']
+    if record.get('version'):
+        fields['release.version'] = record['version']
+    if record.get('version_date'):
+        fields['release.date'] = record['version_date']
+    if record.get('repository'):
+        fields['project.repository'] = record['repository']
+    homepage = record.get('homepage') or record.get('source_url')
+    if homepage:
+        fields['project.homepage'] = homepage
+    download = record.get('download_url')
+    if download:
+        fields['project.download'] = download
+    licence = record.get('licence') or ''
+    if re.match(r'^[A-Za-z0-9.+-]+$', licence) and licence not in ('unknown', 'see-repository'):
+        fields['licence'] = licence
+    links = f'{download or ""} {homepage or ""}'
+    if download and re.search(r'github\.com/[^/]+/[^/]+/releases', download):
+        fields['distribution.kind'] = 'github-release'
+    elif 'patreon.com' in links:
+        fields['distribution.kind'] = 'patreon'
+    elif 'nexusmods.com' in links:
         fields['distribution.kind'] = 'nexus'
     return fields, rules
 
@@ -397,6 +469,107 @@ class Builder:
             for path, value in sorted((override or {}).get('set', {}).items()):
                 impl.put(path, value, 'override')
 
+    def apply_flat2vr(self, snapshot: dict, overrides: dict) -> list[tuple[str, str, dict]]:
+        """Adds the ports a person has matched to a game (an override with ``game`` or
+        ``steam_appid``) and returns the rest, (key, title, record), for the review list.
+        A matched port that is already in the catalogue, by repository, link or name,
+        adds its details to that route; otherwise it becomes a route marked as not
+        checked. Nothing is matched by name alone."""
+        pending = []
+        for record in snapshot['records']:
+            for key, title in AwesomeFlat2VR.pairs(record):
+                override = overrides.pop(('awesome-flat2vr', key), None)
+                if override and override.get('exclude'):
+                    continue
+                claimed = self.claims.get(('awesome-flat2vr', key))
+                if claimed:
+                    # A curated file took this port over: its details fill in what the file leaves out.
+                    fields, rules = flat2vr_implementation(record)
+                    impl = self.implementations[claimed]
+                    for path, value in sorted(fields.items()):
+                        impl.put(path, value, rules.get(path, 'awesome-flat2vr'))
+                    for path, value in sorted((override or {}).get('set', {}).items()):
+                        impl.put(path, value, 'override')
+                    continue
+                if not override:
+                    pending.append((key, title, record))
+                    continue
+                if not (override.get('game') or override.get('steam_appid')):
+                    raise BuildError(f'override for awesome-flat2vr:{key} needs game, steam_appid or exclude')
+                if override.get('game'):
+                    if override['game'] not in self.games:
+                        raise BuildError(f'override for awesome-flat2vr:{key}: unknown game {override["game"]}')
+                    game_id = override['game']
+                    edition_id = self.games[game_id].value['editions'][0]['id'] if len(self.games[game_id].value['editions']) == 1 else None
+                else:
+                    game_id, edition_id = self.game_for_appid(override['steam_appid'], title, 'awesome-flat2vr')
+                    self.checked_names.add(game_id)
+                fields, rules = flat2vr_implementation(record)
+                alias = f'awesome-flat2vr:{key}'
+                impl = self.same_route(game_id, fields)
+                if impl is None:
+                    impl = Entity({'id': alias, 'game': game_id}, 'awesome-flat2vr', self.conflicts, alias)
+                    if edition_id:
+                        impl.put('editions', [edition_id], 'awesome-flat2vr')
+                    listing = {'source': 'awesome-flat2vr', 'added_by': record.get('added_by'),
+                               'checked': record.get('last_checked')}
+                    impl.put('listing', {k: v for k, v in listing.items() if v}, 'awesome-flat2vr')
+                    self.implementations[alias] = impl
+                else:
+                    impl.value.setdefault('aliases', []).append(alias)
+                    self.aliases[alias] = impl.value['id']
+                for path, value in sorted(fields.items()):
+                    impl.put(path, value, rules.get(path, 'awesome-flat2vr'))
+                for path, value in sorted(override.get('set', {}).items()):
+                    impl.put(path, value, 'override')
+        return pending
+
+    def same_route(self, game_id: str, fields: dict) -> Entity | None:
+        """An implementation of this game that is the same port: the same repository, or,
+        when the two do not name different repositories, the same download or project page
+        or the same name. Different repositories are different ports (often a fork), even
+        when the names match."""
+        repository = (fields.get('project.repository') or '').lower()
+        links = link_keys(fields.get('project.repository'), fields.get('project.homepage'), fields.get('project.download'))
+        name = title_key(fields['name'])
+        candidates = [impl for _, impl in sorted(self.implementations.items())
+                      if impl.value['game'] == game_id and impl.value.get('type') != 'native']
+        for impl in candidates:
+            if repository and (impl.get('project.repository') or '').lower() == repository:
+                return impl
+        for impl in candidates:
+            other = (impl.get('project.repository') or '').lower()
+            if repository and other and other != repository:
+                continue
+            if links & link_keys(impl.get('project.repository'), impl.get('project.homepage'), impl.get('project.download')):
+                return impl
+            if name and title_key(impl.get('name') or '') == name:
+                return impl
+        return None
+
+    def flat2vr_review(self, pending: list[tuple[str, str, dict]]) -> None:
+        """Lists ports nobody has matched yet, with the game of the same name if there is
+        exactly one. Runs after the Steam names are in, since those are what it compares."""
+        by_title: dict[str, list[str]] = {}
+        for game_id, game in self.games.items():
+            for name in [game.get('name') or '', *(game.get('alt_names') or [])]:
+                if title_key(name):
+                    by_title.setdefault(title_key(name), []).append(game_id)
+        for key, title, record in pending:
+            same = sorted(set(by_title.get(title_key(title), [])))
+            entry = {'source': 'awesome-flat2vr', 'key': key}
+            if len(same) == 1:
+                appids = sorted({a for e in self.games[same[0]].value['editions'] for a in e['stores'].get('steam', [])})
+                entry['reason'] = f'not reviewed: {title!r} has the same name as {same[0]}'
+                entry['game'] = same[0]
+                if appids:
+                    entry['candidates'] = appids
+            elif same:
+                entry['reason'] = f'not reviewed: {title!r} has the same name as {", ".join(same)}'
+            else:
+                entry['reason'] = f'not reviewed: no catalogue game is named {title!r}'
+            self.unresolved.append(entry)
+
     def apply_steam(self, snapshot: dict) -> None:
         facts = {r['appid']: r for r in snapshot['records']}
         for game_id, game in sorted(self.games.items()):
@@ -496,12 +669,14 @@ class Builder:
         overrides = self.load_overrides()
         snapshots = {name: self.snapshot(name) for name in SOURCES}
         self.apply_hub(snapshots['pcvr-mods-hub'], overrides)
+        pending = self.apply_flat2vr(snapshots['awesome-flat2vr'], overrides)
         for (source, key), override in sorted(overrides.items()):
             self.conflicts.append({'kind': 'stale-override', 'subject': f'{source}:{key}',
                                    'kept': {'source': 'override', 'value': override['reason']},
                                    'other': {'source': source, 'value': 'no record with this key'}})
         self.apply_steam(snapshots['steam-store'])
         self.apply_github(snapshots['github-releases'])
+        self.flat2vr_review(pending)
         compatibility = self.compatibility()
         games = []
         for game_id, game in sorted(self.games.items()):

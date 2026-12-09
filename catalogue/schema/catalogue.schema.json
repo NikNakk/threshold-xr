@@ -15,7 +15,8 @@
     "compatibility": {"type": "array", "items": {"$ref": "compatibility.schema.json"}},
     "unresolved": {"type": "array", "items": {"type": "object", "required": ["source", "key", "reason"], "additionalProperties": false, "properties": {
       "source": {"type": "string"}, "key": {"type": "string"}, "reason": {"type": "string"},
-      "candidates": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/steam_appid"}}}}},
+      "candidates": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/steam_appid"}},
+      "game": {"description": "The one catalogue game with the same name, for a reviewer to confirm.", "$ref": "common.schema.json#/$defs/game_id"}}}},
     "conflicts": {"type": "array", "items": {"type": "object", "required": ["kind", "subject", "kept", "other"], "additionalProperties": false, "properties": {
       "kind": {"enum": ["field", "claim", "related-appids", "appid-unlisted", "appid-redirect", "name-mismatch", "repository-missing", "stale-override"]},
       "subject": {"type": "string"}, "field": {"type": "string"},
@@ -61,6 +62,12 @@
         "txr": {"type": "array", "items": {"type": "object", "required": ["route", "status", "record", "date", "basis"], "additionalProperties": false, "properties": {
           "route": {"type": "string"}, "status": {"$ref": "common.schema.json#/$defs/status"}, "record": {"type": "string"},
           "date": {"$ref": "common.schema.json#/$defs/date"}, "basis": {"type": "string"}, "regression": {"const": true}}}},
+        "listing": {
+          "description": "Added from a listing that Threshold XR has not checked: only a person's match to the game was reviewed, not the port's details.",
+          "type": "object", "required": ["source"], "additionalProperties": false, "properties": {
+            "source": {"$ref": "common.schema.json#/$defs/slug"},
+            "added_by": {"enum": ["human", "bot"]},
+            "checked": {"description": "When the listing last confirmed its version.", "$ref": "common.schema.json#/$defs/date"}}},
         "provenance": {"$ref": "#/$defs/provenance"}
       }
     }
