@@ -21,7 +21,7 @@ def main():
                             .replace('@MATRIX@', json.dumps(config['artifacts'])))
         scripts = destination / 'scripts/threshold-release'
         scripts.mkdir(parents=True, exist_ok=True)
-        for name in ('build.sh', 'package.py', 'distribution-policy.json'):
+        for name in ('build.sh', 'package.py', 'distribution-policy.json') + (('dxmt-llvm.sh',) if component == 'dxmt' else ()):
             shutil.copy2(root / name, scripts / name)
         if component == 'kosmickrisp':
             # Mesa requests that generated code carry no generated prose/comments.
