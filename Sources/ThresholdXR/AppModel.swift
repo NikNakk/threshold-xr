@@ -257,12 +257,21 @@ final class AppModel {
         await discoverComponents()
     }
 
+    /// An installed stack the user is offered to activate: its Monado service differs from
+    /// the running one, so selecting its shared dependencies alone would be refused.
+    var stackToActivate: InstalledReleaseStack?
+
     func selectLaunchStack(_ installed: InstalledReleaseStack) async {
         do {
             let root = ReleaseInstaller.defaultRoot(home: context.homeDirectory)
             var selection = try await Task.detached {
                 try LaunchStack.resolve(installed, root: root)
             }.value
+            let running = NotProtonComponentStore(context: context).activeMonadoTag
+            guard selection.monadoBuildTag == running else {
+                stackToActivate = installed
+                return
+            }
             let runner = FrameworkCatalog.runner(context: context)
             if selection.frameworkRunner == nil, FileProbe.isExecutableFile(runner) { selection.frameworkRunner = runner.path }
             if selection.native.guestComponents["android"]?["host"] != nil {
@@ -333,6 +342,7 @@ final class AppModel {
             try await releaseInstaller.install(stack)
             await refreshReleaseStacks()
             record(.info, "Installed release stack \(stack.id). Its files are available in the Components folder.")
+            stackToActivate = installedReleaseStacks.first { $0.id == stack.id }
         } catch {
             self.error = UserFacingError("Could not install release stack", error)
         }

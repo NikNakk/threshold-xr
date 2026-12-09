@@ -46,6 +46,23 @@ struct ComponentsView: View {
             }
         }
         .sheet(isPresented: $showStackActivation) { StackActivationView().environment(model) }
+        .confirmationDialog("Activate \(model.stackToActivate?.id ?? "")?", isPresented: Binding(
+            get: { model.stackToActivate != nil }, set: { if !$0 { model.stackToActivate = nil } }
+        ), presenting: model.stackToActivate) { stack in
+            Button("Activate Stack") {
+                Task { await model.activateStack(localID: nil, release: stack, composition: nil) }
+            }
+            Button("Not Now", role: .cancel) {}
+        } message: { _ in
+            Text("Apps can use this stack once Monado runs its version. Activating switches the Monado service and the shared native selection to it; the Windows plugin is left as it is. Running XR sessions will be interrupted. You can go back with More → Roll Back or Switch Stack.")
+        }
+        // The stack sheet shows its own errors while it is open.
+        .alert(item: Binding(
+            get: { showStackActivation ? nil : model.stackActivationError },
+            set: { model.stackActivationError = $0 }
+        )) { error in
+            Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
+        }
         .sheet(isPresented: $showLocalBuilds) { LocalBuildsView().environment(model) }
         .sheet(isPresented: $showGitHubBuilds) { GitHubBuildsView().environment(model) }
         .sheet(isPresented: $showSteamBridgeBuild) { WineSetupView().environment(model) }
