@@ -36,8 +36,8 @@
     {
       "component": "threshold-wine-xr",
       "repository": "NikNakk/threshold-wine-xr",
-      "tag": "threshold-ci-520c04e4ea82",
-      "manifest_sha256": "1a740553db261acc6993ef80333a1d8c3fe6ce89b50e51fc92fa9e505e80eeb8"
+      "tag": "threshold-ci-fc213f0545da",
+      "manifest_sha256": "04b6d9356af54f71752a11e901afa812e4407d143beb4074a0a30b40e3eaf88d"
     },
     {
       "component": "xrizer",
