@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -317,6 +318,21 @@ class SharedVulkanLoaderTests(unittest.TestCase):
         self.build_loader('loader 2')
         with self.assertRaisesRegex(ValueError, 'monado links vulkan-loader'):
             self.snapshot([self.monado, self.vulkan], only=['vulkan-loader'], base=stack['id'])
+
+    def test_renamed_copy_of_the_linked_loader_is_the_same_loader(self):
+        # Monado releases ship Homebrew's libvulkan.1.dylib for clients beside the
+        # libvulkan.1.4.363.dylib their own binaries link: the same library, renamed and re-signed.
+        copy = self.dir / 'client-loader' / 'libvulkan.1.dylib'
+        copy.parent.mkdir()
+        shutil.copyfile(self.loader, copy)
+        subprocess.check_call(['install_name_tool', '-id', '@rpath/libvulkan.1.dylib', str(copy)])
+        subprocess.check_call(['codesign', '--force', '--sign', '-', str(copy)])
+        vulkan = {**self.vulkan, 'files': {'lib/libvulkan.1.dylib': str(copy)}}
+        stack = self.snapshot([self.monado, vulkan])
+        monado = ps.package_manifest(self.root, 'monado', stack['packages']['monado'])
+        self.assertEqual(monado['links'], {'vulkan-loader': stack['packages']['vulkan-loader']['id']})
+        self.assertFalse([f for f in monado['files'] if 'libvulkan' in f])
+        ps.effective_stack(stack)
 
     def test_client_built_against_another_loader_is_refused(self):
         self.link_client(self.build_loader('older', version='1.4.300'))

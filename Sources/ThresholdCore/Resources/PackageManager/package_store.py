@@ -174,6 +174,23 @@ def thin_macho(path, architecture):
                 os.replace(single, path)
 
 
+def same_loader(source, packaged):
+    """Whether a dylib is the packaged one under another name.
+
+    Releases may ship a dependency twice under different names, such as Homebrew's
+    libvulkan.1.dylib for clients beside the libvulkan.1.4.363.dylib their binaries link.
+    The copy gets the install name and ad hoc signature relocate() gave the packaged file.
+    """
+    packaged = Path(packaged)
+    with tempfile.TemporaryDirectory() as temporary:
+        copy = Path(temporary) / packaged.name
+        shutil.copyfile(source, copy)
+        command('install_name_tool', '-id', '@rpath/' + packaged.name, str(copy))
+        command('codesign', '--force', '--sign', '-', '--timestamp=none',
+                '--preserve-metadata=entitlements,requirements,flags', str(copy))
+        return digest_file(copy) == digest_file(packaged)
+
+
 def relocate(payload, originals, shared=None, architecture=None):
     """Freeze transitive non-system dylibs; resolve against original load commands.
 
@@ -216,8 +233,13 @@ def relocate(payload, originals, shared=None, architecture=None):
                 links[link['name']] = link['id']
                 target = link['path']
             elif target is None and shared and VULKAN_LOADER.fullmatch(source.name):
-                raise ValueError(f'{original.name} links a Vulkan loader ({source}) that is not the stack\'s '
-                                 'vulkan-loader package; snapshot that loader as vulkan-loader')
+                link = next((link for link in shared.values() if link['name'] == 'vulkan-loader' and
+                             same_loader(source, link['path'])), None)
+                if link is None:
+                    raise ValueError(f'{original.name} links a Vulkan loader ({source}) that is not the stack\'s '
+                                     'vulkan-loader package; snapshot that loader as vulkan-loader')
+                links[link['name']] = link['id']
+                target = link['path']
             elif target is None:
                 sha = digest_file(source)
                 target = payload / 'lib' / (sha[:16] + '-' + source.name)
