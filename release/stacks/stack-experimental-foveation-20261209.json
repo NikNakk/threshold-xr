@@ -18,8 +18,8 @@
     {
       "component": "kosmickrisp",
       "repository": "NikNakk/mesa",
-      "tag": "threshold-ci-b7a7b6149c05",
-      "manifest_sha256": "7d45764c865b647aeb437e7c7e61148d68b50260e7f88de0947973fcadaea428"
+      "tag": "threshold-ci-08bda27437fd",
+      "manifest_sha256": "561e2aa9ffe8fc74ade554d95b663f29005cac0541c9b165d1bdf414756465b2"
     },
     {
       "component": "monado",
@@ -36,8 +36,8 @@
     {
       "component": "threshold-wine-xr",
       "repository": "NikNakk/threshold-wine-xr",
-      "tag": "threshold-ci-bec5499215be",
-      "manifest_sha256": "d1da273ce4322ec6f4265190d14be53468f20e03ef286113f76577859ca001b3"
+      "tag": "threshold-ci-520c04e4ea82",
+      "manifest_sha256": "1a740553db261acc6993ef80333a1d8c3fe6ce89b50e51fc92fa9e505e80eeb8"
     },
     {
       "component": "xrizer",
