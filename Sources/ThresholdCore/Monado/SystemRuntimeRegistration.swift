@@ -25,6 +25,48 @@ public enum SystemRuntimeRegistration {
             ?? URL(fileURLWithPath: "/usr/local/share/openxr/1")
     }
 
+    /// The folder for a system-wide registration: the first system location that
+    /// already has an active runtime, else /usr/local/share/openxr/1. Needs an administrator.
+    public static func systemDirectory(_ registration: OpenXRRegistration) -> URL {
+        registration.candidates.first { $0.exists && $0.source != .userConfig }?.url.deletingLastPathComponent()
+            ?? URL(fileURLWithPath: "/usr/local/share/openxr/1")
+    }
+
+    /// This user's OpenXR config folder. The Khronos loader looks here before any system
+    /// location, and the user can write it, so registering here needs no password.
+    public static func userDirectory(context: DiscoveryContext) -> URL {
+        (context.environment["XDG_CONFIG_HOME"].map { URL(fileURLWithPath: $0) } ?? context.home(".config"))
+            .appending(path: "openxr/1")
+    }
+
+    /// Registers the managed manifest for this user only, with no administrator rights.
+    public static func registerForUser(context: DiscoveryContext) throws {
+        let directory = userDirectory(context: context)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", installScript(manifest: manifestURL(context: context), directory: directory)]
+        let errors = Pipe()
+        process.standardError = errors
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        let output = errors.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw ApplicationEditingError.invalid("Could not register Monado in \(directory.path): "
+                + String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+
+    /// The AppleScript that runs `installScript` as an administrator. Run in Threshold XR's own
+    /// process, macOS names Threshold XR in the password dialog and shows `prompt`.
+    public static func administratorAppleScript(_ script: String, prompt: String) -> String {
+        func literal(_ value: String) -> String {
+            "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+                .replacingOccurrences(of: "\n", with: "\\n") + "\""
+        }
+        return "do shell script \(literal(script)) with prompt \(literal(prompt)) with administrator privileges"
+    }
+
     public static func manifestData(for runtime: OpenXRRuntimeManifest) throws -> Data {
         guard let library = runtime.libraryURL, FileProbe.exists(library) else {
             throw ApplicationEditingError.invalid("The Monado runtime library is missing.")

@@ -64,4 +64,50 @@ struct SystemRuntimeRegistrationTests {
         let empty = OpenXRRegistration(sessionOverride: nil, processOverride: nil, candidates: [])
         #expect(SystemRuntimeRegistration.targetDirectory(empty).path == "/usr/local/share/openxr/1")
     }
+
+    @Test func registersForTheUserWithoutAdministratorRights() throws {
+        let home = try TemporaryDirectory()
+        let context = home.context()
+        let first = try runtime(in: home, build: "ci-first")
+        try home.write(".config/openxr/1/active_runtime.json", #"{"runtime":{"name":"Other","library_path":"/x.dylib"}}"#)
+        try SystemRuntimeRegistration.write(first, context: context)
+        try SystemRuntimeRegistration.registerForUser(context: context)
+        try SystemRuntimeRegistration.registerForUser(context: context)
+
+        let user = SystemRuntimeRegistration.userDirectory(context: context)
+        #expect(user.path == home.url.appending(path: ".config/openxr/1").path)
+        let names = try FileManager.default.contentsOfDirectory(atPath: user.path).sorted()
+        #expect(names == ["active_runtime.aarch64.json", "active_runtime.json", "active_runtime.json.before-threshold-xr"])
+        // The user's folder comes before every system location, which keep their registration.
+        let system = home.url.appending(path: "system/openxr/1")
+        try home.write("system/openxr/1/active_runtime.json", #"{"runtime":{"name":"Other","library_path":"/y.dylib"}}"#)
+        let registration = OpenXRRegistration.discover(context: context, sessionOverride: nil,
+                                                       directories: [(user, .userConfig), (system, .localShare)])
+        #expect(SystemRuntimeRegistration.isManaged(registration, context: context))
+        #expect(registration.systemSelects(first))
+        #expect(SystemRuntimeRegistration.systemDirectory(registration).path == system.path)
+    }
+
+    @Test func administratorScriptRunsTheSameShellScript() throws {
+        let home = try TemporaryDirectory()
+        let manifest = try home.write("Support \"quoted\" \\ dir/active_runtime.json", "{}")
+        let directory = home.url.appending(path: "it's \"system\"/openxr/1")
+        let script = SystemRuntimeRegistration.installScript(manifest: manifest, directory: directory)
+        let source = SystemRuntimeRegistration.administratorAppleScript(script, prompt: "Link “x”.\nKeep \\ backups.")
+        #expect(source.hasPrefix("do shell script \""))
+        #expect(source.hasSuffix(" with administrator privileges"))
+        #expect(!source.contains("\n"), "line breaks are escaped inside the AppleScript strings")
+        // Without the administrator clause, the AppleScript runs here and must link the files
+        // exactly as the shell script does.
+        let file = try home.write("register.applescript", source.replacingOccurrences(of: " with administrator privileges", with: ""))
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = [file.path]
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+        for name in ["active_runtime.json", "active_runtime.aarch64.json"] {
+            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: directory.appending(path: name).path) == manifest.path)
+        }
+    }
 }

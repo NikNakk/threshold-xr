@@ -460,39 +460,39 @@ final class AppModel {
         loadMonadoSettings(status: status)
     }
 
-    /// Makes the Monado Threshold XR uses the system OpenXR runtime. Asks for an
-    /// administrator password; the previous registration is kept beside the new one.
-    func registerSystemRuntime() async {
+    /// Makes the Monado Threshold XR uses the OpenXR runtime apps find. For this user it needs
+    /// no password; system-wide, macOS asks for an administrator's. Previous registrations
+    /// are kept beside the new one.
+    func registerSystemRuntime(systemWide: Bool) async {
         guard !isRegisteringSystemRuntime, let status = monado, let runtime = status.installation.runtimeManifest else { return }
         isRegisteringSystemRuntime = true
         defer { isRegisteringSystemRuntime = false }
         let context = self.context
-        let directory = SystemRuntimeRegistration.targetDirectory(status.registration)
         do {
             try SystemRuntimeRegistration.write(runtime, context: context)
-            let script = SystemRuntimeRegistration.installScript(
-                manifest: SystemRuntimeRegistration.manifestURL(context: context), directory: directory)
-            let result = try await Task.detached { () throws -> (Int32, String) in
-                let process = Process()
-                process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                process.arguments = ["-e", "on run argv", "-e", "do shell script (item 1 of argv) with administrator privileges",
-                                     "-e", "end run", "--", script]
-                let errors = Pipe()
-                process.standardError = errors
-                process.standardOutput = FileHandle.nullDevice
-                try process.run()
-                let output = errors.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                return (process.terminationStatus, String(decoding: output, as: UTF8.self))
-            }.value
-            if result.0 == 0 {
-                record(.info, "Registered Threshold XR's Monado as the system OpenXR runtime in \(directory.path).")
-            } else if !result.1.contains("-128") {
-                throw ApplicationEditingError.invalid(result.1.trimmingCharacters(in: .whitespacesAndNewlines))
+            if systemWide {
+                let directory = SystemRuntimeRegistration.systemDirectory(status.registration)
+                let script = SystemRuntimeRegistration.installScript(
+                    manifest: SystemRuntimeRegistration.manifestURL(context: context), directory: directory)
+                let prompt = "Threshold XR will link active_runtime.json in \(directory.path) to its Monado runtime "
+                    + "manifest, so OpenXR apps that do not read your account's settings also use the Monado from your active stack. "
+                    + "The current files are kept with “\(SystemRuntimeRegistration.backupSuffix)” added to their names."
+                // NSAppleScript runs in this process, so the dialog names Threshold XR.
+                var failure: NSDictionary?
+                NSAppleScript(source: SystemRuntimeRegistration.administratorAppleScript(script, prompt: prompt))?
+                    .executeAndReturnError(&failure)
+                if let failure {
+                    if failure[NSAppleScript.errorNumber] as? Int == -128 { return }  // cancelled
+                    throw ApplicationEditingError.invalid(failure[NSAppleScript.errorMessage] as? String ?? "The registration script failed.")
+                }
+                record(.info, "Registered Threshold XR's Monado as the system-wide OpenXR runtime in \(directory.path).")
+            } else {
+                try await Task.detached { try SystemRuntimeRegistration.registerForUser(context: context) }.value
+                record(.info, "Registered Threshold XR's Monado as your OpenXR runtime in \(SystemRuntimeRegistration.userDirectory(context: context).path).")
             }
         } catch {
             record(.error, error.localizedDescription)
-            systemRuntimeError = UserFacingError("Could not change the system OpenXR runtime", error)
+            systemRuntimeError = UserFacingError("Could not change the OpenXR runtime", error)
         }
         await refreshStatus()
     }

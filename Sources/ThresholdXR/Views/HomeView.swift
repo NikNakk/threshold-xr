@@ -187,10 +187,11 @@ struct HomeView: View {
         } label: {
             Text("OpenXR registration").font(.headline)
         }
-        .confirmationDialog("Change the system OpenXR runtime?", isPresented: $confirmSystemRuntime) {
-            Button("Change System Runtime") { Task { await model.registerSystemRuntime() } }
+        .confirmationDialog("Use Threshold XR's Monado for all apps?", isPresented: $confirmSystemRuntime) {
+            Button("Use for My Account") { Task { await model.registerSystemRuntime(systemWide: false) } }
+            Button("Use System-Wide…") { Task { await model.registerSystemRuntime(systemWide: true) } }
         } message: {
-            Text("Applications started from Finder, the Dock or a terminal will use the Monado from your active stack, and follow it when you change stacks. macOS asks for an administrator password. The current files in \(SystemRuntimeRegistration.targetDirectory(status.registration).path) are kept with “\(SystemRuntimeRegistration.backupSuffix)” added to their names.")
+            Text("Applications started from Finder, the Dock or a terminal will use the Monado from your active stack, and follow it when you change stacks.\n\nFor your account, Threshold XR links active_runtime.json in \(SystemRuntimeRegistration.userDirectory(context: model.context).path), which OpenXR apps check first. No password is needed.\n\nSystem-wide, it links the file in \(SystemRuntimeRegistration.systemDirectory(status.registration).path) instead, and macOS asks for an administrator password. Only programs that ignore your account's settings need it.\n\nExisting files are kept with “\(SystemRuntimeRegistration.backupSuffix)” added to their names.")
         }
         .alert(item: Bindable(model).systemRuntimeError) { error in
             Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
