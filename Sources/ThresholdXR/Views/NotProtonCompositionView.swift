@@ -31,18 +31,14 @@ struct NotProtonCompositionView: View {
     }
 
     private var runner: NotProtonPluginInstaller.Runner? { baseRunners.first { $0.id == runnerID } }
-    /// The base composition serves x86_64 Wine under Rosetta. A CrossOver Preview build's
-    /// Rosetta tool is served with its FEX tool instead, under CrossOver Preview with FEX.
-    private var baseRunners: [NotProtonPluginInstaller.Runner] {
-        let previews = Set(installer.runners.filter { $0.flavor == .fex }.map(\.build))
-        return installer.runners.filter { $0.flavor == .rosetta && !previews.contains($0.build) }
-    }
+    /// The base composition serves x86_64 Wine under Rosetta, including a CrossOver Preview
+    /// build's Rosetta tool. The FEX choice below adds a Preview's FEX tool.
+    private var baseRunners: [NotProtonPluginInstaller.Runner] { installer.runners.filter { $0.flavor == .rosetta } }
+    private var previewBuilds: Set<String> { Set(installer.runners.filter { $0.flavor == .fex }.map(\.build)) }
     /// CrossOver Preview builds with a FEX tool; each also offers a Rosetta tool of the same build.
-    private var fexBuilds: [String] {
-        Array(Set(installer.runners.filter { $0.flavor == .fex }.map(\.build))).sorted()
-    }
+    private var fexBuilds: [String] { previewBuilds.sorted() }
     private var fexTools: [NotProtonPluginInstaller.Runner] {
-        fexBuild.isEmpty ? [] : installer.runners.filter { $0.build == fexBuild && $0.build != runner?.build }
+        fexBuild.isEmpty ? [] : installer.runners.filter { $0.build == fexBuild && $0.id != runner?.id }
     }
     private var fexReady: Bool {
         fexBuild.isEmpty || (selection[.monadoArm64] != nil && !fexTools.isEmpty &&
@@ -73,6 +69,10 @@ struct NotProtonCompositionView: View {
                         ForEach(baseRunners) { tool in
                             Text("\(tool.id) (\(tool.build))").tag(tool.id)
                         }
+                    }
+                    if let runner, previewBuilds.contains(runner.build), fexBuild != runner.build {
+                        Text("To serve this Preview's FEX tool too, choose \(runner.build) under CrossOver Preview with FEX.")
+                            .font(.callout).foregroundStyle(.secondary)
                     }
                     if !fexBuilds.isEmpty {
                         Picker("CrossOver Preview with FEX", selection: $fexBuild) {
@@ -126,7 +126,8 @@ struct NotProtonCompositionView: View {
         .frame(width: 640, height: 575)
         .interactiveDismissDisabled(building)
         .task {
-            runnerID = baseRunners.first?.id ?? ""
+            // Prefer a regular CrossOver tool; a Preview's tools are usually served through FEX.
+            runnerID = (baseRunners.first { !previewBuilds.contains($0.build) } ?? baseRunners.first)?.id ?? ""
             await refresh()
             await useActiveStack()
         }

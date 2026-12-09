@@ -170,7 +170,7 @@ public struct NotProtonPluginInstaller: Sendable {
         ]
         guard manifest.schema == "threshold-xr/notproton-1",
               ReleaseRepository.token(manifest.crossoverBuild),
-              manifest.fex.map({ ReleaseRepository.token($0.crossoverBuild) && $0.crossoverBuild != manifest.crossoverBuild }) ?? true,
+              manifest.fex.map({ ReleaseRepository.token($0.crossoverBuild) }) ?? true,
               (required + (manifest.fex == nil ? [] : Self.fexFiles)).allSatisfy({ manifest.fileHashes[$0] != nil }) else {
             throw ReleaseError.invalid("Choose a complete Threshold XR NotProton composition.")
         }

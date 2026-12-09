@@ -14,6 +14,8 @@ CrossOver Preview offers one runner as two NotProton tools: a FEX tool, where Wi
 runs as arm64 and emulates the game's x86_64 code, and a Rosetta tool for the same
 build. With such a Preview set up, choose it under **CrossOver Preview with FEX**
 as well as the base Rosetta tool. The composition then serves both Preview tools.
+To serve only the Preview, choose its Rosetta tool as the NotProton tool and the
+same build under **CrossOver Preview with FEX**.
 It needs the **Monado arm64 Client (FEX)**, registered from the Monado release's
 `macos-arm64` platform, plus bridge and DXMT versions that carry arm64 halves.
 The pickers mark those versions "arm64". Bridge and DXMT releases include them

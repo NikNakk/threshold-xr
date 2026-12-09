@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-# Shared with threshold-wine-xr, revision bec5499. TXR supplies managed component paths.
+# Shared with threshold-wine-xr, revision 74b7245. TXR supplies managed component paths.
 def read_stack(path):
     value = json.loads(Path(path).read_text())
     if value.get('schema') != 'threshold-xr/launch-stack-1' or not value.get('id'):
@@ -73,7 +73,9 @@ def render(records):
 def variant_records(root,build,dxmt_removes=(),vulkan=False,fex_build=None):
     # The bridge and DXMT carry arm64 native halves when FEX is prepared, so they serve that
     # runner too. The Vulkan variant replaces Wine's own modules, built from one runner's source.
-    builds=[('build',build),*([('build',fex_build)] if fex_build else [])]
+    # A CrossOver Preview build's Rosetta and FEX tools share one runner install, so the
+    # main and FEX builds may be the same.
+    builds=[('build',build),*([('build',fex_build)] if fex_build and fex_build!=build else [])]
     return [
         (BRIDGE_VARIANT,[('label','Threshold XR bridge'),('variant','OpenXR bridge'),
             ('src',root/'variants/bridge'),('dst','lib/wine'),*builds]),
@@ -385,7 +387,7 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
     if not tools or any(not TOOL_NAME.fullmatch(t) for t in tools):raise ValueError('Invalid NotProton tool name')
     fex_tools=tuple(t for t in fex_tools if t not in tools) if fex else ()
     if fex:
-        if not BUILD_ID.fullmatch(fex_build) or '+' in fex_build or '@' in fex_build or fex_build==build:
+        if not BUILD_ID.fullmatch(fex_build) or '+' in fex_build or '@' in fex_build:
             raise ValueError('Invalid CrossOver build id for FEX')
         if not fex_tools or any(not TOOL_NAME.fullmatch(t) for t in fex_tools):raise ValueError('Invalid NotProton tool name for FEX')
         if len(tools)+len(fex_tools)>8:raise ValueError('NotProton takes at most 8 tools per record')

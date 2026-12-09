@@ -83,3 +83,29 @@ class NotProtonComponentTests(unittest.TestCase):
         # The plain composition is unchanged and has no FEX section.
         self.assertIsNone(packages.read_json(Path(composer.compose(self.root, plain, 'notproton-26.3', build, tag, False)['path'])
                                              / 'threshold-notproton.json')['fex'])
+
+    def test_preview_rosetta_tool_can_be_served_alone(self):
+        build, tag = '27.0.0.41303-fex', 'v25.1.0-1-gabcdef1'
+        with patch.object(packages, 'command', return_value=''):
+            selection = {role: composer.register(self.root, role, self.input(role), 'preview', build)['id']
+                         for role in composer.REQUIRED}
+        result = composer.compose(self.root, selection, 'notproton-fex-rosetta-41303', build, tag, False)
+        manifest = packages.read_json(Path(result['path']) / 'threshold-notproton.json')
+        self.assertEqual((manifest['crossover_build'], manifest['tools'], manifest['fex']),
+                         (build, ['notproton-fex-rosetta-41303'], None))
+
+    def test_preview_rosetta_and_fex_tools_share_one_build(self):
+        build, tag = '27.0.0.41303-fex', 'v25.1.0-1-gabcdef1'
+        with patch.object(packages, 'command', return_value=''):
+            selection = {role: composer.register(self.root, role, self.input(role, fex=role in composer.FEX_LAYOUTS),
+                                                 'preview', build)['id'] for role in composer.REQUIRED}
+            selection['monado-arm64'] = composer.register(self.root, 'monado-arm64', self.input('monado-arm64'), 'arm64')['id']
+        result = composer.compose(self.root, selection, 'notproton-fex-rosetta-41303', build, tag, False,
+                                  fex_build=build, fex_tools=('notproton-fex-41303',))
+        folder = Path(result['path'])
+        manifest = packages.read_json(folder / 'threshold-notproton.json')
+        self.assertEqual((manifest['crossover_build'], manifest['tools']), (build, ['notproton-fex-rosetta-41303']))
+        self.assertEqual((manifest['fex']['crossover_build'], manifest['fex']['tools']), (build, ['notproton-fex-41303']))
+        variants = (folder / 'notproton/variants/threshold-xr.conf').read_text()
+        self.assertNotIn(f'build = {build}\nbuild = {build}', variants, 'each variant lists the shared build once')
+        self.assertEqual(variants.count(f'build = {build}'), 2)
