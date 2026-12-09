@@ -6,8 +6,8 @@
     {
       "component": "dxmt",
       "repository": "NikNakk/dxmt",
-      "tag": "threshold-ci-172077a27775",
-      "manifest_sha256": "dc7c625f2a6c802070220f2d8be926a9e957ae4b0db4432f2cdf4152059f137f"
+      "tag": "threshold-ci-13fb9df750da",
+      "manifest_sha256": "5b6dca965d1c356d31677b4390835e4f32a258230420dfb96fe4dbba7034496b"
     },
     {
       "component": "klepton",
