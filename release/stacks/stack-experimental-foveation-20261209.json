@@ -18,8 +18,8 @@
     {
       "component": "kosmickrisp",
       "repository": "NikNakk/mesa",
-      "tag": "threshold-ci-08bda27437fd",
-      "manifest_sha256": "561e2aa9ffe8fc74ade554d95b663f29005cac0541c9b165d1bdf414756465b2"
+      "tag": "threshold-ci-63839283d5c2",
+      "manifest_sha256": "fba9585b0b04c724b25cfe58aac9097888bf3653e46ec8ecf2d4c8d9bd276b66"
     },
     {
       "component": "monado",
