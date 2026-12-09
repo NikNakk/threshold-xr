@@ -59,7 +59,7 @@
     "artifacts": [
       {
         "platform": "macos-arm64",
-        "os": "macos-15",
+        "os": "macos-26",
         "role": "wine-unix"
       },
       {

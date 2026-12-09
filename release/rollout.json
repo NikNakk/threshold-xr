@@ -88,7 +88,7 @@
     "base": "integration/shared-foveation",
     "base_commit": "3f03b52234acd605ab0209bcd96be06d4307046d",
     "branch": "codex/threshold-releases",
-    "commit": "1b8c34276847d04dd4a322728cc981577c436bcd",
+    "commit": "128b0d4ee665f9174ca7ba86b4105f8625f2b61a",
     "url": "https://github.com/NikNakk/dxmt/tree/codex/threshold-releases",
     "previous_ci": {
       "html_url": "https://github.com/NikNakk/dxmt/actions/runs/47711800240",
