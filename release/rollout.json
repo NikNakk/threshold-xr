@@ -22,7 +22,7 @@
     "base": "integration/kk-implicit-runtime-profiles",
     "base_commit": "4ea862540cd3ff52db9c038e7745b70964e8c71f",
     "branch": "codex/threshold-releases",
-    "commit": "75ca9170e2abef848b4a17576ea1877c62e181de",
+    "commit": "80f19660d4cf6d1a620b58ac747ab120524ee3f0",
     "url": "https://github.com/NikNakk/mesa/tree/codex/threshold-releases",
     "dispatch": {
       "version": "preview-20261116-gf89c24a",
