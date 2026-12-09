@@ -29,8 +29,12 @@ struct NotProtonCompositionView: View {
     }
 
     private var runner: NotProtonPluginInstaller.Runner? { baseRunners.first { $0.id == runnerID } }
-    /// The base composition serves x86_64 Wine under Rosetta.
-    private var baseRunners: [NotProtonPluginInstaller.Runner] { installer.runners.filter { $0.flavor == .rosetta } }
+    /// The base composition serves x86_64 Wine under Rosetta. A CrossOver Preview build's
+    /// Rosetta tool is served with its FEX tool instead, under CrossOver Preview with FEX.
+    private var baseRunners: [NotProtonPluginInstaller.Runner] {
+        let previews = Set(installer.runners.filter { $0.flavor == .fex }.map(\.build))
+        return installer.runners.filter { $0.flavor == .rosetta && !previews.contains($0.build) }
+    }
     /// CrossOver Preview builds with a FEX tool; each also offers a Rosetta tool of the same build.
     private var fexBuilds: [String] {
         Array(Set(installer.runners.filter { $0.flavor == .fex }.map(\.build))).sorted()
