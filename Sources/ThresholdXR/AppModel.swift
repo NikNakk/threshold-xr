@@ -108,6 +108,8 @@ final class AppModel {
         }
     }
     private(set) var recommendedStack: StackReleaseCheck?
+    /// Recent experimental stacks, variants included, while following the experimental channel.
+    private(set) var recentStacks: RecentStacks?
     private(set) var isCheckingRecommendedStack = false
     private(set) var windowsRequirements: WindowsSetupRequirements?
     private(set) var windowsPluginInstalled = false
@@ -140,7 +142,10 @@ final class AppModel {
         isCheckingRecommendedStack = true
         defer { isCheckingRecommendedStack = false }
         var channel: PublishedStack.Channel { followExperimentalStacks ? .experimental : .stable }
-        repeat { recommendedStack = await stackCatalogue.latest(channel) } while recommendedStack?.channel != channel
+        repeat {
+            recommendedStack = await stackCatalogue.latest(channel)
+            recentStacks = channel == .experimental ? await stackCatalogue.recent(.experimental) : nil
+        } while recommendedStack?.channel != channel
     }
 
     func refreshWindowsRequirements() async {

@@ -49,6 +49,41 @@ final class StackReleaseCatalogueTests: XCTestCase {
         XCTAssertFalse(StackReleaseCatalogue.isStackTag("threshold-v1", channel: .stable))
     }
 
+    func testExperimentalVariantsAreRecognisedButNotFollowed() {
+        XCTAssertEqual(StackReleaseCatalogue.variant("stack-experimental-20261209", channel: .experimental), "")
+        XCTAssertEqual(StackReleaseCatalogue.variant("stack-experimental-foveation-20261209", channel: .experimental), "foveation")
+        XCTAssertEqual(StackReleaseCatalogue.variant("stack-experimental-fov2-20261209-2", channel: .experimental), "fov2")
+        XCTAssertFalse(StackReleaseCatalogue.isStackTag("stack-experimental-foveation-20261209", channel: .experimental))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-stable-foveation-20261209", channel: .stable))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-experimental-Foveation-20261209", channel: .experimental))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-experimental-fov_eation-20261209", channel: .experimental))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-experimental-a-b-20261209", channel: .experimental))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-experimental-foveation", channel: .experimental))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-experimental-" + String(repeating: "a", count: 25) + "-20261209",
+                                                    channel: .experimental))
+    }
+
+    func testRecentListsVariantsNewestFirstWhileLatestIgnoresThem() async throws {
+        let plain = try stack("stack-experimental-20261207", channel: "experimental", evidence: nil)
+        let variant = try stack("stack-experimental-foveation-20261209", channel: "experimental", evidence: nil)
+        let broken = try stack("stack-experimental-20261201", channel: "experimental", evidence: nil)
+        let stable = try stack("stack-stable-20261206", channel: "stable")
+        let catalogue = try catalogue([
+            release("stack-experimental-20261207", plain, published: "2026-12-07T10:00:00Z", prerelease: true),
+            release("stack-experimental-foveation-20261209", variant, published: "2026-12-09T10:00:00Z", prerelease: true),
+            release("stack-experimental-20261210", plain, published: "2026-12-10T10:00:00Z", draft: true),
+            release("stack-experimental-20261202", broken, published: "2026-12-02T10:00:00Z", prerelease: true),
+            release("stack-stable-20261206", stable, published: "2026-12-06T10:00:00Z"),
+        ], files: ["stack-experimental-20261207": plain, "stack-experimental-foveation-20261209": variant,
+                   "stack-experimental-20261202": broken, "stack-stable-20261206": stable])
+        let latest = await catalogue.latest(.experimental)
+        XCTAssertEqual(latest.stack?.id, "stack-experimental-20261207")
+        let recent = await catalogue.recent(.experimental)
+        XCTAssertEqual(recent.stacks.map(\.id), ["stack-experimental-foveation-20261209", "stack-experimental-20261207"])
+        XCTAssertEqual(recent.stacks.map(\.variant), ["foveation", nil])
+        XCTAssertNotNil(recent.error, "a release whose stack ID differs from its tag is reported")
+    }
+
     func testFindsNewestStableAndIgnoresDraftsPrereleasesAndOtherChannels() async throws {
         let older = try stack("stack-stable-20261201", channel: "stable")
         let newer = try stack("stack-stable-20261206", channel: "stable")

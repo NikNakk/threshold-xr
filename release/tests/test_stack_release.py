@@ -42,10 +42,20 @@ class StackReleaseTests(unittest.TestCase):
         stack, manifests = fixture()
         stack['channel'] = 'experimental'
         self.assertTrue(prepare.check(stack, manifests))
-        for bad in ['stable-20261206', 'stack-stable-2026126', 'stack-nightly-20261206', 'stack-stable-20261206-x']:
+        for bad in ['stable-20261206', 'stack-stable-2026126', 'stack-nightly-20261206', 'stack-stable-20261206-x',
+                    'stack-stable-foveation-20261206', 'stack-experimental-Foveation-20261206',
+                    'stack-experimental-a-b-20261206']:
             stack, manifests = fixture()
             stack['id'] = bad
             self.assertTrue(prepare.check(stack, manifests), bad)
+
+    def test_experimental_variants(self):
+        stack, manifests = fixture()
+        stack['channel'] = 'experimental'
+        stack['id'] = 'stack-experimental-foveation-20261209'
+        self.assertEqual(prepare.check(stack, manifests), [])
+        stack['id'] = 'stack-experimental-foveation-20261209-2'
+        self.assertEqual(prepare.check(stack, manifests), [])
 
     def test_rejects_changed_or_missing_manifests(self):
         stack, manifests = fixture()

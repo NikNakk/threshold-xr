@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Check a reviewed stack file and stage the assets of its threshold-xr stack release.
 
-The release tag is the stack ID: stack-<channel>-<yyyymmdd>[-n]. Every pinned
+The release tag is the stack ID: stack-<channel>-<yyyymmdd>[-n]. An experimental
+stack may name a variant before the date, stack-experimental-foveation-20261209:
+the app offers variants among recent stacks but never installs one on its own.
+Every pinned
 release manifest is downloaded from its fork and must match the stack's SHA-256.
 Writes threshold-stack.json (the reviewed bytes, unchanged) and VERIFIED.md.
 """
@@ -16,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package import REPOSITORIES, TOKEN  # noqa: E402
 
-TAG = re.compile(r'stack-(stable|experimental)-[0-9]{8}(-[0-9]+)?\Z')
+TAG = re.compile(r'stack-(?:(stable)|(experimental)(?:-[a-z][a-z0-9]{0,23})?)-[0-9]{8}(?:-[0-9]+)?\Z')
 DIGEST = re.compile(r'[0-9a-f]{64}\Z')
 # Components a native launch stack must contain (LaunchStack.resolve).
 NATIVE = {'monado', 'xrizer', 'kosmickrisp'}
@@ -82,8 +85,9 @@ def check(stack, manifests):
     stack_id = stack.get('id', '')
     match = TAG.fullmatch(stack_id)
     if stack.get('schema') != 'threshold-xr/stack-1' or not match:
-        return ['The stack needs schema threshold-xr/stack-1 and an ID of the form stack-<channel>-<yyyymmdd>[-n].']
-    if stack.get('channel') != match.group(1):
+        return ['The stack needs schema threshold-xr/stack-1 and an ID of the form '
+                'stack-<channel>-<yyyymmdd>[-n], or stack-experimental-<variant>-<yyyymmdd>[-n].']
+    if stack.get('channel') != (match.group(1) or match.group(2)):
         problems.append('The channel in the stack does not match its ID.')
     evidence = (stack.get('verified') or {}).get('evidence') or ''
     if stack.get('channel') == 'stable' and not evidence.strip():

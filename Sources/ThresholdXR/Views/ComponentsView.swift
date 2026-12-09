@@ -122,6 +122,9 @@ private struct StackHeader: View {
                 : "No experimental stack has been published yet."
         }
         if stack.id == activeID { return "Up to date with the newest \(channel.rawValue) stack." }
+        if let active = model.recentStacks?.stacks.first(where: { $0.id == activeID }), let variant = active.variant {
+            return "Running the \(variant) variant. \(stack.id) is the newest experimental stack."
+        }
         let windows = stack.stack.windows != nil ? ", including Windows games support" : ""
         return "\(stack.id) is available: \(stack.stack.releases.count) components\(windows)."
     }
@@ -139,6 +142,7 @@ private struct StackHeader: View {
             .fixedSize()
             .help("Stable stacks are tested on a headset. Experimental stacks are built and checked automatically.")
             installButton
+            if channel == .experimental { recentMenu }
             moreMenu
             if model.showDeveloperOptions { developerMenu }
         }
@@ -153,6 +157,40 @@ private struct StackHeader: View {
                 .disabled(busy)
                 .help("Download, verify and activate this stack.")
         }
+    }
+
+    /// Every recent experimental stack, variants such as `foveation` included, to install or go back to.
+    @ViewBuilder private var recentMenu: some View {
+        let recent = model.recentStacks?.stacks ?? []
+        if !recent.isEmpty {
+            Menu {
+                ForEach(recent) { stack in
+                    Button {
+                        confirmInstall = stack
+                    } label: {
+                        if stack.id == activeID { Label(recentTitle(stack), systemImage: "checkmark") }
+                        else { Text(recentTitle(stack)) }
+                    }
+                    .disabled(stack.id == activeID)
+                }
+                if let error = model.recentStacks?.error {
+                    Divider()
+                    Text(error)
+                }
+            } label: {
+                Label("Recent", systemImage: "clock.arrow.circlepath")
+            }
+            .fixedSize()
+            .disabled(busy)
+            .help("Install one of the recent experimental stacks, including variants that are never installed automatically.")
+        }
+    }
+
+    private func recentTitle(_ stack: PublishedStack) -> String {
+        var title = stack.id
+        if let variant = stack.variant { title += " (\(variant))" }
+        if model.installedReleaseStacks.contains(where: { $0.id == stack.id }) { title += ", installed" }
+        return title
     }
 
     private var moreMenu: some View {

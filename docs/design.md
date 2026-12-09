@@ -247,7 +247,9 @@ NotProton into one archive on the threshold-xr repository and rejected it:
 `threshold-xr/stack-1`) already pins each component release by manifest SHA-256. We
 publish those stacks as releases of the threshold-xr repository itself:
 
-- Tag `stack-<channel>-<yyyymmdd>`. The assets are `threshold-stack.json` and a short
+- Tag `stack-<channel>-<yyyymmdd>`. An experimental stack may name a variant before the
+  date (`stack-experimental-foveation-20261209`); the app lists recent experimental stacks,
+  variants included, to choose from, but only follows plain ones. The assets are `threshold-stack.json` and a short
   `VERIFIED.md` recording the hardware evidence (headset, applications, session length).
   The binaries stay on the forks' releases.
 - Two channels, as in §5.5: **stable** (hardware evidence recorded) and **experimental**
