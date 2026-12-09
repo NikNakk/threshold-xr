@@ -56,17 +56,47 @@ struct NotProtonPluginInstallerTests {
         #expect(!FileProbe.exists(home.url.appending(path: support + "/variants/threshold-xr.conf")))
     }
 
+    @Test func servesCrossOverPreviewToolsWhenTheCompositionCarriesArm64Halves() throws {
+        let home = try TemporaryDirectory()
+        try configureNotProton(home)
+        let preview = "27.0.0.41303-fex"
+        try home.write(support + "/tools", """
+            notproton-fex-41303\t\(preview)\tfex\tCrossOver Preview - FEX
+            notproton-fex-rosetta-41303\t\(preview)\trosetta\tCrossOver Preview - Rosetta
+            notproton-26.3\t26.3.0.39832\trosetta\tCrossOver 26.3
+
+            """)
+        for tool in ["notproton-fex-41303", "notproton-fex-rosetta-41303"] {
+            try home.write("Library/Application Support/Steam/compatibilitytools.d/\(tool)/run", "", executable: true)
+        }
+        let installer = NotProtonPluginInstaller(context: home.context())
+        #expect(installer.runners.map(\.flavor) == [.fex, .rosetta, .rosetta])
+
+        // Without a FEX section, only the base build's tool is served.
+        #expect(try installer.install(from: try makeComposition(home)) == ["notproton-26.3"])
+        let composition = try makeComposition(home, fex: preview, folder: "fex composition")
+        #expect(try Set(installer.install(from: composition)) ==
+                ["notproton-26.3", "notproton-fex-41303", "notproton-fex-rosetta-41303"])
+        let plugin = try String(contentsOf: home.url.appending(path: support + "/plugins/threshold-xr.conf"), encoding: .utf8)
+        #expect(plugin.contains("env = MWXR_NATIVE_RUNTIME_JSON_ARM64="))
+
+        let incomplete = try makeComposition(home, fex: preview, folder: "incomplete", omit: "variants/dxmt/aarch64-unix/winemetal.so")
+        #expect(throws: ReleaseError.self) { try installer.install(from: incomplete) }
+    }
+
     func configureNotProton(_ home: TemporaryDirectory, build: String = "26.3.0.39832") throws {
         try home.write(support + "/plugin-host.dylib", "host")
         try home.write(support + "/tools", "notproton-26.3\t\(build)\trosetta\tCrossOver 26.3\n")
         try home.write("Library/Application Support/Steam/compatibilitytools.d/notproton-26.3/run", "", executable: true)
     }
 
-    func makeComposition(_ home: TemporaryDirectory) throws -> URL {
-        let folder = "moved composition"
+    func makeComposition(_ home: TemporaryDirectory, fex: String? = nil, folder: String = "moved composition",
+                         omit: String? = nil) throws -> URL {
         let runtime = try home.write("monado/openxr_monado.json", #"{"runtime":{"library_path":"libmonado.dylib"}}"#)
         try home.write("monado/libmonado.dylib", "")
-        let files = [
+        let arm64Runtime = try home.write("monado-arm64/openxr_monado.json", #"{"runtime":{"library_path":"libmonado.dylib"}}"#)
+        try home.write("monado-arm64/libmonado.dylib", "")
+        let files = (fex == nil ? [] : NotProtonPluginInstaller.fexFiles).filter { $0 != omit } + [
             "variants/bridge/x86_64-unix/wineopenxr.so", "variants/bridge/x86_64-unix/libopenxr_loader.dylib",
             "variants/bridge/x86_64-windows/wineopenxr.dll", "variants/dxmt/x86_64-unix/winemetal.so",
             "variants/dxmt/x86_64-windows/d3d11.dll", "stage/wineopenxr64.json",
@@ -82,7 +112,7 @@ struct NotProtonPluginInstallerTests {
         \(marker)
         [NOTPROTON_THRESHOLD_XR]
         stage = \(old)/stage
-        env = MWXR_NATIVE_RUNTIME_JSON=\(runtime.path)
+        env = MWXR_NATIVE_RUNTIME_JSON=\(runtime.path)\(fex == nil ? "" : "\nenv = MWXR_NATIVE_RUNTIME_JSON_ARM64=" + arm64Runtime.path)
         env = VR_OVERRIDE=Z:\\original\\threshold-xr\\openvr
         companion = \(old)/uevr/inject.exe
         """
@@ -94,10 +124,15 @@ struct NotProtonPluginInstallerTests {
             try home.write(folder + "/" + path, contents)
             hashes[path] = ReleaseRepository.digest(Data(contents.utf8))
         }
-        let manifest: [String: Any] = [
+        var manifest: [String: Any] = [
             "schema": "threshold-xr/notproton-1", "crossover_build": "26.3.0.39832",
             "tools": ["notproton-26.*"], "native_runtime_json": runtime.path, "file_hashes": hashes,
         ]
+        if let fex {
+            manifest["fex"] = ["crossover_build": fex, "tools": ["notproton-fex-41303", "notproton-fex-rosetta-41303"],
+                               "native_runtime_json": arm64Runtime.path]
+            if let omit { hashes[omit] = nil; manifest["file_hashes"] = hashes }
+        }
         let root = home.url.appending(path: folder)
         try JSONSerialization.data(withJSONObject: manifest).write(to: root.appending(path: "threshold-notproton.json"))
         return root

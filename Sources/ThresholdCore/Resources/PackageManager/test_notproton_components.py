@@ -15,14 +15,14 @@ class NotProtonComponentTests(unittest.TestCase):
         self.work = Path(temporary.name).resolve()
         self.root = self.work / 'ComponentVersions'
 
-    def input(self, role):
+    def input(self, role, fex=False):
         folder = self.work / role
-        for relative in composer.LAYOUTS.get(role, ()):
+        for relative in composer.LAYOUTS.get(role, ()) + (composer.FEX_LAYOUTS.get(role, ()) if fex else ()):
             path = folder / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             payload = b'\0' * 64 + b'Wine builtin DLL' if relative.endswith('.dll') else b'fixture'
             path.write_bytes(payload)
-        if role == 'monado':
+        if role in composer.MONADO_ARCHITECTURES:
             runtime = folder / composer.RUNTIME_JSON
             packages.atomic_json(runtime, {'runtime': {'library_path': 'test.dylib'}})
             (runtime.parent / 'test.dylib').write_bytes(b'\0v25.1.0-1-gabcdef1\0')
@@ -49,3 +49,37 @@ class NotProtonComponentTests(unittest.TestCase):
         for path, digest in manifest['file_hashes'].items():
             self.assertEqual(packages.digest_file(folder / path), digest)
         self.assertEqual(composer.compose(self.root, selection, 'test-tool', build, 'v25.1.0-1-gabcdef1', False), result)
+
+    def test_fex_composition_adds_arm64_halves_for_preview_tools(self):
+        build, fex_build, tag = '26.3.0.39832', '27.0.0.41303-fex', 'v25.1.0-1-gabcdef1'
+        tools = ('notproton-fex-41303', 'notproton-fex-rosetta-41303')
+        with patch.object(packages, 'command', return_value=''):
+            plain = {role: composer.register(self.root, role, self.input(role), 'plain', build)['id']
+                     for role in composer.REQUIRED}
+            fex = dict(plain)
+            for role in ('bridge', 'dxmt'):
+                registered = composer.register(self.root, role, self.input(role, fex=True), 'fex', build)
+                self.assertTrue(registered['fex'])
+                fex[role] = registered['id']
+            fex['monado-arm64'] = composer.register(self.root, 'monado-arm64', self.input('monado-arm64'), 'arm64')['id']
+        with self.assertRaisesRegex(ValueError, 'Monado arm64'):
+            composer.compose(self.root, plain, 'notproton-26.3', build, tag, False, fex_build=fex_build, fex_tools=tools)
+        with self.assertRaisesRegex(ValueError, 'no arm64 half'):
+            composer.compose(self.root, {**plain, 'monado-arm64': fex['monado-arm64']}, 'notproton-26.3', build, tag,
+                             False, fex_build=fex_build, fex_tools=tools)
+        with self.assertRaisesRegex(ValueError, 'Monado arm64'):
+            composer.compose(self.root, fex, 'notproton-26.3', build, tag, False)
+        result = composer.compose(self.root, fex, 'notproton-26.3', build, tag, False, fex_build=fex_build, fex_tools=tools)
+        folder = Path(result['path'])
+        manifest = packages.read_json(folder / 'threshold-notproton.json')
+        self.assertEqual(manifest['fex']['crossover_build'], fex_build)
+        self.assertEqual(manifest['fex']['tools'], list(tools))
+        self.assertTrue(Path(manifest['fex']['native_runtime_json']).is_file())
+        self.assertIn(str(self.root / 'packages/monado-arm64'), manifest['fex']['native_runtime_json'])
+        for relative in ('variants/bridge/aarch64-unix/wineopenxr.so', 'variants/bridge/aarch64-unix/libopenxr_loader.dylib',
+                         'variants/bridge/aarch64-windows/wineopenxr.dll', 'variants/dxmt/aarch64-unix/winemetal.so',
+                         'variants/dxmt/aarch64-windows/d3d11.dll'):
+            self.assertIn(relative, manifest['file_hashes'])
+        # The plain composition is unchanged and has no FEX section.
+        self.assertIsNone(packages.read_json(Path(composer.compose(self.root, plain, 'notproton-26.3', build, tag, False)['path'])
+                                             / 'threshold-notproton.json')['fex'])

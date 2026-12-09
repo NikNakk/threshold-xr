@@ -11,6 +11,8 @@ struct NotProtonCompositionView: View {
 
     @State private var versions: [NotProtonComponentStore.Version] = []
     @State private var runnerID = ""
+    /// A CrossOver Preview build whose NotProton tools the composition also serves.
+    @State private var fexBuild = ""
     @State private var selection: [Role: String] = [:]
     @State private var variants = false
     @State private var uevr: URL?
@@ -26,7 +28,20 @@ struct NotProtonCompositionView: View {
         releases = ReleaseInstaller(root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
     }
 
-    private var runner: NotProtonPluginInstaller.Runner? { installer.runners.first { $0.id == runnerID } }
+    private var runner: NotProtonPluginInstaller.Runner? { baseRunners.first { $0.id == runnerID } }
+    /// The base composition serves x86_64 Wine under Rosetta.
+    private var baseRunners: [NotProtonPluginInstaller.Runner] { installer.runners.filter { $0.flavor == .rosetta } }
+    /// CrossOver Preview builds with a FEX tool; each also offers a Rosetta tool of the same build.
+    private var fexBuilds: [String] {
+        Array(Set(installer.runners.filter { $0.flavor == .fex }.map(\.build))).sorted()
+    }
+    private var fexTools: [NotProtonPluginInstaller.Runner] {
+        fexBuild.isEmpty ? [] : installer.runners.filter { $0.build == fexBuild && $0.build != runner?.build }
+    }
+    private var fexReady: Bool {
+        fexBuild.isEmpty || (selection[.monadoArm64] != nil && !fexTools.isEmpty &&
+            [Role.bridge, .dxmt].allSatisfy { role in versions.first { $0.id == selection[role] }?.fex == true })
+    }
     private var monado: NotProtonComponentStore.Version? {
         versions.first { $0.role == .monado && $0.id == selection[.monado] }
     }
@@ -34,7 +49,7 @@ struct NotProtonCompositionView: View {
         runner != nil && Role.allCases.filter(\.required).allSatisfy { selection[$0] != nil } &&
             ((selection[.vulkanWine] == nil) == (selection[.kosmickrisp] == nil)) &&
             (selection[.zink] == nil || selection[.vulkanWine] != nil) &&
-            (selection[.uevr] == nil || uevr != nil)
+            (selection[.uevr] == nil || uevr != nil) && fexReady
     }
 
     var body: some View {
@@ -46,11 +61,23 @@ struct NotProtonCompositionView: View {
             }
             Form {
                 Section("Runner") {
-                    if installer.runners.isEmpty { Text("Set up a NotProton Rosetta tool first.") }
+                    if baseRunners.isEmpty { Text("Set up a NotProton Rosetta tool first.") }
                     Picker("NotProton tool", selection: $runnerID) {
                         Text("Choose a tool").tag("")
-                        ForEach(installer.runners) { tool in
+                        ForEach(baseRunners) { tool in
                             Text("\(tool.id) (\(tool.build))").tag(tool.id)
+                        }
+                    }
+                    if !fexBuilds.isEmpty {
+                        Picker("CrossOver Preview with FEX", selection: $fexBuild) {
+                            Text("Not served").tag("")
+                            ForEach(fexBuilds, id: \.self) { Text($0).tag($0) }
+                        }
+                        .help("Also serve this Preview build's FEX and Rosetta tools. Needs the Monado arm64 client and bridge and DXMT versions with arm64 halves.")
+                        if !fexBuild.isEmpty {
+                            Text(fexReady ? "Also serves \(fexTools.map(\.id).joined(separator: ", "))."
+                                 : "Choose the Monado arm64 client, and bridge and DXMT versions that carry arm64 halves.")
+                                .font(.callout).foregroundStyle(.secondary)
                         }
                     }
                     Toggle("Let the plugin select runner variants", isOn: $variants)
@@ -93,7 +120,7 @@ struct NotProtonCompositionView: View {
         .frame(width: 640, height: 575)
         .interactiveDismissDisabled(building)
         .task {
-            runnerID = installer.runners.first?.id ?? ""
+            runnerID = baseRunners.first?.id ?? ""
             await refresh()
         }
         .onChange(of: runnerID) { _, _ in chooseCompatibleDefaults() }
@@ -116,7 +143,7 @@ struct NotProtonCompositionView: View {
         )) {
             Text(role.required ? "Choose a version" : "None").tag("")
             ForEach(choices(role)) { version in
-                Text("\(version.label) (\(version.id.prefix(8)))").tag(version.id)
+                Text("\(version.label) (\(version.id.prefix(8)))\(version.fex == true ? ", arm64" : "")").tag(version.id)
             }
         }
     }
@@ -135,7 +162,7 @@ struct NotProtonCompositionView: View {
         for role in Role.allCases {
             let applicable = choices(role)
             if let selected = selection[role], applicable.contains(where: { $0.id == selected }) { continue }
-            if role == .monado {
+            if role == .monado || role == .monadoArm64 {
                 let compatible = applicable.filter { $0.buildTag == store.activeMonadoTag }
                 selection[role] = compatible.count == 1 ? compatible.first?.id : nil
             } else {
@@ -148,11 +175,14 @@ struct NotProtonCompositionView: View {
         guard let runner, let tag = monado?.buildTag else { return }
         building = true
         message = nil
-        let selection = selection, variants = variants, uevr = selection[.uevr] == nil ? nil : uevr
+        let fexTools = fexTools, variants = variants, uevr = selection[.uevr] == nil ? nil : uevr
+        // The arm64 client only serves FEX tools.
+        let selection = fexTools.isEmpty ? selection.filter { $0.key != .monadoArm64 } : selection
         Task {
             defer { building = false }
             do {
-                let output = try await store.compose(selection, runner: runner, monadoTag: tag, variants: variants, uevr: uevr)
+                let output = try await store.compose(selection, runner: runner, monadoTag: tag, variants: variants, uevr: uevr,
+                                                     fex: fexTools)
                 built = output
                 if install {
                     let tools = try await Task.detached { [store, installer] in

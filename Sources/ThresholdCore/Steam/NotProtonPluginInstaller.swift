@@ -41,9 +41,22 @@ public struct NotProtonPluginInstaller: Sendable {
         let tools: [String]
         let nativeRuntimeJSON: String
         let fileHashes: [String: String]
+        /// The CrossOver Preview build and tools the composition also serves, with its arm64 halves.
+        let fex: FEX?
+
+        struct FEX: Decodable {
+            let crossoverBuild: String
+            let tools: [String]
+            let nativeRuntimeJSON: String
+            enum CodingKeys: String, CodingKey {
+                case tools
+                case crossoverBuild = "crossover_build"
+                case nativeRuntimeJSON = "native_runtime_json"
+            }
+        }
 
         enum CodingKeys: String, CodingKey {
-            case schema, tools
+            case schema, tools, fex
             case crossoverBuild = "crossover_build"
             case nativeRuntimeJSON = "native_runtime_json"
             case fileHashes = "file_hashes"
@@ -51,18 +64,38 @@ public struct NotProtonPluginInstaller: Sendable {
     }
 
     public struct Runner: Identifiable, Hashable, Sendable {
+        public enum Flavor: String, Sendable {
+            /// x86_64 Wine under Rosetta: CrossOver 26.3, or CrossOver Preview's Rosetta tool.
+            case rosetta
+            /// CrossOver Preview's arm64 Wine, which emulates the game's x86_64 code with FEX.
+            case fex
+        }
         public let id: String
         public let build: String
+        public let flavor: Flavor
+
+        public init(id: String, build: String, flavor: Flavor = .rosetta) {
+            self.id = id
+            self.build = build
+            self.flavor = flavor
+        }
     }
+
+    /// The arm64 halves a composition carries when it also serves FEX runners.
+    static let fexFiles = [
+        "variants/bridge/aarch64-unix/wineopenxr.so", "variants/bridge/aarch64-unix/libopenxr_loader.dylib",
+        "variants/bridge/aarch64-windows/wineopenxr.dll", "variants/dxmt/aarch64-unix/winemetal.so",
+        "variants/dxmt/aarch64-windows/d3d11.dll",
+    ]
 
     public var runners: [Runner] {
         let listing = try? String(contentsOf: support.appending(path: "tools"), encoding: .utf8)
         return (listing ?? "").split(separator: "\n").map { $0.split(separator: "\t") }
             .compactMap { row in
                 guard row.count >= 3, ReleaseRepository.token(String(row[0])),
-                      row[2] == "rosetta",
+                      let flavor = Runner.Flavor(rawValue: String(row[2])),
                       FileProbe.isExecutableFile(steamTools.appending(path: "\(row[0])/run")) else { return nil }
-                return Runner(id: String(row[0]), build: String(row[1]))
+                return Runner(id: String(row[0]), build: String(row[1]), flavor: flavor)
             }
     }
 
@@ -77,10 +110,10 @@ public struct NotProtonPluginInstaller: Sendable {
         let lock = try acquireLock()
         defer { releaseLock(lock) }
         let originals = try descriptorSnapshot()
-        let prepared = try prepare(from: folder, checkRuntimeDescriptor: tag != nil) { library in
+        let prepared = try prepare(from: folder, checkRuntimeDescriptor: tag != nil) { library, arm64 in
             if let tag {
-                try MonadoInstallation.requireBuildTag(tag, binary: library, cpu: CPU_TYPE_X86_64,
-                                                       role: "NotProton x86_64 Monado client")
+                try MonadoInstallation.requireBuildTag(tag, binary: library, cpu: arm64 ? CPU_TYPE_ARM64 : CPU_TYPE_X86_64,
+                                                       role: arm64 ? "NotProton arm64 Monado client" : "NotProton x86_64 Monado client")
             }
         }
         try publish(prepared, originals: originals)
@@ -120,7 +153,9 @@ public struct NotProtonPluginInstaller: Sendable {
         }
     }
 
-    func prepare(from folder: URL, checkRuntimeDescriptor: Bool = false, validateRuntime: (URL) throws -> Void = { _ in }) throws -> PreparedPlugin {
+    /// `validateRuntime` receives each native Monado client library, and whether it is the arm64 one.
+    func prepare(from folder: URL, checkRuntimeDescriptor: Bool = false,
+                 validateRuntime: (URL, Bool) throws -> Void = { _, _ in }) throws -> PreparedPlugin {
         guard isNotProtonConfigured else {
             throw ReleaseError.invalid("Finish setting up NotProton and a Rosetta runner before installing the plugin.")
         }
@@ -135,24 +170,33 @@ public struct NotProtonPluginInstaller: Sendable {
         ]
         guard manifest.schema == "threshold-xr/notproton-1",
               ReleaseRepository.token(manifest.crossoverBuild),
-              required.allSatisfy({ manifest.fileHashes[$0] != nil }) else {
+              manifest.fex.map({ ReleaseRepository.token($0.crossoverBuild) && $0.crossoverBuild != manifest.crossoverBuild }) ?? true,
+              (required + (manifest.fex == nil ? [] : Self.fexFiles)).allSatisfy({ manifest.fileHashes[$0] != nil }) else {
             throw ReleaseError.invalid("Choose a complete Threshold XR NotProton composition.")
         }
-        let tools = runners.filter { runner in
-            runner.build == manifest.crossoverBuild && manifest.tools.contains { scope in
-                scope.hasSuffix("*") ? runner.id.hasPrefix(scope.dropLast()) : runner.id == scope
-            }
-        }.map(\.id)
+        func matching(_ build: String, _ scopes: [String]) -> [String] {
+            runners.filter { runner in
+                runner.build == build && scopes.contains { scope in
+                    scope.hasSuffix("*") ? runner.id.hasPrefix(scope.dropLast()) : runner.id == scope
+                }
+            }.map(\.id)
+        }
+        let tools = matching(manifest.crossoverBuild, manifest.tools) +
+            (manifest.fex.map { matching($0.crossoverBuild, $0.tools) } ?? [])
         guard !tools.isEmpty else {
-            throw ReleaseError.invalid("This plugin needs a matching NotProton Rosetta tool for CrossOver \(manifest.crossoverBuild) (\(manifest.tools.joined(separator: ", "))).")
+            let fex = manifest.fex.map { ", or CrossOver Preview \($0.crossoverBuild) (\($0.tools.joined(separator: ", ")))" } ?? ""
+            throw ReleaseError.invalid("This plugin needs a matching NotProton tool for CrossOver \(manifest.crossoverBuild) (\(manifest.tools.joined(separator: ", ")))\(fex).")
         }
-        guard manifest.nativeRuntimeJSON.hasPrefix("/"),
-              let runtime = OpenXRRuntimeManifest.load(URL(fileURLWithPath: manifest.nativeRuntimeJSON)),
-              let library = runtime.libraryURL, FileProbe.exists(library) else {
-            throw ReleaseError.invalid("The composition’s native OpenXR runtime is missing. Prepare it with your installed x86_64 Monado client.")
+        func runtimeLibrary(_ path: String, _ architecture: String) throws -> URL {
+            guard path.hasPrefix("/"),
+                  let runtime = OpenXRRuntimeManifest.load(URL(fileURLWithPath: path)),
+                  let library = runtime.libraryURL, FileProbe.exists(library) else {
+                throw ReleaseError.invalid("The composition’s native OpenXR runtime is missing. Prepare it with your installed \(architecture) Monado client.")
+            }
+            return library
         }
-
-        try validateRuntime(library)
+        try validateRuntime(try runtimeLibrary(manifest.nativeRuntimeJSON, "x86_64"), false)
+        if let fex = manifest.fex { try validateRuntime(try runtimeLibrary(fex.nativeRuntimeJSON, "arm64"), true) }
         let fm = FileManager.default
 
         let destination = store.appending(path: ReleaseRepository.digest(bytes))
@@ -186,9 +230,13 @@ public struct NotProtonPluginInstaller: Sendable {
             try String(contentsOf: staging.appending(path: "notproton/" + $0), encoding: .utf8)
         }
         if checkRuntimeDescriptor {
-            let key = "env = MWXR_NATIVE_RUNTIME_JSON="
-            let paths = descriptors[1].split(separator: "\n").filter { $0.hasPrefix(key) }
-            guard paths.count == 1, paths.first.map({ String($0.dropFirst(key.count)) }) == manifest.nativeRuntimeJSON else {
+            func selects(_ key: String, _ expected: String?) -> Bool {
+                let paths = descriptors[1].split(separator: "\n").filter { $0.hasPrefix(key) }
+                return expected.map { value in paths.count == 1 && paths.first.map({ String($0.dropFirst(key.count)) }) == value }
+                    ?? paths.isEmpty
+            }
+            guard selects("env = MWXR_NATIVE_RUNTIME_JSON=", manifest.nativeRuntimeJSON),
+                  selects("env = MWXR_NATIVE_RUNTIME_JSON_ARM64=", manifest.fex?.nativeRuntimeJSON) else {
                 throw ReleaseError.invalid("The NotProton descriptor does not select the composition’s native Monado runtime.")
             }
         }

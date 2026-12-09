@@ -212,4 +212,22 @@ final class ReleaseInstallerTests: XCTestCase {
                                        ])
         XCTAssertThrowsError(try release.validate(pin: pin))
     }
+
+    func testDXMTMayAddAnArm64HalfButNothingElse() throws {
+        let pin = ReleaseStack.Pin(component: "dxmt", repository: "NikNakk/dxmt", tag: "threshold-test",
+                                   manifestSHA256: String(repeating: "a", count: 64))
+        func release(_ platforms: [String]) -> ComponentRelease {
+            ComponentRelease(schema: "threshold-xr/release-1", component: "dxmt", version: "test",
+                             repository: pin.repository, commit: String(repeating: "a", count: 40),
+                             built: "2026-12-09T10:00:00Z", workflowRun: "https://github.com/NikNakk/dxmt/actions/runs/1",
+                             provides: [:], artifacts: platforms.map {
+                                .init(name: "dxmt-test-\($0).tar.xz", platform: $0, sha256: String(repeating: "a", count: 64),
+                                      size: 100, role: $0.hasPrefix("windows") ? "wine-dlls" : "wine-unix")
+                             })
+        }
+        XCTAssertNoThrow(try release(["macos-x86_64", "windows-x86_64"]).validate(pin: pin))
+        // The arm64 Unix half FEX runners load is optional.
+        XCTAssertNoThrow(try release(["macos-arm64", "macos-x86_64", "windows-x86_64"]).validate(pin: pin))
+        XCTAssertThrowsError(try release(["macos-arm64", "windows-x86_64"]).validate(pin: pin))
+    }
 }

@@ -125,8 +125,9 @@ public struct StackActivation: Sendable {
         let clientAgent = try clientDefinition(runtime: runtime)
         let descriptors = try plugin.descriptorSnapshot()
         let prepared = try composition.map { composition in
-            try plugin.prepare(from: composition, checkRuntimeDescriptor: true) { library in
-                try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: CPU_TYPE_X86_64, role: "NotProton x86_64 Monado client")
+            try plugin.prepare(from: composition, checkRuntimeDescriptor: true) { library, arm64 in
+                try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: arm64 ? CPU_TYPE_ARM64 : CPU_TYPE_X86_64,
+                                                       role: arm64 ? "NotProton arm64 Monado client" : "NotProton x86_64 Monado client")
             }
         }
         let previousEnvironment = FileProbe.exists(servicePlist) ? try LaunchAgentDefinition.load(from: servicePlist).environment : [:]

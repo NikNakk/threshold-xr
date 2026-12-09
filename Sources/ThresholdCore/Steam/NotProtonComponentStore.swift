@@ -4,6 +4,8 @@ import Foundation
 public struct NotProtonComponentStore: Sendable {
     public enum Role: String, Codable, CaseIterable, Identifiable, Sendable {
         case monado, bridge, dxmt, xrizer
+        /// The Monado client CrossOver Preview's FEX runner loads; its Wine runs as arm64.
+        case monadoArm64 = "monado-arm64"
         case vulkanWine = "vulkan-wine"
         case kosmickrisp, zink
         case uevr = "uevr-injector"
@@ -12,6 +14,7 @@ public struct NotProtonComponentStore: Sendable {
         public var title: String {
             switch self {
             case .monado: "Monado x86_64 Client"
+            case .monadoArm64: "Monado arm64 Client (FEX)"
             case .bridge: "Wine XR Bridge"
             case .dxmt: "DXMT"
             case .xrizer: "Windows xrizer"
@@ -27,6 +30,7 @@ public struct NotProtonComponentStore: Sendable {
         public var releaseComponent: String? {
             switch self {
             case .monado, .dxmt, .xrizer: rawValue
+            case .monadoArm64: "monado"
             case .bridge: "threshold-wine-xr"
             default: nil
             }
@@ -39,8 +43,10 @@ public struct NotProtonComponentStore: Sendable {
         public let label: String
         public let runnerBuild: String?
         public let buildTag: String?
+        /// A bridge or DXMT version that carries the arm64 halves FEX runners load.
+        public let fex: Bool?
         enum CodingKeys: String, CodingKey {
-            case role, id, label
+            case role, id, label, fex
             case runnerBuild = "runner_build"
             case buildTag = "build_tag"
         }
@@ -76,9 +82,16 @@ public struct NotProtonComponentStore: Sendable {
         return try JSONDecoder().decode(Version.self, from: await run(args))
     }
 
+    /// `fex` names the NotProton tools of one CrossOver Preview build to serve as well, all with that build.
     public func compose(_ selection: [Role: String], runner: NotProtonPluginInstaller.Runner, monadoTag: String,
-                        variants: Bool, uevr: URL?) async throws -> URL {
+                        variants: Bool, uevr: URL?, fex: [NotProtonPluginInstaller.Runner] = []) async throws -> URL {
         var args = ["compose", "--tool", runner.id, "--runner-build", runner.build, "--monado-tag", monadoTag]
+        if let build = fex.first?.build {
+            guard fex.allSatisfy({ $0.build == build }) else {
+                throw ReleaseError.invalid("Choose NotProton tools of one CrossOver Preview build.")
+            }
+            args += ["--fex-build", build] + fex.flatMap { ["--fex-tool", $0.id] }
+        }
         for role in Role.allCases {
             if let id = selection[role] { args += ["--component", "\(role.rawValue)=\(id)"] }
         }

@@ -14,10 +14,19 @@ import prepare_notproton as plugin
 
 REQUIRED = ('monado', 'bridge', 'dxmt', 'xrizer')
 RUNNER_BOUND = ('bridge', 'dxmt', 'vulkan-wine')
-OPTIONAL = ('vulkan-wine', 'kosmickrisp', 'zink', 'uevr-injector')
+# monado-arm64 is the Monado client CrossOver Preview's FEX runner loads (Wine runs as arm64).
+OPTIONAL = ('monado-arm64', 'vulkan-wine', 'kosmickrisp', 'zink', 'uevr-injector')
 ROLES = REQUIRED + OPTIONAL
 RUNTIME_JSON = 'share/openxr/1/openxr_monado.json'
-RELEASE_COMPONENTS = {'monado': 'monado', 'bridge': 'threshold-wine-xr', 'dxmt': 'dxmt', 'xrizer': 'xrizer'}
+RELEASE_COMPONENTS = {'monado': 'monado', 'monado-arm64': 'monado', 'bridge': 'threshold-wine-xr', 'dxmt': 'dxmt',
+                      'xrizer': 'xrizer'}
+MONADO_ARCHITECTURES = {'monado': ('macos-x86_64', 'x86_64'), 'monado-arm64': ('macos-arm64', 'arm64')}
+# The arm64 native halves FEX runners load, present in a bridge or DXMT release that has a
+# macos-arm64 platform. FEX emulates the x86_64 PE halves, so there are no arm64 Windows files.
+FEX_LAYOUTS = {
+    'bridge': ('macos-arm64/aarch64-unix/wineopenxr.so', 'macos-arm64/lib/libopenxr_loader.dylib'),
+    'dxmt': ('macos-arm64/aarch64-unix/winemetal.so',),
+}
 LAYOUTS = {
     'bridge': ('macos-x86_64/x86_64-unix/wineopenxr.so',
                'macos-x86_64/lib/libopenxr_loader.dylib',
@@ -67,8 +76,8 @@ def register(root, role, source, label, build=None, release_pin=None):
             raise ValueError('The installed release manifest changed.')
         label = release['version']
         origin = {'kind': 'release', 'manifest_sha256': release_pin, 'commit': release['commit']}
-        if role == 'monado':
-            source /= 'macos-x86_64'
+        if role in MONADO_ARCHITECTURES:
+            source /= MONADO_ARCHITECTURES[role][0]
         elif role == 'xrizer':
             source /= 'windows-x86_64'
     else:
@@ -80,11 +89,14 @@ def register(root, role, source, label, build=None, release_pin=None):
     if role in RUNNER_BOUND:
         provides['runner_build'] = build
     files = {part: require_file(source / part) for part in LAYOUTS.get(role, ())}
+    if role in FEX_LAYOUTS and (source / FEX_LAYOUTS[role][0]).is_file():
+        files.update({part: require_file(source / part) for part in FEX_LAYOUTS[role]})
+        provides['fex'] = True
     generated = {}
-    if role == 'monado':
+    if role in MONADO_ARCHITECTURES:
         details, library = resolve_manifest(source / RUNTIME_JSON, 'runtime', 'library_path')
         if sys.platform == 'darwin':
-            packages.command('lipo', '-verify_arch', 'x86_64', str(library))
+            packages.command('lipo', '-verify_arch', MONADO_ARCHITECTURES[role][1], str(library))
         tag = packages.embedded_tag(library)
         if not tag:
             raise ValueError('The Monado runtime library does not embed a build tag.')
@@ -115,21 +127,26 @@ def register(root, role, source, label, build=None, release_pin=None):
         # Wine modules must resolve core Wine libraries from the target runner.
         # Freeze only DXMT's private dylibs here and leave those runner links alone.
         if role == 'dxmt':
-            entry = 'macos-x86_64/x86_64-unix/winemetal.so'
-            original = Path(files[entry])
-            module = Path(tmp) / original.name
-            shutil.copyfile(original, module)
-            libraries = plugin.bundle_private_libraries(module, original)
-            if plugin.has_foveation(module) and not any(name.startswith('libthreshold_foveation') for name in libraries):
-                raise ValueError('The foveation DXMT component is missing libthreshold_foveation.')
-            provides['input_sha256'] = packages.digest_file(original)
-            files[entry] = str(module)
-            for name in libraries:
-                files[str(Path(entry).parent / name)] = str(Path(tmp) / name)
+            for entry in ('macos-x86_64/x86_64-unix/winemetal.so', 'macos-arm64/aarch64-unix/winemetal.so'):
+                if entry not in files:
+                    continue
+                original = Path(files[entry])
+                module = Path(tmp) / Path(entry).parent.name / original.name
+                module.parent.mkdir()
+                shutil.copyfile(original, module)
+                libraries = plugin.bundle_private_libraries(module, original.parent)
+                if plugin.has_foveation(module) and not any(name.startswith('libthreshold_foveation') for name in libraries):
+                    raise ValueError('The foveation DXMT component is missing libthreshold_foveation.')
+                if entry.startswith('macos-x86_64/'):
+                    provides['input_sha256'] = packages.digest_file(original)
+                files[entry] = str(module)
+                for name in libraries:
+                    files[str(Path(entry).parent / name)] = str(module.parent / name)
         spec = {'name': role, 'files': files, 'generated_json': generated, 'provides': provides}
-        portable = role in ('monado', 'kosmickrisp')
+        portable = role in ('monado', 'monado-arm64', 'kosmickrisp')
+        architecture = 'arm64' if role == 'monado-arm64' else 'x86_64'
         ref = packages.snapshot_package(root, spec, relocate_macho=portable,
-                                        architecture='x86_64' if portable else None)
+                                        architecture=architecture if portable else None)
         return {'role': role, **ref, **provides}
 
 
@@ -144,9 +161,17 @@ def list_versions(root):
     return versions
 
 
-def compose(root, selection, tool, build, tag, variants, uevr_dir=None):
+def compose(root, selection, tool, build, tag, variants, uevr_dir=None, fex_build=None, fex_tools=()):
     if set(selection) - set(ROLES) or any(role not in selection for role in REQUIRED):
         raise ValueError('Select Monado, the Wine XR bridge, DXMT and xrizer.')
+    fex_tools = tuple(fex_tools)
+    if (fex_build is None) != (not fex_tools):
+        raise ValueError('Name both the FEX runner build and its NotProton tools.')
+    if fex_build is not None and (not plugin.BUILD_ID.fullmatch(fex_build) or
+                                  not all(packages.TOKEN.fullmatch(name) for name in fex_tools)):
+        raise ValueError('Invalid FEX runner.')
+    if ('monado-arm64' in selection) != (fex_build is not None):
+        raise ValueError('CrossOver Preview with FEX needs the Monado arm64 client, and only it uses one.')
     if ('vulkan-wine' in selection) != ('kosmickrisp' in selection):
         raise ValueError('Select both Vulkan Wine and KosmicKrisp to add Vulkan.')
     if 'zink' in selection and 'vulkan-wine' not in selection:
@@ -163,10 +188,13 @@ def compose(root, selection, tool, build, tag, variants, uevr_dir=None):
             payload, provides, ref = resolve_version(root, role, identity)
             if role in RUNNER_BOUND and provides['runner_build'] != build:
                 raise ValueError(f'{role} was built for CrossOver {provides["runner_build"]}, not {build}.')
-            if role == 'monado' and provides['build_tag'] != tag:
+            if role in MONADO_ARCHITECTURES and provides['build_tag'] != tag:
                 raise ValueError(f'The Windows Monado client is {provides["build_tag"]}; selected service is {tag}.')
+            if fex_build is not None and role in FEX_LAYOUTS and not provides.get('fex'):
+                raise ValueError(f'This {role} version has no arm64 half for CrossOver Preview with FEX.')
             paths[role], versions[role] = payload, ref
         inputs = {'components': versions, 'tool': tool, 'build': build, 'tag': tag, 'variants': variants,
+                  **({'fex_build': fex_build, 'fex_tools': list(fex_tools)} if fex_build else {}),
                   'uevr_dir': str(uevr_dir) if uevr_dir else None,
                   'preparer': packages.digest_file(Path(plugin.__file__)),
                   'composer': packages.digest_file(Path(__file__))}
@@ -179,6 +207,10 @@ def compose(root, selection, tool, build, tag, variants, uevr_dir=None):
                          'threshold-wine-xr/windows-x86_64': str(paths['bridge'] / 'windows-x86_64')}
             if (paths['dxmt'] / 'windows-i386').is_dir():
                 artifacts['dxmt/windows-i386'] = str(paths['dxmt'] / 'windows-i386')
+            if fex_build is not None:
+                artifacts.update({'monado/macos-arm64': str(paths['monado-arm64']),
+                                  'dxmt/macos-arm64': str(paths['dxmt'] / 'macos-arm64'),
+                                  'threshold-wine-xr/macos-arm64': str(paths['bridge'] / 'macos-arm64')})
             with tempfile.TemporaryDirectory(prefix='txr-notproton-') as temporary:
                 stack = Path(temporary) / 'stack.json'
                 packages.atomic_json(stack, {'schema': 'threshold-xr/launch-stack-1', 'id': identity,
@@ -188,7 +220,9 @@ def compose(root, selection, tool, build, tag, variants, uevr_dir=None):
                                output, build=build, tools=(tool,), variants_field=variants,
                                vulkan_wine=paths.get('vulkan-wine'), kosmickrisp=paths.get('kosmickrisp'),
                                zink=paths.get('zink'), uevr_injector=paths.get('uevr-injector'),
-                               uevr_dir=uevr_dir, component_versions=versions)
+                               uevr_dir=uevr_dir, component_versions=versions,
+                               fex=fex_build is not None, fex_build=fex_build or plugin.DEFAULT_FEX_BUILD,
+                               fex_tools=fex_tools or plugin.DEFAULT_FEX_TOOLS)
         return {'path': str(output), 'id': identity}
 
 
@@ -210,6 +244,8 @@ def main():
     make.add_argument('--monado-tag', required=True)
     make.add_argument('--variants', action='store_true')
     make.add_argument('--uevr-dir', type=Path)
+    make.add_argument('--fex-build')
+    make.add_argument('--fex-tool', action='append', default=[])
     args = parser.parse_args()
     root = args.root.expanduser().resolve()
     try:
@@ -221,7 +257,8 @@ def main():
             selection = dict(item.split('=', 1) for item in args.component)
             if len(selection) != len(args.component):
                 raise ValueError('Choose one version per component.')
-            result = compose(root, selection, args.tool, args.runner_build, args.monado_tag, args.variants, args.uevr_dir)
+            result = compose(root, selection, args.tool, args.runner_build, args.monado_tag, args.variants, args.uevr_dir,
+                             args.fex_build, args.fex_tool)
         print(json.dumps(result))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(str(error), file=sys.stderr)

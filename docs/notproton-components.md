@@ -8,6 +8,19 @@ registered Monado service. **Build** also supports a client intended for another
 stack. To switch the service and plugin together, choose that composition in
 **Components → More → Roll Back or Switch Stack…**.
 
+### CrossOver Preview with FEX
+
+CrossOver Preview offers one runner as two NotProton tools: a FEX tool, where Wine
+runs as arm64 and emulates the game's x86_64 code, and a Rosetta tool for the same
+build. With such a Preview set up, choose it under **CrossOver Preview with FEX**
+as well as the base Rosetta tool. The composition then serves both Preview tools.
+It needs the **Monado arm64 Client (FEX)**, registered from the Monado release's
+`macos-arm64` platform, plus bridge and DXMT versions that carry arm64 halves.
+The pickers mark those versions "arm64". Bridge and DXMT releases include them
+when they provide a `macos-arm64` platform. FEX emulates the x86_64 Windows DLLs,
+so these releases contain only the arm64 Unix side.
+**Build and Install** also checks the arm64 client against the Monado service.
+
 Register the bridge, DXMT, Monado and xrizer from releases already installed in
 TXR. For a development build, register the folder as an external version and
 give it a name that identifies the build. Registration takes a snapshot. Register
@@ -16,8 +29,9 @@ a new version after rebuilding, then compose again with that version.
 | Component | Selected external folder contains |
 | --- | --- |
 | Monado | `share/openxr/1/openxr_monado.json` pointing to the x86_64 client library |
-| Wine XR bridge | `macos-x86_64/x86_64-unix/wineopenxr.so`, `macos-x86_64/lib/libopenxr_loader.dylib`, `windows-x86_64/x86_64-windows/wineopenxr.dll`, `windows-x86_64/openxr_loader.dll` |
-| DXMT | `macos-x86_64/x86_64-unix/winemetal.so` and `windows-x86_64/x86_64-windows` with the four DXMT DLLs. Include the foveation library alongside `winemetal.so` or on its build rpath when required. Optional i386 DLLs live under `windows-i386/i386-windows`. |
+| Monado arm64 client (FEX) | `share/openxr/1/openxr_monado.json` pointing to the arm64 client library |
+| Wine XR bridge | `macos-x86_64/x86_64-unix/wineopenxr.so`, `macos-x86_64/lib/libopenxr_loader.dylib`, `windows-x86_64/x86_64-windows/wineopenxr.dll`, `windows-x86_64/openxr_loader.dll`. For FEX, also `macos-arm64/aarch64-unix/wineopenxr.so` and `macos-arm64/lib/libopenxr_loader.dylib` |
+| DXMT | `macos-x86_64/x86_64-unix/winemetal.so` and `windows-x86_64/x86_64-windows` with the four DXMT DLLs. Include the foveation library alongside `winemetal.so` or on its build rpath when required. Optional i386 DLLs live under `windows-i386/i386-windows`. For FEX, also `macos-arm64/aarch64-unix/winemetal.so`. |
 | xrizer | `bin/vrclient_x64.dll` |
 | Vulkan Wine | `x86_64-unix` with `win32u.so`, `winemac.so`, `opengl32.so` and `winevulkan.so`, plus `winevulkan.dll` in both Windows architecture folders |
 | KosmicKrisp | `icd/kosmickrisp_x86_64.json` and `lib/libvulkan.1.dylib` |

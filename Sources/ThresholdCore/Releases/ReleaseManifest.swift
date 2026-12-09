@@ -184,7 +184,11 @@ public struct ComponentRelease: Codable, Sendable {
             "macos-wine-xr": ["macos-arm64", "windows-x86_64"],
             "threshold-wine-xr": ["macos-x86_64", "windows-x86_64"],
         ]
-        guard requiredPlatforms[component] == Set(artifacts.map(\.platform)) else {
+        // The arm64 Unix halves CrossOver Preview's FEX runner loads. Older releases have none.
+        let optionalPlatforms: [String: Set<String>] = ["dxmt": ["macos-arm64"], "threshold-wine-xr": ["macos-arm64"]]
+        let platforms = Set(artifacts.map(\.platform))
+        guard let required = requiredPlatforms[component], required.isSubset(of: platforms),
+              platforms.isSubset(of: required.union(optionalPlatforms[component] ?? [])) else {
             throw ReleaseError.invalid("The release is missing required platforms for \(component).")
         }
         if component == "threshold-runtime" {
