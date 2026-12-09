@@ -17,7 +17,7 @@
   },
   "kosmickrisp": {
     "repository": "NikNakk/mesa",
-    "base": "integration/kk-implicit-runtime-profiles",
+    "base": "integration/foveation-20261209",
     "artifacts": [
       {
         "platform": "macos-arm64",
@@ -28,7 +28,7 @@
   },
   "xrizer": {
     "repository": "NikNakk/xrizer",
-    "base": "macos-native",
+    "base": "macos-native-compositor-013",
     "artifacts": [
       {
         "platform": "macos-arm64",

@@ -18,8 +18,8 @@
     {
       "component": "kosmickrisp",
       "repository": "NikNakk/mesa",
-      "tag": "threshold-ci-87bc579c7648",
-      "manifest_sha256": "750c0ff08de6d9851181358dc036a9b4e416f29e74137a54c94322c77faea057"
+      "tag": "threshold-ci-b7a7b6149c05",
+      "manifest_sha256": "7d45764c865b647aeb437e7c7e61148d68b50260e7f88de0947973fcadaea428"
     },
     {
       "component": "monado",
@@ -42,8 +42,8 @@
     {
       "component": "xrizer",
       "repository": "NikNakk/xrizer",
-      "tag": "threshold-ci-ea9e60b183c9",
-      "manifest_sha256": "ef44a1bc4e089175fcbc0f463854725514f93fe60f0bd1c3f400ab575b268764"
+      "tag": "threshold-ci-a12638d85702",
+      "manifest_sha256": "48cd437e46a380cc674cfc98ff5224d969681f2eb295c65af92993b2c177f06d"
     }
   ],
   "windows": {

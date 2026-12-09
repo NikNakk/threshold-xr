@@ -19,10 +19,10 @@
   },
   "kosmickrisp": {
     "repository": "NikNakk/mesa",
-    "base": "integration/kk-implicit-runtime-profiles",
-    "base_commit": "4ea862540cd3ff52db9c038e7745b70964e8c71f",
+    "base": "integration/foveation-20261209",
+    "base_commit": "7e4024e8a4ffde18309f1d012a1f33a9b96efaa1",
     "branch": "codex/threshold-releases",
-    "commit": "87bc579c764832ad6f6551716ff2dc68ee320688",
+    "commit": "b7a7b6149c05ae213371feabb55452a1f34a134d",
     "url": "https://github.com/NikNakk/mesa/tree/codex/threshold-releases",
     "dispatch": {
       "version": "preview-20261116-gf89c24a",
@@ -42,19 +42,12 @@
   },
   "xrizer": {
     "repository": "NikNakk/xrizer",
-    "base": "macos-native",
-    "base_commit": "4e58bd3422408e11ebb791de0161650f99939545",
+    "base": "macos-native-compositor-013",
+    "base_commit": "79aa11081275a378087e9a00c700e4f4b80cb600",
     "branch": "codex/threshold-releases",
-    "commit": "ea9e60b183c966abffe349efa8dcd3e326799491",
+    "commit": "a12638d85702e91416f2da5be847870ff4549353",
     "url": "https://github.com/NikNakk/xrizer/tree/codex/threshold-releases",
     "previous_ci": {
-      "id": 43942019767,
-      "status": "queued",
-      "conclusion": null,
-      "html_url": "https://github.com/NikNakk/xrizer/actions/runs/43942019767",
-      "event": "push"
-    },
-    "ci": {
       "html_url": "https://github.com/NikNakk/xrizer/actions/runs/44175064883",
       "status": "completed",
       "conclusion": "success",
