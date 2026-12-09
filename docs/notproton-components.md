@@ -21,6 +21,11 @@ when they provide a `macos-arm64` platform. FEX emulates the x86_64 Windows DLLs
 so these releases contain only the arm64 Unix side.
 **Build and Install** also checks the arm64 client against the Monado service.
 
+When the composer opens, it registers the active stack's Monado clients, bridge,
+DXMT and xrizer for the chosen tool's CrossOver build, and selects them. Registering
+the same release again reuses the earlier version. **Register Version…** lists
+installed releases with the stacks that pin them, the active stack's first.
+
 Register the bridge, DXMT, Monado and xrizer from releases already installed in
 TXR. For a development build, register the folder as an external version and
 give it a name that identifies the build. Registration takes a snapshot. Register

@@ -5,6 +5,7 @@ struct NotProtonCompositionView: View {
     private typealias Role = NotProtonComponentStore.Role
 
     @Environment(\.dismiss) private var dismiss
+    private let context: DiscoveryContext
     private let store: NotProtonComponentStore
     private let installer: NotProtonPluginInstaller
     private let releases: ReleaseInstaller
@@ -23,6 +24,7 @@ struct NotProtonCompositionView: View {
     @State private var failed = false
 
     init(context: DiscoveryContext) {
+        self.context = context
         store = NotProtonComponentStore(context: context)
         installer = NotProtonPluginInstaller(context: context)
         releases = ReleaseInstaller(root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
@@ -126,10 +128,14 @@ struct NotProtonCompositionView: View {
         .task {
             runnerID = baseRunners.first?.id ?? ""
             await refresh()
+            await useActiveStack()
         }
-        .onChange(of: runnerID) { _, _ in chooseCompatibleDefaults() }
+        .onChange(of: runnerID) { _, _ in
+            chooseCompatibleDefaults()
+            Task { await useActiveStack() }
+        }
         .sheet(isPresented: $showRegistration) {
-            NotProtonRegistrationView(store: store, releases: releases, defaultBuild: runner?.build) { version in
+            NotProtonRegistrationView(store: store, releases: releases, context: context, defaultBuild: runner?.build) { version in
                 await refresh()
                 if choices(version.role).contains(where: { $0.id == version.id }) { selection[version.role] = version.id }
             }
@@ -158,6 +164,29 @@ struct NotProtonCompositionView: View {
             chooseCompatibleDefaults()
         } catch {
             message = error.localizedDescription
+            failed = true
+        }
+    }
+
+    /// Registers the active stack's releases for the chosen tool's build, reusing earlier
+    /// registrations, and selects them. Other roles keep their choices.
+    private func useActiveStack() async {
+        guard let runner, !building,
+              let active = (try? StackActivation(context: context).status())?.active?.stackID,
+              let stack = await releases.installedStacks().first(where: { $0.id == active }) else { return }
+        let pinned = NotProtonComponentStore.releases(of: stack.stack, installed: await releases.installedComponents())
+        guard !pinned.isEmpty else { return }
+        building = true
+        message = "Registering the component versions from \(stack.id)…"
+        failed = false
+        defer { building = false }
+        do {
+            let registered = try await store.register(pinned, runnerBuild: runner.build)
+            versions = try await store.versions()
+            for (role, version) in registered { selection[role] = version.id }
+            message = "Selected the component versions from the active stack, \(stack.id)."
+        } catch {
+            message = "Could not register the versions from \(stack.id): \(error.localizedDescription)"
             failed = true
         }
     }
@@ -213,11 +242,15 @@ private struct NotProtonRegistrationView: View {
     @Environment(\.dismiss) private var dismiss
     let store: NotProtonComponentStore
     let releases: ReleaseInstaller
+    let context: DiscoveryContext
     let defaultBuild: String?
     let registered: (NotProtonComponentStore.Version) async -> Void
 
     @State private var role: Role = .monado
     @State private var installed: [InstalledComponentRelease] = []
+    /// The installed stacks pinning each release, by manifest hash, and the active stack.
+    @State private var stacks: [String: [String]] = [:]
+    @State private var activeStack: String?
     @State private var releaseID = ""
     @State private var directory: URL?
     @State private var label = ""
@@ -225,8 +258,28 @@ private struct NotProtonRegistrationView: View {
     @State private var isRegistering = false
     @State private var error: String?
 
+    /// The active stack's release first, then newest first.
     private var matchingReleases: [InstalledComponentRelease] {
-        installed.filter { $0.release.component == role.releaseComponent }
+        installed.filter { $0.release.component == role.releaseComponent }.sorted { a, b in
+            let (activeA, activeB) = (isActive(a), isActive(b))
+            return activeA != activeB ? activeA : a.release.built > b.release.built
+        }
+    }
+
+    private func isActive(_ release: InstalledComponentRelease) -> Bool {
+        activeStack.map { stacks[release.manifestSHA256, default: []].contains($0) } ?? false
+    }
+
+    private func sourceTitle(_ release: InstalledComponentRelease) -> String {
+        let pinning = stacks[release.manifestSHA256, default: []]
+        let date = release.release.built.prefix(10)
+        guard !pinning.isEmpty else { return "\(release.release.version), built \(date), in no installed stack" }
+        let names = pinning.map { $0 == activeStack ? "\($0) (active)" : $0 }
+        return "\(release.release.version), built \(date), in \(names.joined(separator: ", "))"
+    }
+
+    private func chooseActiveRelease() {
+        releaseID = matchingReleases.first(where: isActive)?.manifestSHA256 ?? ""
     }
     private var installedRelease: InstalledComponentRelease? {
         matchingReleases.first { $0.manifestSHA256 == releaseID }
@@ -243,7 +296,7 @@ private struct NotProtonRegistrationView: View {
                     Picker("Source", selection: $releaseID) {
                         Text("External folder").tag("")
                         ForEach(matchingReleases, id: \.manifestSHA256) { release in
-                            Text(release.release.version).tag(release.manifestSHA256)
+                            Text(sourceTitle(release)).tag(release.manifestSHA256)
                         }
                     }
                 }
@@ -271,14 +324,19 @@ private struct NotProtonRegistrationView: View {
             .disabled(isRegistering)
         }
         .padding(20)
-        .frame(width: 510)
+        .frame(width: 640)
         .interactiveDismissDisabled(isRegistering)
         .task {
             build = defaultBuild ?? ""
             installed = await releases.installedComponents()
+            for stack in await releases.installedStacks() {
+                for pin in stack.stack.releases { stacks[pin.manifestSHA256, default: []].append(stack.id) }
+            }
+            activeStack = (try? StackActivation(context: context).status())?.active?.stackID
+            chooseActiveRelease()
         }
         .onChange(of: role) { _, _ in
-            releaseID = ""
+            chooseActiveRelease()
             directory = nil
             label = ""
             error = nil

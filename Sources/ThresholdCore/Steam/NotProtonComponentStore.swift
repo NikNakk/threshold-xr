@@ -45,8 +45,16 @@ public struct NotProtonComponentStore: Sendable {
         public let buildTag: String?
         /// A bridge or DXMT version that carries the arm64 halves FEX runners load.
         public let fex: Bool?
+        let origin: Origin?
+        /// The installed release manifest it was registered from, if any.
+        public var releaseManifestSHA256: String? { origin?.manifestSHA256 }
+
+        struct Origin: Decodable, Sendable {
+            let manifestSHA256: String?
+            enum CodingKeys: String, CodingKey { case manifestSHA256 = "manifest_sha256" }
+        }
         enum CodingKeys: String, CodingKey {
-            case role, id, label, fex
+            case role, id, label, fex, origin
             case runnerBuild = "runner_build"
             case buildTag = "build_tag"
         }
@@ -83,6 +91,45 @@ public struct NotProtonComponentStore: Sendable {
     }
 
     /// `fex` names the NotProton tools of one CrossOver Preview build to serve as well, all with that build.
+    /// The installed releases `stack` pins, by the role each fills in a composition.
+    public static func releases(of stack: ReleaseStack, installed: [InstalledComponentRelease])
+        -> [(role: Role, release: InstalledComponentRelease)] {
+        let pins = Set(stack.releases.map(\.manifestSHA256))
+        return Role.allCases.compactMap { role in
+            guard let component = role.releaseComponent,
+                  let release = installed.first(where: { $0.release.component == component && pins.contains($0.manifestSHA256) })
+            else { return nil }
+            let platforms = Set(release.release.artifacts.map(\.platform))
+            switch role {
+            case .monado: guard platforms.contains("macos-x86_64") else { return nil }
+            case .monadoArm64: guard platforms.contains("macos-arm64") else { return nil }
+            case .xrizer: guard platforms.contains("windows-x86_64") else { return nil }
+            default: break
+            }
+            return (role, release)
+        }
+    }
+
+    /// Registers each release for `runnerBuild`, reusing a version already registered from
+    /// the same release and build. Returns the version for each role.
+    public func register(_ releases: [(role: Role, release: InstalledComponentRelease)],
+                         runnerBuild: String) async throws -> [Role: Version] {
+        let existing = try await versions()
+        var registered: [Role: Version] = [:]
+        for (role, release) in releases {
+            if let version = existing.first(where: {
+                $0.role == role && $0.releaseManifestSHA256 == release.manifestSHA256 &&
+                    (!role.runnerBound || $0.runnerBuild == runnerBuild)
+            }) {
+                registered[role] = version
+            } else {
+                registered[role] = try await register(role, directory: release.directory, label: release.release.version,
+                                                      runnerBuild: role.runnerBound ? runnerBuild : nil, release: release)
+            }
+        }
+        return registered
+    }
+
     public func compose(_ selection: [Role: String], runner: NotProtonPluginInstaller.Runner, monadoTag: String,
                         variants: Bool, uevr: URL?, fex: [NotProtonPluginInstaller.Runner] = []) async throws -> URL {
         var args = ["compose", "--tool", runner.id, "--runner-build", runner.build, "--monado-tag", monadoTag]
