@@ -46,6 +46,12 @@ a new version after rebuilding, then compose again with that version.
 | UEVR injector | `mwxr-uevr-inject.exe` and `mwxr-uevr-exit-guard.dll`. Set the UEVR release folder in the composer. |
 
 Register Vulkan Wine and KosmicKrisp together for Vulkan. Zink also needs both.
+
+Zink comes from a KosmicKrisp release's `windows-x86_64` half (`opengl/`), built from
+the same Mesa source as the driver. The UEVR injector comes from a bridge release's
+`windows-x86_64` half (`uevr/`). The composer registers both from the active stack
+when its releases carry them, but selects them only for a role you had already
+chosen, since Zink needs Vulkan Wine and UEVR needs its release folder.
 Enable plugin variant selection and UEVR only on NotProton builds with the
 corresponding support.
 

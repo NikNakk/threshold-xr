@@ -19,7 +19,9 @@ OPTIONAL = ('monado-arm64', 'vulkan-wine', 'kosmickrisp', 'zink', 'uevr-injector
 ROLES = REQUIRED + OPTIONAL
 RUNTIME_JSON = 'share/openxr/1/openxr_monado.json'
 RELEASE_COMPONENTS = {'monado': 'monado', 'monado-arm64': 'monado', 'bridge': 'threshold-wine-xr', 'dxmt': 'dxmt',
-                      'xrizer': 'xrizer'}
+                      'xrizer': 'xrizer', 'zink': 'kosmickrisp', 'uevr-injector': 'threshold-wine-xr'}
+# Where a role's files sit in an installed release, when not at its root.
+RELEASE_FOLDERS = {'xrizer': 'windows-x86_64', 'zink': 'windows-x86_64/opengl', 'uevr-injector': 'windows-x86_64/uevr'}
 MONADO_ARCHITECTURES = {'monado': ('macos-x86_64', 'x86_64'), 'monado-arm64': ('macos-arm64', 'arm64')}
 # The arm64 native halves FEX runners load, present in a bridge or DXMT release that has a
 # macos-arm64 platform. FEX emulates the x86_64 PE halves, so there are no arm64 Windows files.
@@ -78,8 +80,8 @@ def register(root, role, source, label, build=None, release_pin=None):
         origin = {'kind': 'release', 'manifest_sha256': release_pin, 'commit': release['commit']}
         if role in MONADO_ARCHITECTURES:
             source /= MONADO_ARCHITECTURES[role][0]
-        elif role == 'xrizer':
-            source /= 'windows-x86_64'
+        elif role in RELEASE_FOLDERS:
+            source /= RELEASE_FOLDERS[role]
     else:
         origin = {'kind': 'external', 'directory': str(source)}
     label = label.strip()

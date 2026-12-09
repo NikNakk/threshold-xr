@@ -28,6 +28,18 @@ class NotProtonComponentTests(unittest.TestCase):
             (runtime.parent / 'test.dylib').write_bytes(b'\0v25.1.0-1-gabcdef1\0')
         return folder
 
+    def test_zink_and_uevr_register_from_their_release_halves(self):
+        for role, component in (('zink', 'kosmickrisp'), ('uevr-injector', 'threshold-wine-xr')):
+            release = self.work / 'releases' / component
+            files = self.input(role)
+            folder = release / composer.RELEASE_FOLDERS[role]
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            files.rename(folder)
+            manifest = release / 'threshold-release.json'
+            packages.atomic_json(manifest, {'component': component, 'version': 'ci-123', 'commit': 'a' * 40})
+            version = composer.register(self.root, role, release, '', release_pin=packages.digest_file(manifest))
+            self.assertEqual((version['label'], version['origin']['kind']), ('ci-123', 'release'))
+
     def test_composition_uses_frozen_inputs_and_checks_runner_identity(self):
         build = '26.3.0.39832'
         inputs = {role: self.input(role) for role in composer.REQUIRED}

@@ -24,7 +24,7 @@ struct NotProtonComponentStoreTests {
             release("dxmt", "4", platforms: ["macos-x86_64", "windows-x86_64"]),
             // A native-only xrizer release cannot serve the Windows xrizer role.
             release("xrizer", "5", platforms: ["macos-arm64"]),
-            release("kosmickrisp", "6", platforms: ["macos-arm64"]),
+            release("kosmickrisp", "6", platforms: ["macos-arm64", "windows-x86_64"]),
         ]
         let pins = installed.filter { $0.manifestSHA256.first != "1" }.map {
             ReleaseStack.Pin(component: $0.release.component, repository: $0.release.repository, tag: "t",
@@ -34,6 +34,22 @@ struct NotProtonComponentStoreTests {
                                  releases: pins)
         let roles = NotProtonComponentStore.releases(of: stack, installed: installed)
             .map { "\($0.role.rawValue)=\($0.release.manifestSHA256.prefix(1))" }
-        #expect(roles == ["monado=2", "bridge=3", "dxmt=4", "monado-arm64=2"])
+        // The bridge fixture has no UEVR injector on disk, so the UEVR role stays empty.
+        #expect(roles == ["monado=2", "bridge=3", "dxmt=4", "monado-arm64=2", "zink=6"])
+    }
+
+    @Test func uevrComesFromABridgeReleaseThatCarriesTheInjector() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var bridge = release("threshold-wine-xr", "3", platforms: ["macos-x86_64", "windows-x86_64"])
+        bridge.directory = directory
+        let stack = ReleaseStack(schema: "threshold-xr/stack-1", id: "s", channel: "experimental",
+                                 releases: [.init(component: "threshold-wine-xr", repository: "r", tag: "t",
+                                                  manifestSHA256: bridge.manifestSHA256)])
+        #expect(!NotProtonComponentStore.releases(of: stack, installed: [bridge]).contains { $0.role == .uevr })
+        let injector = directory.appending(path: "windows-x86_64/uevr/mwxr-uevr-inject.exe")
+        try FileManager.default.createDirectory(at: injector.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: injector)
+        #expect(NotProtonComponentStore.releases(of: stack, installed: [bridge]).contains { $0.role == .uevr })
     }
 }

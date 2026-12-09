@@ -230,4 +230,21 @@ final class ReleaseInstallerTests: XCTestCase {
         XCTAssertNoThrow(try release(["macos-arm64", "macos-x86_64", "windows-x86_64"]).validate(pin: pin))
         XCTAssertThrowsError(try release(["macos-arm64", "windows-x86_64"]).validate(pin: pin))
     }
+
+    func testKosmicKrispMayAddWindowsZink() throws {
+        let pin = ReleaseStack.Pin(component: "kosmickrisp", repository: "NikNakk/mesa", tag: "threshold-test",
+                                   manifestSHA256: String(repeating: "a", count: 64))
+        func release(_ platforms: [String]) -> ComponentRelease {
+            ComponentRelease(schema: "threshold-xr/release-1", component: "kosmickrisp", version: "test",
+                             repository: pin.repository, commit: String(repeating: "a", count: 40),
+                             built: "2026-12-09T10:00:00Z", workflowRun: "https://github.com/NikNakk/mesa/actions/runs/1",
+                             provides: [:], artifacts: platforms.map {
+                                .init(name: "kosmickrisp-test-\($0).tar.xz", platform: $0, sha256: String(repeating: "a", count: 64),
+                                      size: 100, role: $0.hasPrefix("windows") ? "opengl-dlls" : "vulkan-driver")
+                             })
+        }
+        XCTAssertNoThrow(try release(["macos-arm64"]).validate(pin: pin))
+        XCTAssertNoThrow(try release(["macos-arm64", "windows-x86_64"]).validate(pin: pin))
+        XCTAssertThrowsError(try release(["windows-x86_64"]).validate(pin: pin))
+    }
 }

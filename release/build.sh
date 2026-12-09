@@ -150,6 +150,42 @@ xrizer)
   test -f xrizer.vrdrivermanifest && cp xrizer.vrdrivermanifest "$PREFIX/" || true
   ;;
 kosmickrisp)
+  if [[ "$PLATFORM" == windows-x86_64 ]]; then
+    # Windows Mesa with Zink (opengl32.dll and libgallium_wgl.dll), from the same source:
+    # Wine games' OpenGL renders through Zink on KosmicKrisp. The branch adds
+    # wglExportMetalTextureMWXR, which xrizer uses to hand OpenGL eye textures to D3D11.
+    brew install meson bison flex mingw-w64
+    python3 -m venv "$work/venv"
+    "$work/venv/bin/pip" install mako pyyaml packaging
+    export PATH="$work/venv/bin:$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
+    printf '%s\n' '[binaries]' "c = 'x86_64-w64-mingw32-gcc'" "cpp = 'x86_64-w64-mingw32-g++'" \
+      "ar = 'x86_64-w64-mingw32-ar'" "strip = 'x86_64-w64-mingw32-strip'" "windres = 'x86_64-w64-mingw32-windres'" \
+      "pkg-config = 'false'" '[host_machine]' "system = 'windows'" "cpu_family = 'x86_64'" "cpu = 'x86_64'" \
+      "endian = 'little'" > "$work/mingw-x86_64.ini"
+    meson setup "$work/wgl-build" "$root" --cross-file "$work/mingw-x86_64.ini" \
+      -Dbuildtype=release -Dwrap_mode=nodownload -Dplatforms=windows -Dgallium-drivers=zink \
+      -Dvulkan-drivers= -Dopengl=true -Degl=disabled -Dgles1=disabled -Dgles2=disabled \
+      -Dllvm=disabled -Dzstd=disabled -Dzlib=disabled -Dshader-cache=disabled -Dexpat=disabled \
+      -Dxmlconfig=disabled -Dspirv-tools=disabled -Dmicrosoft-clc=disabled -Dvalgrind=disabled \
+      -Dlibunwind=disabled -Dbuild-tests=false
+    meson compile -C "$work/wgl-build"
+    mkdir -p "$PREFIX/opengl"
+    for name in opengl32.dll libgallium_wgl.dll; do
+      built=$(find "$work/wgl-build/src" -name "$name" -print -quit)
+      [[ -n "$built" ]] || { echo "Missing $name" >&2; exit 1; }
+      cp "$built" "$PREFIX/opengl/"
+    done
+    # The Mesa DLLs link MinGW's thread library, which ships beside them.
+    winpthread=$(find "$(brew --prefix mingw-w64)/" -path '*x86_64-w64-mingw32/bin/libwinpthread-1.dll' -print -quit)
+    [[ -n "$winpthread" ]] || { echo "Missing libwinpthread-1.dll" >&2; exit 1; }
+    cp "$winpthread" "$PREFIX/opengl/"
+    mkdir -p "$PREFIX/licenses/mingw-w64"
+    cp "$(brew --prefix mingw-w64)/COPYING" "$(brew --prefix mingw-w64)/AUTHORS" "$PREFIX/licenses/mingw-w64/"
+    # Served through wglGetProcAddress, so it is a string in the DLL rather than an export.
+    grep -q -a wglExportMetalTextureMWXR "$PREFIX/opengl/libgallium_wgl.dll" \
+      || { echo "libgallium_wgl.dll lacks wglExportMetalTextureMWXR" >&2; exit 1; }
+    printf 'mingw-w64 %s\n' "$(brew list --versions mingw-w64)" >> "$PREFIX/build-inputs.txt"
+  else
   brew install meson bison flex molten-vk vulkan-headers vulkan-loader llvm spirv-llvm-translator spirv-tools
   python3 -m venv "$work/venv"
   "$work/venv/bin/pip" install mako pyyaml packaging
@@ -177,6 +213,7 @@ kosmickrisp)
   cp "$work/zink-build/src/egl/libEGL.dylib" "$PREFIX/zink/src/egl/"
   cp "$work/zink-build/src/mesa/glapi/es2api/libGLESv2.dylib" "$PREFIX/zink/src/mesa/glapi/es2api/"
   cp "$work/zink-build/src/gallium/targets/dri/"libgallium*.dylib "$PREFIX/zink/src/gallium/targets/dri/"
+  fi
   ;;
 klepton)
   make build/klepton-ld

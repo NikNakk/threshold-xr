@@ -184,7 +184,10 @@ struct NotProtonCompositionView: View {
         do {
             let registered = try await store.register(pinned, runnerBuild: runner.build)
             versions = try await store.versions()
-            for (role, version) in registered { selection[role] = version.id }
+            // Optional roles change only if already chosen: Zink needs Vulkan Wine and UEVR a folder.
+            for (role, version) in registered where role.required || role == .monadoArm64 || selection[role] != nil {
+                selection[role] = version.id
+            }
             message = "Selected the component versions from the active stack, \(stack.id)."
         } catch {
             message = "Could not register the versions from \(stack.id): \(error.localizedDescription)"

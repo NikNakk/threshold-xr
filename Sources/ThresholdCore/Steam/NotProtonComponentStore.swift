@@ -31,7 +31,8 @@ public struct NotProtonComponentStore: Sendable {
             switch self {
             case .monado, .dxmt, .xrizer: rawValue
             case .monadoArm64: "monado"
-            case .bridge: "threshold-wine-xr"
+            case .bridge, .uevr: "threshold-wine-xr"
+            case .zink: "kosmickrisp"
             default: nil
             }
         }
@@ -90,7 +91,6 @@ public struct NotProtonComponentStore: Sendable {
         return try JSONDecoder().decode(Version.self, from: await run(args))
     }
 
-    /// `fex` names the NotProton tools of one CrossOver Preview build to serve as well, all with that build.
     /// The installed releases `stack` pins, by the role each fills in a composition.
     public static func releases(of stack: ReleaseStack, installed: [InstalledComponentRelease])
         -> [(role: Role, release: InstalledComponentRelease)] {
@@ -103,7 +103,11 @@ public struct NotProtonComponentStore: Sendable {
             switch role {
             case .monado: guard platforms.contains("macos-x86_64") else { return nil }
             case .monadoArm64: guard platforms.contains("macos-arm64") else { return nil }
-            case .xrizer: guard platforms.contains("windows-x86_64") else { return nil }
+            case .xrizer, .zink: guard platforms.contains("windows-x86_64") else { return nil }
+            // Bridge releases carry the injector from threshold-wine-xr 520c04e on.
+            case .uevr:
+                let injector = release.directory.appending(path: "windows-x86_64/uevr/mwxr-uevr-inject.exe")
+                guard FileManager.default.fileExists(atPath: injector.path) else { return nil }
             default: break
             }
             return (role, release)
@@ -130,6 +134,7 @@ public struct NotProtonComponentStore: Sendable {
         return registered
     }
 
+    /// `fex` names the NotProton tools of one CrossOver Preview build to serve as well, all with that build.
     public func compose(_ selection: [Role: String], runner: NotProtonPluginInstaller.Runner, monadoTag: String,
                         variants: Bool, uevr: URL?, fex: [NotProtonPluginInstaller.Runner] = []) async throws -> URL {
         var args = ["compose", "--tool", runner.id, "--runner-build", runner.build, "--monado-tag", monadoTag]
