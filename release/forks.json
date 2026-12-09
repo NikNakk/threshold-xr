@@ -58,6 +58,11 @@
     "base": "integration/shared-foveation",
     "artifacts": [
       {
+        "platform": "macos-arm64",
+        "os": "macos-15",
+        "role": "wine-unix"
+      },
+      {
         "platform": "macos-x86_64",
         "os": "macos-15-intel",
         "role": "wine-unix"
