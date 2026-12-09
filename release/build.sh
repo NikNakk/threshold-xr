@@ -125,17 +125,13 @@ kosmickrisp)
   meson compile -C "$work/build"
   meson install -C "$work/build"
   test -n "$(find "$PREFIX" -name '*kosmickrisp*.json' -print -quit)"
-  # Zink's Metal interop and surfaceless fixes currently live on a separate
-  # Mesa branch. Build its pinned source independently of the Vulkan driver.
+  # meson install drops the build rpath; packaging finds the library in the prefix.
+  cp "$tf/lib/libthreshold_foveation.1.dylib" "$PREFIX/lib/"
+  # The release branch carries Zink's Metal interop and surfaceless fixes, so Zink
+  # builds from the same source as the driver.
   # Zink builds GL, whose GLSL preprocessor needs a newer bison than macOS ships.
   export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
-  zink_revision=7dd363ca8deb91ba9aa95c7a1cf41c79fc4672a6
-  git fetch origin "$zink_revision"
-  git worktree add --detach "$work/zink-source" "$zink_revision"
-  git -C "$work/zink-source" apply "$root/scripts/threshold-release/zink-local.patch"
-  printf 'zink-patch %s\n' "$(shasum -a 256 "$root/scripts/threshold-release/zink-local.patch" | cut -d ' ' -f 1)" >> "$PREFIX/build-inputs.txt"
-  printf '%s %s\n' https://github.com/NikNakk/mesa "$zink_revision" >> "$PREFIX/build-inputs.txt"
-  meson setup "$work/zink-build" "$work/zink-source" --buildtype release \
+  meson setup "$work/zink-build" "$root" --buildtype release \
     -Dplatforms=macos -Dgallium-drivers=zink -Dvulkan-drivers= -Degl=enabled \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true -Dglx=disabled -Dgbm=disabled -Dllvm=disabled \
     -Dc_link_args="-Wl,-rpath,$(brew --prefix)/lib" -Dcpp_link_args="-Wl,-rpath,$(brew --prefix)/lib"
