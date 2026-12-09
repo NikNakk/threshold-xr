@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-# Shared with threshold-wine-xr, revision e7250b7. TXR supplies managed component paths.
+# Shared with threshold-wine-xr, revision e7250b7 plus its VR_CONFIG_PATH/VR_LOG_PATH rows. TXR supplies managed component paths.
 def read_stack(path):
     value = json.loads(Path(path).read_text())
     if value.get('schema') != 'threshold-xr/launch-stack-1' or not value.get('id'):
@@ -187,6 +187,10 @@ def plugin_records(root,runtime_json,tools,variants_field=False,foveation=False,
             ('description','Sends the game\'s own OpenVR loader to xrizer, which translates to OpenXR.'),
             ('depends',PLUGIN),('requires',root/'openvr/bin/vrclient_x64.dll'),
             ('env','VR_OVERRIDE='+windows_path(root/'openvr')),
+            # Older OpenVR loaders take VR_OVERRIDE only beside VR_CONFIG_PATH and
+            # VR_LOG_PATH, or with an openvrpaths.vrpath the prefix doesn't have; without
+            # them older games, such as The Witness, never load xrizer.
+            ('env','VR_CONFIG_PATH=C:\\ProgramData\\xrizer'),('env','VR_LOG_PATH=C:\\ProgramData\\xrizer'),
             # NotProton loses a game's stderr, so xrizer logs to the prefix's
             # C:\ProgramData\xrizer\xrizer.txt.
             ('env','XRIZER_STATE_HOME=C:\\ProgramData'),('env','RUST_LOG=xrizer=info'),*scope]),
