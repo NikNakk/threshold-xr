@@ -37,15 +37,26 @@ a new version after rebuilding, then compose again with that version.
 | --- | --- |
 | Monado | `share/openxr/1/openxr_monado.json` pointing to the x86_64 client library |
 | Monado arm64 client (FEX) | `share/openxr/1/openxr_monado.json` pointing to the arm64 client library |
-| Wine XR bridge | `macos-x86_64/x86_64-unix/wineopenxr.so`, `macos-x86_64/lib/libopenxr_loader.dylib`, `windows-x86_64/x86_64-windows/wineopenxr.dll`, `windows-x86_64/openxr_loader.dll`. For FEX, also `macos-arm64/aarch64-unix/wineopenxr.so` and `macos-arm64/lib/libopenxr_loader.dylib` |
+| Wine XR bridge | `macos-x86_64/x86_64-unix/wineopenxr.so`, `macos-x86_64/lib/libopenxr_loader.dylib`, `windows-x86_64/x86_64-windows/wineopenxr.dll`, `windows-x86_64/openxr_loader.dll`. For FEX, also `macos-arm64/aarch64-unix/wineopenxr.so` and `macos-arm64/lib/libopenxr_loader.dylib`. Optionally `vulkan-layer/` with `libVkLayer_txr_metal_interop.dylib` and its manifest in each macOS half |
 | DXMT | `macos-x86_64/x86_64-unix/winemetal.so` and `windows-x86_64/x86_64-windows` with the four DXMT DLLs. Include the foveation library alongside `winemetal.so` or on its build rpath when required. Optional i386 DLLs live under `windows-i386/i386-windows`. For FEX, also `macos-arm64/aarch64-unix/winemetal.so`. |
 | xrizer | `bin/vrclient_x64.dll` |
 | Vulkan Wine | `x86_64-unix` with `win32u.so`, `winemac.so`, `opengl32.so` and `winevulkan.so`, plus `winevulkan.dll` in both Windows architecture folders |
 | KosmicKrisp | `icd/kosmickrisp_x86_64.json` and `lib/libvulkan.1.dylib` |
+| KosmicKrisp arm64 (FEX) | `lib/libvulkan.1.dylib`, `lib/libvulkan_kosmickrisp.dylib` and `share/vulkan/icd.d` with the driver's manifest |
 | Zink | `opengl32.dll`, `libgallium_wgl.dll` and `libwinpthread-1.dll` |
 | UEVR injector | `mwxr-uevr-inject.exe` and `mwxr-uevr-exit-guard.dll`. Set the UEVR release folder in the composer. |
 
-Register Vulkan Wine and KosmicKrisp together for Vulkan. Zink also needs both.
+Vulkan needs KosmicKrisp and one way through Wine:
+
+- A bridge version whose releases carry the Vulkan layer (`vulkan-layer`). The
+  composition then adds a variant that replaces only the runner's
+  `libMoltenVK.dylib` with the Khronos loader, so it works on unmodified 26.3 and
+  CrossOver Preview runners. To serve a Preview's FEX tool too, add KosmicKrisp
+  arm64, from a KosmicKrisp release whose `macos-arm64` half ships
+  `lib/libvulkan.1.dylib`.
+- Vulkan Wine, rebuilt for the tool's runner. Zink needs it.
+
+With both, the bridge uses the layer.
 
 Zink comes from a KosmicKrisp release's `windows-x86_64` half (`opengl/`), built from
 the same Mesa source as the driver. The UEVR injector comes from a bridge release's

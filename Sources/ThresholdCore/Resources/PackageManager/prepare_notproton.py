@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-# Shared with threshold-wine-xr, revision 74b7245. TXR supplies managed component paths.
+# Shared with threshold-wine-xr, revision fc213f0. TXR supplies managed component paths.
 def read_stack(path):
     value = json.loads(Path(path).read_text())
     if value.get('schema') != 'threshold-xr/launch-stack-1' or not value.get('id'):
@@ -33,6 +33,12 @@ DEFAULT_FEX_TOOLS=('notproton-fex-41303','notproton-fex-rosetta-41303')
 BRIDGE_VARIANT='threshold-xr-bridge'
 DXMT_VARIANT='threshold-xr-dxmt'
 VULKAN_VARIANT='threshold-xr-vulkan'
+# Vulkan under an unmodified Wine: the Khronos loader as the runner's libMoltenVK.dylib, and
+# our layer below winevulkan (docs/vulkan-runner-independent.md). No Wine module changes, so
+# one variant serves every CrossOver build.
+VULKAN_LAYER_VARIANT='threshold-xr-vulkan-layer'
+LAYER_NAME='VK_LAYER_TXR_metal_interop'
+LAYER_FILES=('libVkLayer_txr_metal_interop.dylib','VkLayer_txr_metal_interop.json')
 PLUGIN='NOTPROTON_THRESHOLD_XR'
 MANIFEST_NAME='wineopenxr64.json'
 LOG_NAME='wineopenxr.log'
@@ -42,6 +48,7 @@ DXMT_DLLS=('d3d10core.dll','d3d11.dll','dxgi.dll','winemetal.dll')
 VULKAN_WINE_FILES=('x86_64-unix/win32u.so','x86_64-unix/winemac.so','x86_64-unix/opengl32.so',
                    'x86_64-unix/winevulkan.so','x86_64-windows/winevulkan.dll','i386-windows/winevulkan.dll')
 KK_ICD='kosmickrisp_x86_64.json'
+KK_ICD_ARM64='kosmickrisp_arm64.json'
 # Mesa's Windows OpenGL over Zink (Vulkan, so KosmicKrisp), staged into the prefix.
 ZINK_DLLS=('opengl32.dll','libgallium_wgl.dll','libwinpthread-1.dll')
 # Our UEVR injector and the guard it loads into the game, from scripts/build-uevr-injector.zsh.
@@ -70,7 +77,7 @@ def render(records):
     if any(len(line.encode())>=2048 for line in lines):raise ValueError('Descriptor line too long for NotProton')
     return text
 
-def variant_records(root,build,dxmt_removes=(),vulkan=False,fex_build=None):
+def variant_records(root,build,dxmt_removes=(),vulkan=False,fex_build=None,layer=False,layer_fex=False):
     # The bridge and DXMT carry arm64 native halves when FEX is prepared, so they serve that
     # runner too. The Vulkan variant replaces Wine's own modules, built from one runner's source.
     # A CrossOver Preview build's Rosetta and FEX tools share one runner install, so the
@@ -86,6 +93,11 @@ def variant_records(root,build,dxmt_removes=(),vulkan=False,fex_build=None):
             *[('remove',path) for path in dxmt_removes]]),
         *([(VULKAN_VARIANT,[('label','Threshold XR Vulkan'),('variant','Vulkan for OpenXR'),
             ('src',root/'variants/vulkan'),('dst','lib/wine'),('build',build)])] if vulkan else []),
+        # Wine opens libMoltenVK.dylib from win32u.so's own folder first, so the loader there
+        # serves this runner's Vulkan games; the plugin's Vulkan row names the driver.
+        *([(VULKAN_LAYER_VARIANT,[('label','Threshold XR Vulkan (unmodified Wine)'),('variant','Vulkan loader for OpenXR'),
+            ('src',root/'variants/vulkan-layer'),('dst','lib/wine'),
+            *(builds if layer_fex else [('build',build)])])] if layer else []),
     ]
 
 def opengl_records(root,scope):
@@ -122,18 +134,26 @@ def uevr_records(root,uevr_dir,profiles,scope):
             ('type','choice'),('depends',PLUGIN+'_UEVR'),('choice','openxr = OpenXR'),('choice','openvr = OpenVR'),*scope]),
     ]
 
-def vulkan_records(root,scope,variants_field=False):
-    # Vulkan games reach Monado's images through KosmicKrisp, which exports Metal objects;
-    # CrossOver's MoltenVK cannot, and its win32u only honours CX_LIBVULKAN under wined3d.
+def vulkan_records(root,scope,variants_field=False,wine=True,layer=False,arm64=False):
+    # Vulkan games reach Monado's images through KosmicKrisp, which imports Metal objects.
+    # Either our layer does that below an unmodified Wine, or the Vulkan variant's winevulkan
+    # exposes VK_EXT_metal_objects (win32u then loads MWXR_LIBVULKAN). With both, the bridge
+    # uses the layer.
     kk=root/'kosmickrisp'
-    needs=[('variants',VULKAN_VARIANT)] if variants_field else []
-    picks='' if variants_field else ' Also pick the Threshold XR Vulkan variant.'
+    variant=VULKAN_LAYER_VARIANT if layer else VULKAN_VARIANT
+    needs=[('variants',variant)] if variants_field else []
+    picks='' if variants_field else (' Also pick the Threshold XR Vulkan (unmodified Wine) variant.' if layer else
+                                     ' Also pick the Threshold XR Vulkan variant.')
+    # The loader skips a driver of the other architecture, so one list serves Rosetta and FEX.
+    drivers=[kk/'icd'/KK_ICD,*([root/'kosmickrisp-arm64/icd'/KK_ICD_ARM64] if arm64 else [])]
     return [
         (PLUGIN+'_VULKAN',[('label','Vulkan through KosmicKrisp'),
             ('description','For a Vulkan game: renders with KosmicKrisp, whose images the OpenXR bridge hands to the runtime without a copy.'+picks),
             ('depends',PLUGIN),*needs,('requires',kk/'lib/libvulkan.1.dylib'),
-            ('env','MWXR_LIBVULKAN='+str(kk/'lib/libvulkan.1.dylib')),
-            ('env','VK_DRIVER_FILES='+str(kk/'icd'/KK_ICD)),*scope]),
+            *([('env','MWXR_LIBVULKAN='+str(kk/'lib/libvulkan.1.dylib'))] if wine else []),
+            ('env','VK_DRIVER_FILES='+':'.join(map(str,drivers))),
+            *([('env','VK_ADD_LAYER_PATH='+str(root/'vulkan-layer')),('env','VK_INSTANCE_LAYERS='+LAYER_NAME)] if layer else []),
+            *scope]),
     ]
 
 def foveation_records(scope):
@@ -176,9 +196,11 @@ def foveation_records(scope):
     ]
 
 def plugin_records(root,runtime_json,tools,variants_field=False,foveation=False,vulkan=False,opengl=False,uevr_dir=None,
-                   uevr_profiles=None,fex_tools=(),fex_runtime_json=None,fex_foveation=False):
-    # FEX tools get the rows whose pieces have arm64 halves. The Vulkan stack does not yet:
-    # its Wine modules and KosmicKrisp are x86_64 builds.
+                   uevr_profiles=None,fex_tools=(),fex_runtime_json=None,fex_foveation=False,vulkan_wine=None,
+                   layer=False,layer_fex=False):
+    # FEX tools get the rows whose pieces have arm64 halves: Vulkan only through the layer
+    # with an arm64 KosmicKrisp, as the Vulkan variant's Wine modules are x86_64 builds.
+    vulkan_wine=vulkan if vulkan_wine is None else vulkan_wine
     every=[('tools',tool) for tool in (*tools,*fex_tools)]
     scope=[('tools',tool) for tool in tools]
     fex_env=[('env','MWXR_NATIVE_RUNTIME_JSON_ARM64='+str(fex_runtime_json))] if fex_runtime_json else []
@@ -215,7 +237,7 @@ def plugin_records(root,runtime_json,tools,variants_field=False,foveation=False,
             ('type','slider'),('depends',PLUGIN),('default','runtime'),('choice','runtime = Runtime'),
             *[('choice',f'{n} = {n}%') for n in (50,75,100,125,150)],*every]),
         *(foveation_records(every if fex_foveation else scope) if foveation else []),
-        *(vulkan_records(root,scope,variants_field) if vulkan else []),
+        *(vulkan_records(root,every if layer_fex else scope,variants_field,vulkan_wine,layer,layer_fex) if vulkan else []),
         *(opengl_records(root,scope) if opengl else []),
         *(uevr_records(root,uevr_dir,uevr_profiles,every) if uevr_dir is not None else []),
     ]
@@ -323,12 +345,50 @@ def stage_kosmickrisp(source,target):
     if not driver.is_absolute():driver=(source/'icd'/driver).resolve()
     copy(source/'lib/libvulkan.1.dylib',target/'lib/libvulkan.1.dylib')
     copy(driver,target/'lib'/driver.name)
+    # Libraries the driver loads from beside itself, such as threshold-foveation.
+    if is_macho(driver):
+        for row in subprocess.check_output(['otool','-L',str(driver)],text=True).splitlines()[1:]:
+            dependency=row.strip().split(' (compatibility')[0]
+            if dependency.startswith('@loader_path/'):
+                name=dependency.removeprefix('@loader_path/')
+                copy(driver.parent/name,target/'lib'/name)
     for library in sorted((source/'lib').glob('*.dylib')):
         if library.name not in ('libvulkan.1.dylib',driver.name):
             copy(library,target/'lib'/library.name)
     manifest['ICD']['library_path']='../lib/'+driver.name
     (target/'icd').mkdir(parents=True,exist_ok=True)
     (target/'icd'/KK_ICD).write_text(json.dumps(manifest,indent=4)+'\n')
+
+def stage_kosmickrisp_arm64(source,target):
+    # A KosmicKrisp macos-arm64 package: the driver with the libraries beside it, and the
+    # Khronos loader FEX runners take as libMoltenVK.dylib.
+    source=Path(source).expanduser().resolve()
+    manifests=sorted((source/'share/vulkan/icd.d').glob('*.json'))
+    if len(manifests)!=1:raise ValueError('Expected one Vulkan driver manifest in '+str(source))
+    manifest=json.loads(manifests[0].read_text())
+    driver=(manifests[0].parent/manifest['ICD']['library_path']).resolve()
+    for library in sorted((source/'lib').glob('*.dylib')):copy(library,target/'lib'/library.name)
+    if not (target/'lib'/driver.name).is_file() or not (target/'lib/libvulkan.1.dylib').is_file():
+        raise ValueError('KosmicKrisp arm64 needs its driver and lib/libvulkan.1.dylib: '+str(source))
+    manifest['ICD']['library_path']='../lib/'+driver.name
+    (target/'icd').mkdir(parents=True,exist_ok=True)
+    (target/'icd'/KK_ICD_ARM64).write_text(json.dumps(manifest,indent=4)+'\n')
+
+def layer_source(base,unix):
+    # A release package keeps the layer in vulkan-layer; a development build beside wineopenxr.so.
+    base=Path(base)
+    return base/'vulkan-layer' if (base/'vulkan-layer'/LAYER_FILES[0]).is_file() else base/unix
+
+def stage_layer(target,sources):
+    # One universal library and manifest, so a single VK_ADD_LAYER_PATH serves every tool.
+    libraries=[Path(source)/LAYER_FILES[0] for source in sources]
+    for library in libraries:
+        if library.is_symlink() or not library.is_file():raise ValueError('Missing supplied component: '+str(library))
+    target.mkdir(parents=True,exist_ok=True)
+    if len(libraries)==1:copy(libraries[0],target/LAYER_FILES[0])
+    else:subprocess.run(['lipo','-create',*map(str,libraries),'-output',str(target/LAYER_FILES[0])],check=True)
+    if is_macho(target/LAYER_FILES[0]):subprocess.run(['codesign','--force','--sign','-',str(target/LAYER_FILES[0])],check=True)
+    copy(Path(sources[0])/LAYER_FILES[1],target/LAYER_FILES[1])
 
 def has_foveation(winemetal):
     # The foveation DXMT reads DXMT_STAY_WARPED; DXMT without the rate-map work does not.
@@ -368,11 +428,14 @@ def stage_fex(stage,bridge,windows_bridge,artifacts,native_loader=None):
 def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DEFAULT_TOOLS,native_loader=None,
             variants_field=False,vulkan_wine=None,kosmickrisp=None,zink=None,uevr_injector=None,uevr_dir=None,
             uevr_profiles=None,component_versions=None,fex=False,fex_build=DEFAULT_FEX_BUILD,fex_tools=DEFAULT_FEX_TOOLS,
-            fex_native_loader=None):
+            fex_native_loader=None,kosmickrisp_arm64=None):
     stack=read_stack(stack_path)
-    if (vulkan_wine is None)!=(kosmickrisp is None):raise ValueError('Vulkan needs both the Wine build and KosmicKrisp')
-    vulkan=vulkan_wine is not None
-    if zink is not None and not vulkan:raise ValueError('OpenGL through Zink needs the Vulkan stack')
+    if vulkan_wine is not None and kosmickrisp is None:raise ValueError('Vulkan needs KosmicKrisp')
+    if kosmickrisp_arm64 is not None and (kosmickrisp is None or not fex):
+        raise ValueError('KosmicKrisp arm64 serves FEX tools, beside the x86_64 KosmicKrisp')
+    vulkan=kosmickrisp is not None
+    # Zink exports its images through winevulkan, so OpenGL still needs the Vulkan variant.
+    if zink is not None and vulkan_wine is None:raise ValueError('OpenGL through Zink needs the Vulkan stack')
     opengl=zink is not None
     # NotProton without plugin companions refuses the UEVR row, so it is only written on request.
     if (uevr_injector is None)!=(uevr_dir is None):raise ValueError('UEVR needs both the injector build and the UEVR folder')
@@ -431,11 +494,26 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
         fex_foveation=False
         if fex:
             fex_foveation=stage_fex(stage,bridge,windows_bridge,artifacts,fex_native_loader)
-        if vulkan:
+        layer=layer_fex=False
+        if vulkan_wine is not None:
             for name in VULKAN_WINE_FILES:
                 copy(Path(vulkan_wine).expanduser()/name,stage/'variants/vulkan'/name)
                 if name.endswith('.so') and is_macho(stage/'variants/vulkan'/name):runner_module(stage/'variants/vulkan'/name)
+        if vulkan:
             stage_kosmickrisp(kosmickrisp,stage/'kosmickrisp')
+            # The layer comes with the bridge; an older bridge leaves Vulkan to the variant.
+            layer_dirs=[layer_source(bridge,'x86_64-unix')]
+            layer=(layer_dirs[0]/LAYER_FILES[0]).is_file()
+            if not layer and vulkan_wine is None:raise ValueError('This bridge has no Vulkan layer, so Vulkan needs the Vulkan Wine build')
+            if layer and kosmickrisp_arm64 is not None:
+                package=artifacts.get('threshold-wine-xr/macos-arm64')
+                layer_dirs.append(layer_source(package or bridge,'aarch64-unix'))
+                stage_kosmickrisp_arm64(kosmickrisp_arm64,stage/'kosmickrisp-arm64')
+                copy(stage/'kosmickrisp-arm64/lib/libvulkan.1.dylib',stage/'variants/vulkan-layer/aarch64-unix/libMoltenVK.dylib')
+                layer_fex=True
+            if layer:
+                stage_layer(stage/'vulkan-layer',layer_dirs)
+                copy(stage/'kosmickrisp/lib/libvulkan.1.dylib',stage/'variants/vulkan-layer/x86_64-unix/libMoltenVK.dylib')
         if opengl:
             for name in ZINK_DLLS:copy(Path(zink).expanduser()/name,stage/'opengl'/name)
         if uevr_injector is not None:
@@ -449,15 +527,15 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
         # Descriptors name final paths; the folder is renamed into place only when complete.
         (stage/'notproton/variants').mkdir(parents=True)
         (stage/'notproton/plugins').mkdir(parents=True)
-        (stage/'notproton/variants'/CONF_NAME).write_text(render(variant_records(output,build,dxmt_removes,vulkan,fex_build if fex else None)))
+        (stage/'notproton/variants'/CONF_NAME).write_text(render(variant_records(output,build,dxmt_removes,vulkan_wine is not None,fex_build if fex else None,layer,layer_fex)))
         (stage/'notproton/plugins'/CONF_NAME).write_text(render(plugin_records(output,runtime_json,tools,variants_field,foveation,vulkan,opengl,uevr_dir,uevr_profiles,
-                                     fex_tools,fex_runtime_json,foveation and fex_foveation)))
+                                     fex_tools,fex_runtime_json,foveation and fex_foveation,vulkan_wine is not None,layer,layer_fex)))
         hashes={str(path.relative_to(stage)):hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in sorted(stage.rglob('*')) if path.is_file()}
         (stage/'threshold-notproton.json').write_text(json.dumps({'schema':'threshold-xr/notproton-1',
             'stack':stack['id'],'crossover_build':build,'tools':list(tools),
             'dxmt_i386':'removed' if dxmt_removes else 'replaced',
-            'dxmt_foveation':foveation,'dxmt_libraries':dxmt_libraries,'vulkan':vulkan,'opengl':opengl,'uevr':uevr_dir is not None,
+            'dxmt_foveation':foveation,'dxmt_libraries':dxmt_libraries,'vulkan':vulkan,'vulkan_wine':vulkan_wine is not None,'vulkan_layer':layer,'vulkan_fex':layer_fex,'opengl':opengl,'uevr':uevr_dir is not None,
             'fex':{'crossover_build':fex_build,'tools':list(fex_tools),'native_runtime_json':str(fex_runtime_json),
                    'dxmt_foveation':fex_foveation} if fex else None,
             'native_runtime_json':str(runtime_json),'file_hashes':hashes,
@@ -466,3 +544,4 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
     finally:
         if stage.exists():shutil.rmtree(stage)
     return output
+

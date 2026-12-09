@@ -15,9 +15,13 @@ class NotProtonComponentTests(unittest.TestCase):
         self.work = Path(temporary.name).resolve()
         self.root = self.work / 'ComponentVersions'
 
-    def input(self, role, fex=False):
+    def input(self, role, fex=False, layer=False):
         folder = self.work / role
-        for relative in composer.LAYOUTS.get(role, ()) + (composer.FEX_LAYOUTS.get(role, ()) if fex else ()):
+        extra = ()
+        if layer:
+            extra = tuple(f'{platform}/vulkan-layer/{name}' for platform in ('macos-x86_64',) + (('macos-arm64',) if fex else ())
+                          for name in composer.plugin.LAYER_FILES)
+        for relative in composer.LAYOUTS.get(role, ()) + (composer.FEX_LAYOUTS.get(role, ()) if fex else ()) + extra:
             path = folder / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             payload = b'\0' * 64 + b'Wine builtin DLL' if relative.endswith('.dll') else b'fixture'
@@ -121,3 +125,28 @@ class NotProtonComponentTests(unittest.TestCase):
         variants = (folder / 'notproton/variants/threshold-xr.conf').read_text()
         self.assertNotIn(f'build = {build}\nbuild = {build}', variants, 'each variant lists the shared build once')
         self.assertEqual(variants.count(f'build = {build}'), 2)
+
+    def test_kosmickrisp_without_vulkan_wine_uses_the_bridge_layer(self):
+        build, tag = '26.3.0.39832', 'v25.1.0-1-gabcdef1'
+        with patch.object(packages, 'command', return_value=''), \
+             patch.object(composer.plugin, 'stage_layer', lambda target, sources: [
+                 target.mkdir(parents=True, exist_ok=True),
+                 (target / 'libVkLayer_txr_metal_interop.dylib').write_bytes(b'layer')]), \
+             patch.object(composer.plugin, 'is_macho', return_value=False):
+            selection = {role: composer.register(self.root, role, self.input(role, layer=role == 'bridge'), 'test', build)['id']
+                         for role in composer.REQUIRED}
+            kk = self.input('kosmickrisp')
+            packages.atomic_json(kk / ('icd/' + composer.plugin.KK_ICD), {'ICD': {'library_path': '../lib/libvulkan_kosmickrisp.dylib'}})
+            (kk / 'lib/libvulkan_kosmickrisp.dylib').write_bytes(b'driver')
+            registered = composer.register(self.root, 'bridge', self.input('bridge', layer=True), 'layer', build)
+            self.assertTrue(registered['vulkan_layer'])
+            selection['kosmickrisp'] = composer.register(self.root, 'kosmickrisp', kk, 'kk')['id']
+            with self.assertRaisesRegex(ValueError, 'FEX'):
+                composer.compose(self.root, {**selection, 'kosmickrisp-arm64': selection['kosmickrisp']},
+                                 'notproton-26.3', build, tag, False)
+            result = composer.compose(self.root, selection, 'notproton-26.3', build, tag, False)
+        folder = Path(result['path'])
+        plugin_conf = (folder / 'notproton/plugins/threshold-xr.conf').read_text()
+        self.assertIn('VK_INSTANCE_LAYERS=VK_LAYER_TXR_metal_interop', plugin_conf)
+        self.assertNotIn('MWXR_LIBVULKAN', plugin_conf)
+        self.assertIn('[threshold-xr-vulkan-layer]', (folder / 'notproton/variants/threshold-xr.conf').read_text())

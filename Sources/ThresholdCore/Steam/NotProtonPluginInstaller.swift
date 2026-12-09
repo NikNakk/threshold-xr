@@ -207,7 +207,7 @@ public struct NotProtonPluginInstaller: Sendable {
         for (path, digest) in manifest.fileHashes {
             let parts = path.split(separator: "/", omittingEmptySubsequences: false)
             guard parts.count >= 2, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
-                  ["notproton", "variants", "stage", "openvr", "kosmickrisp", "opengl", "uevr"].contains(String(parts[0])),
+                  ["notproton", "variants", "stage", "openvr", "kosmickrisp", "kosmickrisp-arm64", "vulkan-layer", "opengl", "uevr"].contains(String(parts[0])),
                   ReleaseRepository.isDigest(digest) else {
                 throw ReleaseError.invalid("Invalid path or hash in the plugin inventory: \(path)")
             }

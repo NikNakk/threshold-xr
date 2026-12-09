@@ -47,9 +47,15 @@ struct NotProtonCompositionView: View {
     private var monado: NotProtonComponentStore.Version? {
         versions.first { $0.role == .monado && $0.id == selection[.monado] }
     }
+    /// The chosen bridge carries the Vulkan layer, so KosmicKrisp needs no Vulkan Wine.
+    private var bridgeLayer: Bool { versions.first { $0.role == .bridge && $0.id == selection[.bridge] }?.vulkanLayer == true }
+    private var vulkanReady: Bool {
+        (selection[.vulkanWine] == nil || selection[.kosmickrisp] != nil) &&
+            (selection[.kosmickrisp] == nil || selection[.vulkanWine] != nil || bridgeLayer) &&
+            (selection[.kosmickrispArm64] == nil || (selection[.kosmickrisp] != nil && !fexBuild.isEmpty))
+    }
     private var canCompose: Bool {
-        runner != nil && Role.allCases.filter(\.required).allSatisfy { selection[$0] != nil } &&
-            ((selection[.vulkanWine] == nil) == (selection[.kosmickrisp] == nil)) &&
+        runner != nil && Role.allCases.filter(\.required).allSatisfy { selection[$0] != nil } && vulkanReady &&
             (selection[.zink] == nil || selection[.vulkanWine] != nil) &&
             (selection[.uevr] == nil || uevr != nil) && fexReady
     }
@@ -94,6 +100,10 @@ struct NotProtonCompositionView: View {
                 }
                 Section("Optional components") {
                     ForEach(Role.allCases.filter { !$0.required }) { role in versionPicker(role) }
+                    if !vulkanReady {
+                        Text("KosmicKrisp needs Vulkan Wine or a bridge with the Vulkan layer; KosmicKrisp arm64 also needs KosmicKrisp x86_64 and a FEX tool.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     if selection[.uevr] != nil {
                         LabeledContent("UEVR release") {
                             Button(uevr?.lastPathComponent ?? "Choose Folder…") {
@@ -213,8 +223,8 @@ struct NotProtonCompositionView: View {
         building = true
         message = nil
         let fexTools = fexTools, variants = variants, uevr = selection[.uevr] == nil ? nil : uevr
-        // The arm64 client only serves FEX tools.
-        let selection = fexTools.isEmpty ? selection.filter { $0.key != .monadoArm64 } : selection
+        // The arm64 client and driver only serve FEX tools.
+        let selection = fexTools.isEmpty ? selection.filter { ![.monadoArm64, .kosmickrispArm64].contains($0.key) } : selection
         Task {
             defer { building = false }
             do {

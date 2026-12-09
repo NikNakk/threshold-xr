@@ -52,4 +52,19 @@ struct NotProtonComponentStoreTests {
         try Data().write(to: injector)
         #expect(NotProtonComponentStore.releases(of: stack, installed: [bridge]).contains { $0.role == .uevr })
     }
+
+    @Test func arm64KosmicKrispComesFromAReleaseThatShipsTheLoader() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var kk = release("kosmickrisp", "6", platforms: ["macos-arm64", "windows-x86_64"])
+        kk.directory = directory
+        let stack = ReleaseStack(schema: "threshold-xr/stack-1", id: "s", channel: "experimental",
+                                 releases: [.init(component: "kosmickrisp", repository: "r", tag: "t",
+                                                  manifestSHA256: kk.manifestSHA256)])
+        #expect(!NotProtonComponentStore.releases(of: stack, installed: [kk]).contains { $0.role == .kosmickrispArm64 })
+        let loader = directory.appending(path: "macos-arm64/lib/libvulkan.1.dylib")
+        try FileManager.default.createDirectory(at: loader.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: loader)
+        #expect(NotProtonComponentStore.releases(of: stack, installed: [kk]).contains { $0.role == .kosmickrispArm64 })
+    }
 }

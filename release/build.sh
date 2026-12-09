@@ -200,6 +200,12 @@ kosmickrisp)
   test -n "$(find "$PREFIX" -name '*kosmickrisp*.json' -print -quit)"
   # meson install drops the build rpath; packaging finds the library in the prefix.
   cp "$tf/lib/libthreshold_foveation.1.dylib" "$PREFIX/lib/"
+  # The Khronos loader lets Wine load the driver without MoltenVK: NotProton's Vulkan
+  # route for unmodified Wine puts it in a FEX runner's aarch64-unix.
+  cp "$(brew --prefix vulkan-loader)/lib/libvulkan.1.dylib" "$PREFIX/lib/"
+  mkdir -p "$PREFIX/licenses/vulkan-loader"
+  cp "$(brew --prefix vulkan-loader)/LICENSE.txt" "$PREFIX/licenses/vulkan-loader/"
+  printf 'vulkan-loader %s\n' "$(brew list --versions vulkan-loader)" >> "$PREFIX/build-inputs.txt"
   # The release branch carries Zink's Metal interop and surfaceless fixes, so Zink
   # builds from the same source as the driver.
   # Zink builds GL, whose GLSL preprocessor needs a newer bison than macOS ships.

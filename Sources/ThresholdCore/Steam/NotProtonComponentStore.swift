@@ -7,7 +7,10 @@ public struct NotProtonComponentStore: Sendable {
         /// The Monado client CrossOver Preview's FEX runner loads; its Wine runs as arm64.
         case monadoArm64 = "monado-arm64"
         case vulkanWine = "vulkan-wine"
-        case kosmickrisp, zink
+        case kosmickrisp
+        /// The arm64 KosmicKrisp driver and Khronos loader CrossOver Preview's FEX runner uses.
+        case kosmickrispArm64 = "kosmickrisp-arm64"
+        case zink
         case uevr = "uevr-injector"
 
         public var id: String { rawValue }
@@ -20,6 +23,7 @@ public struct NotProtonComponentStore: Sendable {
             case .xrizer: "Windows xrizer"
             case .vulkanWine: "Vulkan Wine"
             case .kosmickrisp: "KosmicKrisp x86_64"
+            case .kosmickrispArm64: "KosmicKrisp arm64 (FEX)"
             case .zink: "Windows Zink"
             case .uevr: "UEVR Injector"
             }
@@ -32,7 +36,7 @@ public struct NotProtonComponentStore: Sendable {
             case .monado, .dxmt, .xrizer: rawValue
             case .monadoArm64: "monado"
             case .bridge, .uevr: "threshold-wine-xr"
-            case .zink: "kosmickrisp"
+            case .zink, .kosmickrispArm64: "kosmickrisp"
             default: nil
             }
         }
@@ -46,6 +50,9 @@ public struct NotProtonComponentStore: Sendable {
         public let buildTag: String?
         /// A bridge or DXMT version that carries the arm64 halves FEX runners load.
         public let fex: Bool?
+        /// A bridge version that carries the Vulkan layer for unmodified Wine, for x86_64 and for FEX.
+        public let vulkanLayer: Bool?
+        public let vulkanLayerFEX: Bool?
         let origin: Origin?
         /// The installed release manifest it was registered from, if any.
         public var releaseManifestSHA256: String? { origin?.manifestSHA256 }
@@ -58,6 +65,8 @@ public struct NotProtonComponentStore: Sendable {
             case role, id, label, fex, origin
             case runnerBuild = "runner_build"
             case buildTag = "build_tag"
+            case vulkanLayer = "vulkan_layer"
+            case vulkanLayerFEX = "vulkan_layer_fex"
         }
     }
 
@@ -104,6 +113,10 @@ public struct NotProtonComponentStore: Sendable {
             case .monado: guard platforms.contains("macos-x86_64") else { return nil }
             case .monadoArm64: guard platforms.contains("macos-arm64") else { return nil }
             case .xrizer, .zink: guard platforms.contains("windows-x86_64") else { return nil }
+            // Only releases that ship the Khronos loader beside the driver can serve Wine.
+            case .kosmickrispArm64:
+                let loader = release.directory.appending(path: "macos-arm64/lib/libvulkan.1.dylib")
+                guard FileManager.default.fileExists(atPath: loader.path) else { return nil }
             // Bridge releases carry the injector from threshold-wine-xr 520c04e on.
             case .uevr:
                 let injector = release.directory.appending(path: "windows-x86_64/uevr/mwxr-uevr-inject.exe")

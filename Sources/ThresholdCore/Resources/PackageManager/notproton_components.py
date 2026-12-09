@@ -14,14 +14,17 @@ import prepare_notproton as plugin
 
 REQUIRED = ('monado', 'bridge', 'dxmt', 'xrizer')
 RUNNER_BOUND = ('bridge', 'dxmt', 'vulkan-wine')
-# monado-arm64 is the Monado client CrossOver Preview's FEX runner loads (Wine runs as arm64).
-OPTIONAL = ('monado-arm64', 'vulkan-wine', 'kosmickrisp', 'zink', 'uevr-injector')
+# monado-arm64 is the Monado client CrossOver Preview's FEX runner loads (Wine runs as arm64);
+# kosmickrisp-arm64 is the Vulkan driver and loader it uses.
+OPTIONAL = ('monado-arm64', 'vulkan-wine', 'kosmickrisp', 'kosmickrisp-arm64', 'zink', 'uevr-injector')
 ROLES = REQUIRED + OPTIONAL
 RUNTIME_JSON = 'share/openxr/1/openxr_monado.json'
 RELEASE_COMPONENTS = {'monado': 'monado', 'monado-arm64': 'monado', 'bridge': 'threshold-wine-xr', 'dxmt': 'dxmt',
-                      'xrizer': 'xrizer', 'zink': 'kosmickrisp', 'uevr-injector': 'threshold-wine-xr'}
+                      'xrizer': 'xrizer', 'zink': 'kosmickrisp', 'kosmickrisp-arm64': 'kosmickrisp',
+                      'uevr-injector': 'threshold-wine-xr'}
 # Where a role's files sit in an installed release, when not at its root.
-RELEASE_FOLDERS = {'xrizer': 'windows-x86_64', 'zink': 'windows-x86_64/opengl', 'uevr-injector': 'windows-x86_64/uevr'}
+RELEASE_FOLDERS = {'xrizer': 'windows-x86_64', 'zink': 'windows-x86_64/opengl', 'uevr-injector': 'windows-x86_64/uevr',
+                   'kosmickrisp-arm64': 'macos-arm64'}
 MONADO_ARCHITECTURES = {'monado': ('macos-x86_64', 'x86_64'), 'monado-arm64': ('macos-arm64', 'arm64')}
 # The arm64 native halves FEX runners load, present in a bridge or DXMT release that has a
 # macos-arm64 platform. FEX emulates the x86_64 PE halves, so there are no arm64 Windows files.
@@ -39,6 +42,7 @@ LAYOUTS = {
     'xrizer': ('bin/vrclient_x64.dll',),
     'vulkan-wine': plugin.VULKAN_WINE_FILES,
     'kosmickrisp': ('icd/' + plugin.KK_ICD, 'lib/libvulkan.1.dylib'),
+    'kosmickrisp-arm64': ('lib/libvulkan.1.dylib', 'lib/libvulkan_kosmickrisp.dylib'),
     'zink': plugin.ZINK_DLLS,
     'uevr-injector': plugin.UEVR_FILES,
 }
@@ -94,6 +98,17 @@ def register(root, role, source, label, build=None, release_pin=None):
     if role in FEX_LAYOUTS and (source / FEX_LAYOUTS[role][0]).is_file():
         files.update({part: require_file(source / part) for part in FEX_LAYOUTS[role]})
         provides['fex'] = True
+    # A bridge release carries the Vulkan layer for unmodified Wine in each macOS half.
+    if role == 'bridge':
+        for platform, key in (('macos-x86_64', 'vulkan_layer'), ('macos-arm64', 'vulkan_layer_fex')):
+            parts = [f'{platform}/vulkan-layer/{name}' for name in plugin.LAYER_FILES]
+            if all((source / part).is_file() for part in parts):
+                files.update({part: require_file(source / part) for part in parts})
+                provides[key] = True
+    if role == 'kosmickrisp-arm64':
+        files.update({str(path.relative_to(source)): require_file(path)
+                      for folder in ('lib', 'share/vulkan/icd.d') for path in sorted((source / folder).glob('*'))
+                      if path.suffix in ('.dylib', '.json')})
     generated = {}
     if role in MONADO_ARCHITECTURES:
         details, library = resolve_manifest(source / RUNTIME_JSON, 'runtime', 'library_path')
@@ -145,8 +160,8 @@ def register(root, role, source, label, build=None, release_pin=None):
                 for name in libraries:
                     files[str(Path(entry).parent / name)] = str(module.parent / name)
         spec = {'name': role, 'files': files, 'generated_json': generated, 'provides': provides}
-        portable = role in ('monado', 'monado-arm64', 'kosmickrisp')
-        architecture = 'arm64' if role == 'monado-arm64' else 'x86_64'
+        portable = role in ('monado', 'monado-arm64', 'kosmickrisp', 'kosmickrisp-arm64')
+        architecture = 'arm64' if role in ('monado-arm64', 'kosmickrisp-arm64') else 'x86_64'
         ref = packages.snapshot_package(root, spec, relocate_macho=portable,
                                         architecture=architecture if portable else None)
         return {'role': role, **ref, **provides}
@@ -174,8 +189,11 @@ def compose(root, selection, tool, build, tag, variants, uevr_dir=None, fex_buil
         raise ValueError('Invalid FEX runner.')
     if ('monado-arm64' in selection) != (fex_build is not None):
         raise ValueError('CrossOver Preview with FEX needs the Monado arm64 client, and only it uses one.')
-    if ('vulkan-wine' in selection) != ('kosmickrisp' in selection):
-        raise ValueError('Select both Vulkan Wine and KosmicKrisp to add Vulkan.')
+    # Vulkan Wine is optional with a bridge that carries the Vulkan layer.
+    if 'vulkan-wine' in selection and 'kosmickrisp' not in selection:
+        raise ValueError('Vulkan Wine needs KosmicKrisp.')
+    if 'kosmickrisp-arm64' in selection and ('kosmickrisp' not in selection or fex_build is None):
+        raise ValueError('KosmicKrisp arm64 serves CrossOver Preview with FEX, beside the x86_64 KosmicKrisp.')
     if 'zink' in selection and 'vulkan-wine' not in selection:
         raise ValueError('OpenGL through Zink needs Vulkan Wine and KosmicKrisp.')
     if ('uevr-injector' in selection) != (uevr_dir is not None):
@@ -221,7 +239,7 @@ def compose(root, selection, tool, build, tag, variants, uevr_dir=None, fex_buil
                                paths['bridge'] / 'windows-x86_64/openxr_loader.dll',
                                output, build=build, tools=(tool,), variants_field=variants,
                                vulkan_wine=paths.get('vulkan-wine'), kosmickrisp=paths.get('kosmickrisp'),
-                               zink=paths.get('zink'), uevr_injector=paths.get('uevr-injector'),
+                               kosmickrisp_arm64=paths.get('kosmickrisp-arm64'), zink=paths.get('zink'), uevr_injector=paths.get('uevr-injector'),
                                uevr_dir=uevr_dir, component_versions=versions,
                                fex=fex_build is not None, fex_build=fex_build or plugin.DEFAULT_FEX_BUILD,
                                fex_tools=fex_tools or plugin.DEFAULT_FEX_TOOLS)
