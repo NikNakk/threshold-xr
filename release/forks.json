@@ -17,7 +17,7 @@
   },
   "kosmickrisp": {
     "repository": "NikNakk/mesa",
-    "base": "integration/foveation-20261209",
+    "base": "kk-foveation-partial-copies",
     "artifacts": [
       {
         "platform": "macos-arm64",

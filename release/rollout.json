@@ -26,8 +26,8 @@
   },
   "kosmickrisp": {
     "repository": "NikNakk/mesa",
-    "base": "integration/foveation-20261209",
-    "base_commit": "7e4024e8a4ffde18309f1d012a1f33a9b96efaa1",
+    "base": "kk-foveation-partial-copies",
+    "base_commit": "c8d3ee15822246b8b0e2ee013b1ed41f6a8e80a4",
     "branch": "codex/threshold-releases",
     "commit": "c8d3ee15822246b8b0e2ee013b1ed41f6a8e80a4",
     "url": "https://github.com/NikNakk/mesa/tree/codex/threshold-releases",
@@ -48,8 +48,8 @@
     },
     "ci": {
       "id": 48607123694,
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "success",
       "html_url": "https://github.com/NikNakk/mesa/actions/runs/48607123694",
       "event": "push"
     }
@@ -73,8 +73,8 @@
     },
     "ci": {
       "id": 48594742357,
-      "status": "queued",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "success",
       "html_url": "https://github.com/NikNakk/xrizer/actions/runs/48594742357",
       "event": "push"
     }
@@ -109,16 +109,9 @@
     "base": "integration/threshold",
     "base_commit": "e44744c6b7ecd7471893e701ce41bbf644511dcb",
     "branch": "codex/threshold-releases",
-    "commit": "9e55a0d52f23cfa51780462add00511d4c5449e6",
+    "commit": "9c9709c45b7d0760f99b59e6f9d491fd67a1fa10",
     "url": "https://github.com/NikNakk/dxmt/tree/codex/threshold-releases",
     "previous_ci": {
-      "html_url": "https://github.com/NikNakk/dxmt/actions/runs/47711800240",
-      "status": "completed",
-      "conclusion": "success",
-      "id": 47711800240,
-      "event": "push"
-    },
-    "ci": {
       "id": 48594260163,
       "status": "completed",
       "conclusion": "success",
