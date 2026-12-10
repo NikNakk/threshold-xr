@@ -38,7 +38,7 @@
   },
   "xrizer": {
     "repository": "NikNakk/xrizer",
-    "base": "macos-native-compositor-013",
+    "base": "integration",
     "artifacts": [
       {
         "platform": "macos-arm64",
@@ -65,7 +65,7 @@
   },
   "dxmt": {
     "repository": "NikNakk/dxmt",
-    "base": "integration/shared-foveation",
+    "base": "integration/threshold",
     "artifacts": [
       {
         "platform": "macos-arm64",
@@ -97,7 +97,7 @@
   },
   "threshold-runtime": {
     "repository": "NikNakk/threshold-runtime",
-    "base": "foveation-source-branches",
+    "base": "main",
     "artifacts": [
       {
         "platform": "macos-arm64",

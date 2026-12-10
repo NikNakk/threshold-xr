@@ -2,9 +2,9 @@
   "monado": {
     "repository": "NikNakk/monado",
     "base": "macos-upstream-clean",
-    "base_commit": "ec7af62164b5d8292d52b7d2b5aabcf445ac28dc",
+    "base_commit": "2db0b689b72ce67057edb9d7de48bda34a50e5c4",
     "branch": "codex/threshold-releases",
-    "commit": "1ccf75e24a7b864fbc563b4a6bed4bfc2374cbde",
+    "commit": "e601d37cbbda00f58929b4c7f2c8212a67bee8b8",
     "url": "https://github.com/NikNakk/monado/tree/codex/threshold-releases",
     "previous_ci": {
       "html_url": "https://github.com/NikNakk/monado/actions/runs/47711696215",
@@ -22,7 +22,7 @@
     "base": "integration/foveation-20261209",
     "base_commit": "7e4024e8a4ffde18309f1d012a1f33a9b96efaa1",
     "branch": "codex/threshold-releases",
-    "commit": "2975769f828f98a3bd314b9e91ffbfce78286c13",
+    "commit": "b9526e94f5cecd92cec0619e1baf5c00ebdb9349",
     "url": "https://github.com/NikNakk/mesa/tree/codex/threshold-releases",
     "dispatch": {
       "version": "preview-20261116-gf89c24a",
@@ -42,10 +42,10 @@
   },
   "xrizer": {
     "repository": "NikNakk/xrizer",
-    "base": "macos-native-compositor-013",
-    "base_commit": "79aa11081275a378087e9a00c700e4f4b80cb600",
+    "base": "integration",
+    "base_commit": "a0d987090ecc3830c81fbc9569fa63a8064cf6ab",
     "branch": "codex/threshold-releases",
-    "commit": "a12638d85702e91416f2da5be847870ff4549353",
+    "commit": "5547d66458d7eb6c2444446016aeda276121ec3c",
     "url": "https://github.com/NikNakk/xrizer/tree/codex/threshold-releases",
     "previous_ci": {
       "html_url": "https://github.com/NikNakk/xrizer/actions/runs/44175064883",
@@ -85,10 +85,10 @@
   },
   "dxmt": {
     "repository": "NikNakk/dxmt",
-    "base": "integration/shared-foveation",
-    "base_commit": "3f03b52234acd605ab0209bcd96be06d4307046d",
+    "base": "integration/threshold",
+    "base_commit": "e44744c6b7ecd7471893e701ce41bbf644511dcb",
     "branch": "codex/threshold-releases",
-    "commit": "13fb9df750daadaec7e8456dfca130605e844334",
+    "commit": "9e55a0d52f23cfa51780462add00511d4c5449e6",
     "url": "https://github.com/NikNakk/dxmt/tree/codex/threshold-releases",
     "previous_ci": {
       "html_url": "https://github.com/NikNakk/dxmt/actions/runs/47711800240",
@@ -151,12 +151,12 @@
   },
   "threshold-runtime": {
     "repository": "NikNakk/threshold-runtime",
-    "base": "foveation-source-branches",
-    "base_commit": "e5bdeae3f6a45e8eb4b88b513f2f3d3228a0aef7",
+    "base": "main",
+    "base_commit": "bb61296780a938ba63f49c3ede0eeb52822af6b6",
     "branch": "codex/threshold-releases",
-    "commit": "cd8cdbbb34e31c7d33ab228dd2b9069aa811b0d6",
+    "commit": "29b9ba0dfd7575cf5b56d5d26ab6f40eaf2968d9",
     "url": "https://github.com/NikNakk/threshold-runtime/tree/codex/threshold-releases",
-    "ci": {
+    "previous_ci": {
       "html_url": "https://github.com/NikNakk/threshold-runtime/actions/runs/47792469443",
       "status": "completed",
       "conclusion": "success",
