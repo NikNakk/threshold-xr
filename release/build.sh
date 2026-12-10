@@ -91,8 +91,15 @@ build_threshold_foveation() {
   local build_dir="$work/threshold-foveation-build${arch:+-$arch}"
   tf=$(mktemp -d "${RUNNER_TEMP:-/tmp}/threshold-foveation.XXXXXX")
   clone_input https://github.com/NikNakk/threshold-foveation.git 7265ebc54f754253f99fff6daf869dedebefdd8e "$work/threshold-foveation" "$target_prefix"
+  local tf_cpu_flag=""
+  if [[ -z "$arch" && "$PLATFORM" == macos-arm64 ]] || [[ "$arch" == arm64 ]]; then
+    tf_cpu_flag=" -mcpu=apple-m1"
+  fi
   cmake -S "$work/threshold-foveation" -B "$build_dir" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$tf" -DBUILD_TESTING=OFF \
+    -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG${tf_cpu_flag} -flto=thin" \
+    -DCMAKE_OBJC_FLAGS_RELEASE="-O3 -DNDEBUG${tf_cpu_flag} -flto=thin" \
+    -DCMAKE_SHARED_LINKER_FLAGS_RELEASE="-flto=thin" \
     ${arch:+-DCMAKE_OSX_ARCHITECTURES="$arch"}
   cmake --build "$build_dir" --parallel 3
   cmake --install "$build_dir"
@@ -108,26 +115,44 @@ threshold-runtime)
   ;;
 monado)
   brew install eigen glslang jpeg-turbo libusb molten-vk vulkan-headers vulkan-loader
+  if [[ "$PLATFORM" == macos-arm64 ]]; then
+    brew install hidapi
+  fi
   build_tag=$(git describe --tags --always --exclude 'threshold-*')
   build_threshold_foveation
   opts=(-DCMAKE_PREFIX_PATH="$tf" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_RPATH='@loader_path/../lib'
     -DBUILD_TESTING=OFF -DGIT_DESC="$build_tag" -DXRT_FEATURE_SERVICE=ON
     -DXRT_HAVE_OPENGLES=OFF -DXRT_HAVE_SDL2=OFF -DXRT_MODULE_MONADO_GUI=OFF
     -DXRT_FEATURE_WINDOW_PEEK=OFF -DXRT_FEATURE_DEBUG_GUI=OFF -DXRT_FEATURE_CLIENT_DEBUG_GUI=OFF
-    -DXRT_BUILD_DRIVER_PSSENSE=OFF -DXRT_FEATURE_OPENXR_INTERACTION_KHR_GENERIC=ON
+    -DXRT_FEATURE_OPENXR_INTERACTION_KHR_GENERIC=ON
     # Foveation extensions default off in Monado. The bridge and KosmicKrisp take the
     # rate maps and eye-tracked profiles from them.
     -DXRT_FEATURE_OPENXR_FB_SWAPCHAIN_UPDATE_STATE=ON -DXRT_FEATURE_OPENXR_FB_FOVEATION=ON
     -DXRT_FEATURE_OPENXR_FB_FOVEATION_CONFIGURATION=ON -DXRT_FEATURE_OPENXR_META_FOVEATION_EYE_TRACKED=ON
     -DXRT_FEATURE_OPENXR_MNDX_FOVEATION_METAL=ON)
   if [[ "$PLATFORM" == macos-x86_64 ]]; then
-    opts+=(-DXRT_BUILD_DRIVER_PSVR2=OFF -DXRT_HAVE_LIBUSB=OFF -DXRT_HAVE_HIDAPI=OFF
-      -DXRT_BUILD_DRIVER_HANDTRACKING=OFF -DXRT_FEATURE_OPENVR=OFF -DXRT_HAVE_OPENCV=OFF)
+    opts+=(-DXRT_BUILD_DRIVER_PSVR2=OFF -DXRT_BUILD_DRIVER_PSSENSE=OFF -DXRT_HAVE_LIBUSB=OFF -DXRT_HAVE_HIDAPI=OFF
+      -DXRT_BUILD_DRIVER_HANDTRACKING=OFF -DXRT_FEATURE_OPENVR=OFF -DXRT_HAVE_OPENCV=OFF
+      -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -flto=thin"
+      -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -flto=thin"
+      -DCMAKE_OBJC_FLAGS_RELEASE="-O3 -DNDEBUG -flto=thin"
+      -DCMAKE_OBJCXX_FLAGS_RELEASE="-O3 -DNDEBUG -flto=thin"
+      -DCMAKE_SHARED_LINKER_FLAGS_RELEASE="-flto=thin")
   else
-    opts+=(-DXRT_BUILD_DRIVER_PSVR2=ON)
+    opts+=(-DXRT_BUILD_DRIVER_PSVR2=ON -DXRT_BUILD_DRIVER_PSSENSE=ON -DXRT_MODULE_CONSTELLATION_TRACKING=ON
+      -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -mcpu=apple-m1 -flto=thin"
+      -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -mcpu=apple-m1 -flto=thin"
+      -DCMAKE_OBJC_FLAGS_RELEASE="-O3 -DNDEBUG -mcpu=apple-m1 -flto=thin"
+      -DCMAKE_OBJCXX_FLAGS_RELEASE="-O3 -DNDEBUG -mcpu=apple-m1 -flto=thin"
+      -DCMAKE_EXE_LINKER_FLAGS_RELEASE="-flto=thin"
+      -DCMAKE_SHARED_LINKER_FLAGS_RELEASE="-flto=thin")
   fi
   cmake -S . -B "$work/build" -G Ninja "${opts[@]}" | tee "$work/configure.log"
   grep -q 'Angular foveation profiles: threshold-foveation' "$work/configure.log"
+  if [[ "$PLATFORM" == macos-arm64 ]]; then
+    grep -q 'DRIVER_PSSENSE:.*ON' "$work/configure.log"
+    grep -q 'MODULE_CONSTELLATION_TRACKING:.*ON' "$work/configure.log"
+  fi
   if [[ "$PLATFORM" == macos-x86_64 ]]; then
     cmake --build "$work/build" --target openxr_monado --parallel 3
     cp "$work/build/src/xrt/targets/openxr/libopenxr_monado.dylib" "$PREFIX/lib/"
@@ -290,7 +315,11 @@ CROSS
     build_kosmickrisp_x86_64 "$PREFIX" "$work/host-tools"
   else
     build_threshold_foveation "$PREFIX"
-    meson setup "$work/build" --prefix "$PREFIX" "${kk_options[@]}" --prefer-static -Dthreshold-foveation-root="$tf"
+    # Upstream Mesa forbids LTO (meson.build), so apply -mcpu=apple-m1 only.
+    meson setup "$work/build" --prefix "$PREFIX" "${kk_options[@]}" --prefer-static \
+      -Dthreshold-foveation-root="$tf" \
+      -Dc_args=-mcpu=apple-m1 -Dcpp_args=-mcpu=apple-m1 \
+      -Dobjc_args=-mcpu=apple-m1 -Dobjcpp_args=-mcpu=apple-m1
     meson compile -C "$work/build"
     meson install -C "$work/build"
     test -n "$(find "$PREFIX" -name '*kosmickrisp*.json' -print -quit)"

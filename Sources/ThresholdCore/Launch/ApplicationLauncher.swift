@@ -61,10 +61,15 @@ public protocol ApplicationLaunching: Sendable {
 
 /// Chooses the launcher for a target's kind.
 public struct DirectLauncher: ApplicationLaunching {
-    public var environment: [String: String]
+    private var explicitEnvironment: [String: String]?
 
-    public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
-        self.environment = environment
+    public var environment: [String: String] {
+        get { explicitEnvironment ?? ProcessInfo.processInfo.environment }
+        set { explicitEnvironment = newValue }
+    }
+
+    public init(environment: [String: String]? = nil) {
+        self.explicitEnvironment = environment
     }
 
     public func launch(_ target: LaunchTarget, logDirectory: URL) async throws -> any LaunchedProcess {

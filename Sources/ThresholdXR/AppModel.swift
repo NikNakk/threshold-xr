@@ -167,6 +167,11 @@ final class AppModel {
     func refreshSetup() async {
         refreshStackActivation()
         await refreshStatus()
+        if let runtime = monado?.registration.sessionOverride, !runtime.isEmpty,
+           ProcessInfo.processInfo.environment["XR_RUNTIME_JSON"] != runtime {
+            setenv("XR_RUNTIME_JSON", runtime, 1)
+            await refreshStatus()
+        }
         installedReleaseStacks = await releaseInstaller.installedStacks()
         if wantsWindowsGames { await refreshWindowsRequirements() }
         else {
@@ -318,6 +323,11 @@ final class AppModel {
         }
         refreshStackActivation()
         await refreshStatus()
+        if let runtime = monado?.registration.sessionOverride, !runtime.isEmpty,
+           ProcessInfo.processInfo.environment["XR_RUNTIME_JSON"] != runtime {
+            setenv("XR_RUNTIME_JSON", runtime, 1)
+            await refreshStatus()
+        }
         await refreshLocalPackages()
         await discoverComponents()
         return outcome

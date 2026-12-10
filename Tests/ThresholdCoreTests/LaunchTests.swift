@@ -141,6 +141,47 @@ struct LaunchCoordinatorTests {
         #expect(record.logURL?.deletingLastPathComponent().lastPathComponent == "demo_app")
     }
 
+    @Test func activeSessionRuntimeOverridesStaleLauncherEnvironment() async throws {
+        let home = try TemporaryDirectory()
+        let script = try home.write("rt.sh", "#!/bin/sh\necho \"RT=$XR_RUNTIME_JSON\"\nexit 0\n", executable: true)
+        let activeRuntime = "/new/stack/openxr_monado.json"
+        _ = try makeMonadoInstall(in: home, environment: ["IPC_EXIT_WHEN_IDLE": "1"])
+        let runner = FakeRunner { arguments in
+            if arguments == ["getenv", "XR_RUNTIME_JSON"] {
+                return CommandResult(exitCode: 0, standardOutput: activeRuntime + "\n")
+            }
+            if arguments.first == "print" {
+                return CommandResult(exitCode: 0, standardOutput: launchctlPrintIdle)
+            }
+            return CommandResult(exitCode: 1)
+        }
+        let status = await MonadoController(
+            context: home.context(), runner: runner,
+            sockets: FakeSockets(summary: nil), usb: FakeUSB(list: []), querier: FixedQuerier(clients: [])
+        ).refresh()
+        let coordinator = LaunchCoordinator(
+            launcher: DirectLauncher(environment: ["PATH": "/usr/bin:/bin", "XR_RUNTIME_JSON": "/stale/previous/openxr_monado.json"]),
+            crashFinder: CrashReportFinder(directories: [home.url.appending(path: "reports")]),
+            logDirectory: home.url.appending(path: "logs"),
+            stopGracePeriod: .milliseconds(300),
+            crashReportDelay: .milliseconds(50)
+        )
+
+        let id = try await coordinator.launch(LaunchTarget(id: "psvr2-test", title: "PSVR2 Test", url: script), monado: status)
+        let record = try await waitUntilEnded(coordinator, id)
+        let log = try String(contentsOf: try #require(record.logURL), encoding: .utf8)
+        #expect(log.contains("RT=\(activeRuntime)"))
+
+        // Explicit per-target XR_RUNTIME_JSON stays untouched.
+        let customID = try await coordinator.launch(
+            LaunchTarget(id: "custom-rt", title: "Custom", url: script, environment: ["XR_RUNTIME_JSON": "/custom.json"]),
+            monado: status
+        )
+        let customRecord = try await waitUntilEnded(coordinator, customID)
+        let customLog = try String(contentsOf: try #require(customRecord.logURL), encoding: .utf8)
+        #expect(customLog.contains("RT=/custom.json"))
+    }
+
     @Test func nonZeroExitIsAFailure() async throws {
         let home = try TemporaryDirectory()
         let script = try home.write("app.sh", "#!/bin/sh\nexit 3\n", executable: true)

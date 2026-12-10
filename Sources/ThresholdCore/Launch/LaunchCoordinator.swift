@@ -117,9 +117,17 @@ public final class LaunchCoordinator {
         if records.count > 100 { records.removeFirst(records.count - 100) }
         targets[record.id] = target
 
+        var launchTarget = target
+        if launchTarget.environment["XR_RUNTIME_JSON"] == nil,
+           let runtimePath = monado?.registration.sessionOverride ?? monado?.registration.activeRuntime?.url.path,
+           !runtimePath.isEmpty {
+            // Override any stale XR_RUNTIME_JSON inherited by Threshold XR before a stack switch.
+            launchTarget.environment["XR_RUNTIME_JSON"] = runtimePath
+        }
+
         let process: any LaunchedProcess
         do {
-            process = try await launcher.launch(target, logDirectory: logDirectory)
+            process = try await launcher.launch(launchTarget, logDirectory: logDirectory)
         } catch {
             update(record.id) {
                 $0.phase = .failed(error.localizedDescription)
