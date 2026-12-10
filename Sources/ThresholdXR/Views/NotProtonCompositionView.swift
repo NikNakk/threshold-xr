@@ -15,6 +15,9 @@ struct NotProtonCompositionView: View {
     /// A CrossOver Preview build whose NotProton tools the composition also serves.
     @State private var fexBuild = ""
     @State private var selection: [Role: String] = [:]
+    /// The installed release stack whose releases fill the composition.
+    @State private var stackID = ""
+    @State private var stacks: [InstalledReleaseStack] = []
     @State private var variants = false
     @State private var uevr: URL?
     @State private var built: URL?
@@ -92,6 +95,15 @@ struct NotProtonCompositionView: View {
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                     }
+                    Picker("Take versions from stack", selection: $stackID) {
+                        Text("None").tag("")
+                        ForEach(stacks) { Text($0.id).tag($0.id) }
+                    }
+                    .help("Registers this stack's releases for the chosen tool and selects them.")
+                    if stacks.isEmpty {
+                        Text("Install a stack under Components first, or register versions by hand.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     Toggle("Let the plugin select runner variants", isOn: $variants)
                         .help("Enable this when your NotProton build supports the plugin variants field.")
                 }
@@ -100,6 +112,12 @@ struct NotProtonCompositionView: View {
                 }
                 Section("Optional components") {
                     ForEach(Role.allCases.filter { !$0.required }) { role in versionPicker(role) }
+                    Text("""
+                        Vulkan games: KosmicKrisp x86_64, plus KosmicKrisp arm64 when serving a FEX tool. \
+                        Vulkan Wine only if the bridge has no Vulkan layer, or for OpenGL games through Windows Zink. \
+                        UEVR Injector: flat Unreal games in VR.
+                        """)
+                        .font(.callout).foregroundStyle(.secondary)
                     if !vulkanReady {
                         Text("KosmicKrisp needs Vulkan Wine or a bridge with the Vulkan layer; KosmicKrisp arm64 also needs KosmicKrisp x86_64 and a FEX tool.")
                             .font(.callout).foregroundStyle(.secondary)
@@ -139,12 +157,14 @@ struct NotProtonCompositionView: View {
             // Prefer a regular CrossOver tool; a Preview's tools are usually served through FEX.
             runnerID = (baseRunners.first { !previewBuilds.contains($0.build) } ?? baseRunners.first)?.id ?? ""
             await refresh()
-            await useActiveStack()
+            await chooseStack()
         }
         .onChange(of: runnerID) { _, _ in
             chooseCompatibleDefaults()
-            Task { await useActiveStack() }
+            Task { await useStack() }
         }
+        .onChange(of: stackID) { _, _ in Task { await useStack() } }
+        .onChange(of: fexBuild) { _, _ in Task { await useStack() } }
         .sheet(isPresented: $showRegistration) {
             NotProtonRegistrationView(store: store, releases: releases, context: context, defaultBuild: runner?.build) { version in
                 await refresh()
@@ -160,13 +180,37 @@ struct NotProtonCompositionView: View {
     private func versionPicker(_ role: Role) -> some View {
         Picker(role.title, selection: Binding(
             get: { selection[role] ?? "" },
-            set: { selection[role] = $0.isEmpty ? nil : $0 }
+            set: {
+                selection[role] = $0.isEmpty ? nil : $0
+                // A FEX tool needs the arm64 driver beside the x86_64 one; take it when there is one.
+                if role == .kosmickrisp {
+                    let arm64 = choices(.kosmickrispArm64)
+                    selection[.kosmickrispArm64] = $0.isEmpty || fexBuild.isEmpty ? nil
+                        : selection[.kosmickrispArm64] ?? (arm64.count == 1 ? arm64.first?.id : nil)
+                }
+            }
         )) {
-            Text(role.required ? "Choose a version" : "None").tag("")
+            Text(choices(role).isEmpty && role.runnerBound
+                 ? "None registered for \(runner?.build ?? "this tool")"
+                 : role.required ? "Choose a version" : "None").tag("")
             ForEach(choices(role)) { version in
-                Text("\(version.label) (\(version.id.prefix(8)))\(version.fex == true ? ", arm64" : "")").tag(version.id)
+                Text(describe(version)).tag(version.id)
             }
         }
+    }
+
+    private func describe(_ version: NotProtonComponentStore.Version) -> String {
+        var notes = [version.releaseManifestSHA256 == nil ? "external folder" : "release"]
+        if version.fex == true { notes.append("arm64") }
+        if version.vulkanLayer == true { notes.append("Vulkan layer") }
+        return "\(version.label) (\(notes.joined(separator: ", ")))"
+    }
+
+    /// Prefers the active stack when it is a release stack, otherwise the newest installed one.
+    private func chooseStack() async {
+        stacks = await releases.installedStacks().sorted { $0.id > $1.id }
+        let active = (try? StackActivation(context: context).status())?.active?.stackID
+        stackID = stacks.first { $0.id == active }?.id ?? stacks.first?.id ?? ""
     }
 
     private func refresh() async {
@@ -179,12 +223,10 @@ struct NotProtonCompositionView: View {
         }
     }
 
-    /// Registers the active stack's releases for the chosen tool's build, reusing earlier
+    /// Registers the chosen stack's releases for the chosen tool's build, reusing earlier
     /// registrations, and selects them. Other roles keep their choices.
-    private func useActiveStack() async {
-        guard let runner, !building,
-              let active = (try? StackActivation(context: context).status())?.active?.stackID,
-              let stack = await releases.installedStacks().first(where: { $0.id == active }) else { return }
+    private func useStack() async {
+        guard let runner, !building, let stack = stacks.first(where: { $0.id == stackID }) else { return }
         let pinned = NotProtonComponentStore.releases(of: stack.stack, installed: await releases.installedComponents())
         guard !pinned.isEmpty else { return }
         building = true
@@ -195,10 +237,12 @@ struct NotProtonCompositionView: View {
             let registered = try await store.register(pinned, runnerBuild: runner.build)
             versions = try await store.versions()
             // Optional roles change only if already chosen: Zink needs Vulkan Wine and UEVR a folder.
-            for (role, version) in registered where role.required || role == .monadoArm64 || selection[role] != nil {
+            let fex = !fexBuild.isEmpty
+            for (role, version) in registered
+            where role.required || role == .monadoArm64 || (role == .kosmickrispArm64 && fex && selection[.kosmickrisp] != nil) || selection[role] != nil {
                 selection[role] = version.id
             }
-            message = "Selected the component versions from the active stack, \(stack.id)."
+            message = "Selected the component versions from \(stack.id)."
         } catch {
             message = "Could not register the versions from \(stack.id): \(error.localizedDescription)"
             failed = true
