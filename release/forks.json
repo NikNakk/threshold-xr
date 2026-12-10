@@ -21,17 +21,13 @@
     "artifacts": [
       {
         "platform": "macos-arm64",
-        "os": "macos-26",
-        "role": "vulkan-driver"
-      },
-      {
-        "platform": "macos-x86_64",
+        "extra_platform": "macos-x86_64",
         "os": "macos-26",
         "role": "vulkan-driver"
       },
       {
         "platform": "windows-x86_64",
-        "os": "macos-15-intel",
+        "os": "ubuntu-24.04",
         "role": "opengl-dlls"
       }
     ]

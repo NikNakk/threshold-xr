@@ -197,6 +197,29 @@ class PackageTests(unittest.TestCase):
             (prefix / 'mwxr-steam.exe').write_bytes(b'fixture')
             package.public_distribution_check(prefix)
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'Mach-O relocation requires macOS')
+    def test_package_verifies_explicit_platform_over_env(self):
+        import os
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            prefix, output = root / 'prefix', root / 'output'
+            prefix.mkdir()
+            source = root / 'driver.c'
+            source.write_text('int drv(void) { return 1; }')
+            subprocess.run(['clang', '-arch', 'x86_64', '-dynamiclib', '-o', str(prefix / 'libdrv.dylib'),
+                            str(source), '-install_name', '@rpath/libdrv.dylib'],
+                           check=True, capture_output=True)
+            previous = os.environ.get('PLATFORM')
+            os.environ['PLATFORM'] = 'macos-arm64'
+            try:
+                artifact = package.package('kosmickrisp', 'test', 'macos-x86_64', 'vulkan-driver', prefix, output)
+                self.assertEqual(artifact['platform'], 'macos-x86_64')
+            finally:
+                if previous is None:
+                    os.environ.pop('PLATFORM', None)
+                else:
+                    os.environ['PLATFORM'] = previous
+
     def test_version_cannot_escape_output(self):
         with self.assertRaises(ValueError):
             package.package('xrizer', '../escape', 'windows-x86_64', 'runtime', '.', '/tmp')
