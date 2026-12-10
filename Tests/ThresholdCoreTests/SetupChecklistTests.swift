@@ -84,4 +84,12 @@ struct SetupChecklistTests {
         #expect(list[.windowsTools]?.state == .needsAction("Install CrossOver and NotProton with a Rosetta runner, then check again."))
         #expect(list[.windowsPlugin]?.state == .waiting("Finish the steps above first."))
     }
+
+    @Test func friendlyStackNamesFormatDatesAndVariants() {
+        #expect(SetupChecklist.friendlyStackName("stack-experimental-foveation-20261210-4") == "Experimental · Foveation — 10 Dec 2026 (rev 4)")
+        #expect(SetupChecklist.friendlyStackName("stack-experimental-20261207-2") == "Experimental — 7 Dec 2026 (rev 2)")
+        #expect(SetupChecklist.friendlyStackName("stack-stable-20261215") == "Stable — 15 Dec 2026")
+        let digest = String(repeating: "a", count: 64)
+        #expect(SetupChecklist.friendlyStackName(digest) == "Shared build aaaaaaaaaaaa")
+    }
 }

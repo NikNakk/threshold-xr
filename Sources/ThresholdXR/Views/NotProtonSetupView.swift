@@ -3,6 +3,7 @@ import SwiftUI
 import ThresholdCore
 
 struct NotProtonSetupView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var showRequirements = false
     @State private var showComposer = false
@@ -19,43 +20,64 @@ struct NotProtonSetupView: View {
         installer = NotProtonPluginInstaller(context: context)
     }
 
+    private var busy: Bool { isInstalling || model.isSwitchingStack }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Windows Games in Steam").font(.title2.weight(.semibold))
-            Text("NotProton with the Threshold XR plugin is the preferred setup for running Windows VR games from macOS Steam.")
+            Text("NotProton with the Threshold XR plugin lets you run Windows VR games from macOS Steam on unmodified CrossOver.")
                 .foregroundStyle(.secondary)
 
-            GroupBox("NotProton and CrossOver") {
+            GroupBox("1. NotProton and CrossOver") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(isConfigured ? "NotProton and a Rosetta tool are configured." :
-                        "Install NotProton yourself, then use it to set up Steam and a CrossOver Rosetta runner.")
+                    Label(
+                        isConfigured ? "NotProton and a CrossOver runner are configured." :
+                            "Install CrossOver and NotProton, then set up a Rosetta runner in NotProton.",
+                        systemImage: isConfigured ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
+                    )
+                    .foregroundStyle(isConfigured ? .green : .orange)
                     HStack {
-                        Link("Open NotProton Releases", destination: URL(string: "https://github.com/NotProtonNot/NotProton/releases")!)
+                        Link("Get NotProton", destination: URL(string: "https://github.com/NotProtonNot/NotProton/releases")!)
                         Spacer()
                         Button("Requirements…") { showRequirements = true }
-                        Button("Check Setup", action: refresh)
+                        Button("Check Again", action: refresh)
                     }
                 }
                 .padding(6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            GroupBox("Threshold XR Plugin") {
+            GroupBox("2. Threshold XR Plugin") {
                 VStack(alignment: .leading, spacing: 8) {
                     if isInstalled {
-                        Label("Plugin descriptors installed", systemImage: "checkmark.circle")
+                        Label("Plugin installed", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
                     }
-                    Text("Build a plugin from installed component versions, or import a prepared composition.")
+                    Text("Installs the Direct3D 11, Vulkan, and OpenGL VR components from your active stack into NotProton.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                     HStack {
-                        Button("Compose Plugin…") { showComposer = true }
-                            .disabled(isInstalling)
+                        if !model.installedReleaseStacks.isEmpty {
+                            Button(isInstalled ? "Update Plugin" : "Install Plugin") {
+                                Task {
+                                    await model.installWindowsPluginForActiveStack()
+                                    refresh()
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!isConfigured || busy)
+                        }
+                        Button("Customize…") { showComposer = true }
+                            .disabled(busy)
                         Spacer()
-                        if isInstalling { ProgressView().controlSize(.small) }
-                        Button("Import Composition…", action: chooseComposition)
-                            .disabled(!isConfigured || isInstalling)
+                        if busy { ProgressView().controlSize(.small) }
+                        if model.showDeveloperOptions {
+                            Button("Import Composition…", action: chooseComposition)
+                                .disabled(!isConfigured || busy)
+                        }
                     }
-                    if let message {
-                        Text(message).font(.callout).foregroundStyle(failed ? .red : .secondary)
+                    if let result = model.lastWindowsPluginMessage ?? message {
+                        Text(result).font(.callout).foregroundStyle(failed ? .red : .secondary)
                             .textSelection(.enabled)
                     }
                 }
@@ -63,21 +85,34 @@ struct NotProtonSetupView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text("Restart Steam after installing. In the game’s Compatibility settings, select the matching NotProton tool, then enable OpenXR (Threshold XR) under Developer. Choose the runner variants required by your composition and start Monado before launching.")
-                .font(.callout).foregroundStyle(.secondary)
+            GroupBox("3. Enable VR for a Game in Steam") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("1. Restart Steam after installing or updating the plugin.")
+                    Text("2. Right-click a game → Properties → Compatibility, and select your NotProton tool.")
+                    Text("3. Under Developer, turn on OpenXR (Threshold XR). Monado starts automatically when you press Play.")
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             HStack {
                 Spacer()
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
-                    .disabled(isInstalling)
+                    .disabled(busy)
             }
         }
         .padding(20)
         .frame(width: 590)
         .fixedSize(horizontal: false, vertical: true)
-        .interactiveDismissDisabled(isInstalling)
-        .task { refresh() }
+        .interactiveDismissDisabled(busy)
+        .task {
+            await model.refreshReleaseStacks()
+            refresh()
+        }
         .sheet(isPresented: $showRequirements, onDismiss: refresh) { WindowsRequirementsView(context: context) }
-        .sheet(isPresented: $showComposer, onDismiss: refresh) { NotProtonCompositionView(context: context) }
+        .sheet(isPresented: $showComposer, onDismiss: refresh) { NotProtonCompositionView(context: context).environment(model) }
     }
 
     private func refresh() {

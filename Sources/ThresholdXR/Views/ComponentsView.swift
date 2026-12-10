@@ -119,9 +119,10 @@ private struct StackHeader: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Release stack").font(.caption).foregroundStyle(.secondary)
-            Text(activeID.map { let name = SetupChecklist.stackName($0); return name.prefix(1).uppercased() + name.dropFirst() } ?? "No release stack installed")
+            Text(activeID.map(SetupChecklist.friendlyStackName) ?? "No release stack installed")
                 .font(.title3.weight(.semibold))
                 .textSelection(.enabled)
+                .help(activeID ?? "No release stack installed")
             HStack(spacing: 6) {
                 if model.isCheckingRecommendedStack { ProgressView().controlSize(.mini) }
                 Text(status).font(.callout).foregroundStyle(.secondary)
@@ -169,10 +170,15 @@ private struct StackHeader: View {
         if model.busyAction == .installStack {
             HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Installing…") }
         } else if let stack = available, stack.id != activeID {
-            Button("Install \(stack.id)", systemImage: "arrow.down.circle") { confirmInstall = stack }
+            Button(activeID == nil ? "Install Stack" : "Update Stack", systemImage: "arrow.down.circle") { confirmInstall = stack }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy)
-                .help("Download, verify and activate this stack.")
+                .help("Download, verify and activate \(stack.id).")
+        } else if available == nil && channel == .stable && !model.isCheckingRecommendedStack {
+            Button("Try Experimental") { model.followExperimentalStacks = true }
+                .buttonStyle(.borderedProminent)
+                .disabled(busy)
+                .help("Switch to the Experimental channel to install the latest preview stack.")
         }
     }
 

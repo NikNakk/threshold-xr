@@ -46,6 +46,7 @@ enum ServiceAction: String, Sendable {
     case activateStack = "Activating Stack"
     case rollBackStack = "Restoring Stack"
     case installStack = "Installing Stack"
+    case installWindowsPlugin = "Installing Windows Plugin"
     case applyMonadoPreset = "Applying Preset"
 }
 
@@ -87,7 +88,7 @@ final class AppModel {
     var stackActivationError: UserFacingError?
     var systemRuntimeError: UserFacingError?
     private(set) var isRegisteringSystemRuntime = false
-    var isSwitchingStack: Bool { [.activateStack, .rollBackStack, .installStack].contains(busyAction) }
+    var isSwitchingStack: Bool { [.activateStack, .rollBackStack, .installStack, .installWindowsPlugin].contains(busyAction) }
 
     // MARK: Setup assistant (design §5.9)
 
@@ -115,6 +116,8 @@ final class AppModel {
     private(set) var windowsPluginInstalled = false
     private(set) var crossOverRunnerBuilds: [String] = []
     private(set) var notProtonVersion: String?
+    private(set) var notProtonCapabilities: NotProtonGameSettings.Capabilities?
+    var lastWindowsPluginMessage: String?
     @ObservationIgnored private let stackCatalogue = StackReleaseCatalogue()
 
     var setupChecklist: SetupChecklist {
@@ -154,8 +157,10 @@ final class AppModel {
         windowsRequirements = await WindowsSetupRequirements.check(context: context, registeredCrossOver: crossOver)
         let notProton = NotProtonPluginInstaller(context: context)
         windowsPluginInstalled = notProton.isPluginInstalled
-        crossOverRunnerBuilds = notProton.runners.map(\.build)
+        var seenBuilds: Set<String> = []
+        crossOverRunnerBuilds = notProton.runners.map(\.build).filter { seenBuilds.insert($0).inserted }
         notProtonVersion = notProton.notProtonVersion
+        notProtonCapabilities = await Task.detached { NotProtonGameSettings(context: context).capabilities }.value
     }
 
     /// Everything the assistant reads, checked again.
@@ -164,7 +169,11 @@ final class AppModel {
         await refreshStatus()
         installedReleaseStacks = await releaseInstaller.installedStacks()
         if wantsWindowsGames { await refreshWindowsRequirements() }
-        else { windowsPluginInstalled = NotProtonPluginInstaller(context: context).isPluginInstalled }
+        else {
+            let context = context
+            windowsPluginInstalled = NotProtonPluginInstaller(context: context).isPluginInstalled
+            notProtonCapabilities = await Task.detached { NotProtonGameSettings(context: context).capabilities }.value
+        }
         await checkRecommendedStack()
     }
 
@@ -174,20 +183,69 @@ final class AppModel {
         if setupChecklist.needsAttention { showSetupAssistant = true }
     }
 
+    /// Any UEVR release folder previously saved by the composer, if still valid.
+    var savedUEVRFolder: URL? {
+        struct Choices: Decodable { var uevr: String? }
+        guard let data = UserDefaults.standard.data(forKey: "NotProtonComposerChoices"),
+              let path = (try? JSONDecoder().decode(Choices.self, from: data))?.uevr else { return nil }
+        let url = URL(fileURLWithPath: path)
+        return FileProbe.exists(url.appending(path: "UEVRBackend.dll")) ? url : nil
+    }
+
     /// Downloads, verifies and activates a published stack in one operation.
+    /// Automatically updates the Windows Steam plugin alongside Monado when NotProton is configured.
     func installAndActivate(_ published: PublishedStack) async {
         let context = context
         let installer = releaseInstaller
+        let autoWindows = wantsWindowsGames || windowsPluginInstalled
+        let uevr = savedUEVRFolder
         await switchStack(.installStack) { activation in
             let outcome = try await CuratedStackSetup(context: context, installer: installer, activation: activation)
-                .installAndActivate(published)
+                .installAndActivate(published, autoComposeWindowsPlugin: autoWindows, uevr: uevr)
             var message = "\(outcome.downloaded ? "Installed and activated" : "Activated") \(published.id) (Monado \(outcome.receipt.buildTag))."
-            if outcome.windowsPluginNeedsRebuild {
-                message += " Compose the Windows plugin again: the installed one was built for the previous stack."
+            if outcome.windowsPluginUpdated {
+                message += " Updated the Windows Steam plugin; restart Steam to load it."
+            } else if outcome.windowsPluginNeedsRebuild {
+                message += " Update the Windows plugin: the installed one was built for the previous stack."
             }
             return message
         }
         await refreshReleaseStacks()
+        await refreshSetup()
+    }
+
+    /// Automatically composes and installs the NotProton plugin for the active release stack.
+    func installWindowsPluginForActiveStack() async {
+        guard busyAction == nil else { return }
+        let installed = await releaseInstaller.installedStacks().sorted { $0.id > $1.id }
+        let activeID = stackActivationStatus?.active?.stackID
+        guard let targetStack = installed.first(where: { $0.id == activeID }) ?? installed.first else {
+            stackActivationError = UserFacingError(
+                "No release stack installed",
+                message: "Install a recommended stack first, or use Customize to build from external folders."
+            )
+            return
+        }
+        let context = context
+        let installer = releaseInstaller
+        let uevr = savedUEVRFolder
+        lastWindowsPluginMessage = nil
+        let resultMessage = await switchStack(.installWindowsPlugin) { activation in
+            let store = NotProtonComponentStore(context: context)
+            let components = await installer.installedComponents()
+            let auto = try await store.autoCompose(stack: targetStack.stack, installed: components, uevr: uevr)
+            let receipt = try await activation.activate(release: targetStack, composition: auto.composition)
+            var features = ["Direct3D 11"]
+            if auto.vulkan { features.append("Vulkan") }
+            if auto.opengl { features.append("OpenGL") }
+            if auto.fex { features.append("FEX") }
+            if auto.uevr { features.append("UEVR") }
+            let detail = "Installed for \(auto.tools.joined(separator: ", ")) (\(features.joined(separator: ", "))). Restart Steam to load it."
+            return "Updated NotProton plugin for \(targetStack.id) (Monado \(receipt.buildTag)): \(detail)"
+        }
+        if let resultMessage {
+            lastWindowsPluginMessage = resultMessage.components(separatedBy: "): ").last ?? resultMessage
+        }
         await refreshSetup()
     }
     let buildCatalogue = BuildCatalogueController()
@@ -235,17 +293,24 @@ final class AppModel {
         }
     }
 
+    @discardableResult
     private func switchStack(_ action: ServiceAction,
-                             operation: @escaping @Sendable (StackActivation) async throws -> String) async {
-        guard busyAction == nil, !isManagingPackages, !isInstallingRelease, buildCatalogue.installing == nil else { return }
+                             operation: @escaping @Sendable (StackActivation) async throws -> String) async -> String? {
+        guard busyAction == nil, !isManagingPackages, !isInstallingRelease, buildCatalogue.installing == nil else { return nil }
         busyAction = action
         defer { busyAction = nil }
         let activation = StackActivation(context: context)
-        do { record(.info, try await Task.detached { try await operation(activation) }.value) }
+        var outcome: String?
+        do {
+            let message = try await Task.detached { try await operation(activation) }.value
+            record(.info, message)
+            outcome = message
+        }
         catch {
             record(.error, error.localizedDescription)
             let title = switch action {
             case .installStack: "Could not install the stack"
+            case .installWindowsPlugin: "Could not install the Windows plugin"
             case .activateStack: "Could not activate stack"
             default: "Could not restore stack"
             }
@@ -255,6 +320,7 @@ final class AppModel {
         await refreshStatus()
         await refreshLocalPackages()
         await discoverComponents()
+        return outcome
     }
 
     /// An installed stack the user is offered to activate: its Monado service differs from
@@ -536,7 +602,7 @@ final class AppModel {
     // MARK: Service control
 
     func perform(_ action: ServiceAction) {
-        guard busyAction == nil, ![.activateStack, .rollBackStack, .installStack, .applyMonadoPreset].contains(action) else { return }
+        guard busyAction == nil, ![.activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyMonadoPreset].contains(action) else { return }
         busyAction = action
         Task {
             defer { busyAction = nil }
@@ -548,7 +614,7 @@ final class AppModel {
                 case .restart: try await controller.restart()
                 case .load: try await controller.load()
                 case .reload: try await controller.reload()
-                case .query, .activateStack, .rollBackStack, .installStack, .applyMonadoPreset: break
+                case .query, .activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyMonadoPreset: break
                 }
                 if action == .stop || action == .forceStop { offerForceStop = false }
                 if action != .query { record(.info, "\(action.rawValue) Monado succeeded.") }
@@ -597,19 +663,24 @@ final class AppModel {
         }
     }
 
-    /// Writes staged Monado setting changes to the LaunchAgent (with a backup).
-    func saveMonadoSettings(_ changes: [String: SettingValue?]) async -> Bool {
+    /// Writes staged Monado setting changes to the LaunchAgent (with a backup), and optionally reloads.
+    func saveMonadoSettings(_ changes: [String: SettingValue?], reload: Bool = false) async -> Bool {
         guard let store = monadoSettingsStore, !changes.isEmpty, !isSwitchingStack else { return false }
         do {
             let backup = try store.write(changes)
             lastBackup = backup
             let names = changes.keys.compactMap { SettingsCatalog.descriptor(id: $0)?.title }.sorted().joined(separator: ", ")
             record(.info, "Saved Monado settings (\(names)). Previous LaunchAgent backed up to \(backup.path).")
+            if reload {
+                try await controller.reload()
+                record(.info, "Reloaded Monado to apply updated settings.")
+            }
             await refreshStatus()
             return true
         } catch {
             record(.error, "Saving Monado settings failed: \(error.localizedDescription)")
             self.error = UserFacingError("Could not save Monado settings", error)
+            await refreshStatus()
             return false
         }
     }

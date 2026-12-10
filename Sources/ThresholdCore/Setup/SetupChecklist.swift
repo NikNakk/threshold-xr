@@ -113,6 +113,34 @@ public struct SetupChecklist: Sendable, Equatable {
         ReleaseRepository.isDigest(id) ? "the shared build \(id.prefix(12))" : id
     }
 
+    /// A readable label for stack IDs like `stack-experimental-foveation-20261210-4`.
+    public static func friendlyStackName(_ id: String) -> String {
+        if ReleaseRepository.isDigest(id) { return "Shared build \(id.prefix(12))" }
+        guard id.hasPrefix("stack-") else { return id }
+        let parts = id.dropFirst("stack-".count).split(separator: "-").map(String.init)
+        guard let channel = parts.first, ["stable", "experimental"].contains(channel) else { return id }
+        let rest = Array(parts.dropFirst())
+        guard let dateIndex = rest.firstIndex(where: { $0.count == 8 && $0.allSatisfy(\.isNumber) }) else {
+            return id
+        }
+        let variant = rest[..<dateIndex].map(\.capitalized).joined(separator: " ")
+        let dateString = rest[dateIndex]
+        let formattedDate = Self.formatStackDate(dateString) ?? dateString
+        let revision = dateIndex + 1 < rest.count ? " (rev \(rest[(dateIndex + 1)...].joined(separator: "-")))" : ""
+        let label = variant.isEmpty ? channel.capitalized : "\(channel.capitalized) · \(variant)"
+        return "\(label) — \(formattedDate)\(revision)"
+    }
+
+    private static func formatStackDate(_ yyyymmdd: String) -> String? {
+        guard yyyymmdd.count == 8,
+              let year = Int(yyyymmdd.prefix(4)),
+              let month = Int(yyyymmdd.dropFirst(4).prefix(2)),
+              let day = Int(yyyymmdd.dropFirst(6).prefix(2)),
+              (1...12).contains(month), (1...31).contains(day) else { return nil }
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(day) \(months[month - 1]) \(year)"
+    }
+
     public init(_ inputs: Inputs) {
         var steps: [Step] = []
         let installed = inputs.installState == .installed

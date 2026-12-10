@@ -104,20 +104,35 @@ struct SidebarList: View {
     @Binding var selection: SidebarItem
 
     var body: some View {
-        List(items, selection: Binding($selection)) { item in
-            Label(item.title, systemImage: item.systemImage)
-                .padding(.leading, item.applicationSource == nil ? 0 : 16)
-                .badge(badge(for: item))
-                .tag(item)
+        List(selection: Binding($selection)) {
+            Section("Play") {
+                ForEach(playItems) { row($0) }
+            }
+            Section("System") {
+                ForEach(systemItems) { row($0) }
+            }
         }
     }
 
-    private var items: [SidebarItem] {
-        SidebarItem.allCases.filter { item in
-            guard let source = item.applicationSource else { return true }
-            // Keep the selected row while components are still being found.
-            return model.showsApplications(from: source) || item == selection
-        }
+    private func row(_ item: SidebarItem) -> some View {
+        Label(item.title, systemImage: item.systemImage)
+            .padding(.leading, item.applicationSource == nil ? 0 : 16)
+            .badge(badge(for: item))
+            .tag(item)
+    }
+
+    private var playItems: [SidebarItem] {
+        let sources = ApplicationCatalog.Source.allCases
+            .map(SidebarItem.applicationsFrom)
+            .filter { item in
+                guard let source = item.applicationSource else { return true }
+                return model.showsApplications(from: source) || item == selection
+            }
+        return [.home, .applications] + sources + [.vrCatalogue, .headset]
+    }
+
+    private var systemItems: [SidebarItem] {
+        [.components, .settings, .diagnostics]
     }
 
     private func badge(for item: SidebarItem) -> Int {

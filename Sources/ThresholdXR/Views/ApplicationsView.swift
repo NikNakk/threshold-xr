@@ -60,7 +60,7 @@ struct ApplicationsView: View {
         }
         .sheet(item: $importSelection) { selection in QuestAPKImportView(apk: selection.url).environment(model) }
         .sheet(item: $editor) { draft in ApplicationEditorView(draft: draft).environment(model) }
-        .sheet(isPresented: $showSteamSetup) { NotProtonSetupView(context: model.context) }
+        .sheet(isPresented: $showSteamSetup) { NotProtonSetupView(context: model.context).environment(model) }
         .alert("Application settings", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
             Button("OK") { importError = nil }
         } message: { Text(importError ?? "") }
@@ -228,9 +228,11 @@ struct ApplicationsView: View {
             HStack {
                 Text("Applications").font(.headline)
                 Spacer()
-                Button("Reveal Catalog File") { model.reveal(ShellAppCatalog.url(context: model.context).path) }
-                    .buttonStyle(.link)
-                    .help("Threshold Home's apps.json, shared by Threshold XR and Threshold Home")
+                if model.showDeveloperOptions {
+                    Button("Reveal Catalog File") { model.reveal(ShellAppCatalog.url(context: model.context).path) }
+                        .buttonStyle(.link)
+                        .help("Threshold Home's apps.json, shared by Threshold XR and Threshold Home")
+                }
             }
         }
     }
@@ -417,10 +419,16 @@ private struct ApplicationRow: View {
                     Button("Remove…", action: remove).disabled(active != nil)
                 }
             } else {
-                if target.steamAppID != nil {
+                let canEditPreset = model.notProtonCapabilities?.gameSettings == true
+                let canRecord = model.showDeveloperOptions && model.notProtonCapabilities?.recording == true
+                if target.steamAppID != nil && (canEditPreset || canRecord) {
                     Menu("Windows XR") {
-                        Button("Edit Preset…") { showWindowsPreset = true }
-                        Button("Record a Session…") { showSessionRecording = true }
+                        if canEditPreset {
+                            Button("Edit Preset…") { showWindowsPreset = true }
+                        }
+                        if canRecord {
+                            Button("Record a Session…") { showSessionRecording = true }
+                        }
                     }
                 }
                 Button("Manage in Steam") {

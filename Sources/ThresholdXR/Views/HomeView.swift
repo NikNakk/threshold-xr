@@ -7,21 +7,39 @@ struct HomeView: View {
     @State private var confirmStop = false
     @State private var confirmStart = false
     @State private var confirmSystemRuntime = false
+    @State private var showTechnicalDetails = false
+    @State private var initializedDetails = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let status = model.monado {
-                    statusGrid(status)
+                    readinessCard(status)
                     if let report = status.lastRun, report.hasProblems {
                         LastRunProblems(report: report, logPath: status.installation.agent?.standardErrorPath) {
                             selection = .diagnostics
                         }
                     }
                     ThresholdHomePanel()
-                    serviceControls(status)
-                    registration(status)
                     modes(status)
+                    DisclosureGroup("Runtime & Service Details", isExpanded: $showTechnicalDetails) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            statusGrid(status)
+                            serviceControls(status)
+                            registration(status)
+                        }
+                        .padding(.top, 10)
+                    }
+                    .font(.headline)
+                    .onAppear {
+                        if !initializedDetails {
+                            initializedDetails = true
+                            showTechnicalDetails = model.showDeveloperOptions
+                                || !status.installation.isInstalled
+                                || !status.isSessionRuntime
+                                || status.lastRun?.hasProblems == true
+                        }
+                    }
                 } else {
                     ProgressView("Checking Monado…")
                         .frame(maxWidth: .infinity, minHeight: 200)
@@ -30,6 +48,77 @@ struct HomeView: View {
             .padding(24)
             .frame(maxWidth: 960, alignment: .leading)
         }
+    }
+
+    // MARK: Readiness Hero
+
+    private func readinessCard(_ status: MonadoStatus) -> some View {
+        let checklist = model.setupChecklist
+        let ready = !checklist.needsAttention && status.installation.isInstalled
+        let activeStack = model.stackActivationStatus?.active?.stackID
+        return HStack(alignment: .top, spacing: 14) {
+            Image(systemName: ready ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .font(.system(size: 32))
+                .foregroundStyle(ready ? .green : .orange)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ready ? "Ready to Play" : "Setup Needed")
+                    .font(.title2.weight(.semibold))
+                Text(readinessSummary(status: status, ready: ready, activeStack: activeStack))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    StatusPill(text: status.headsetSummary.0, tone: status.headsetSummary.2)
+                    if let activeStack {
+                        StatusPill(text: SetupChecklist.friendlyStackName(activeStack), tone: .neutral)
+                    }
+                    if model.wantsWindowsGames || model.windowsPluginInstalled {
+                        let pluginReady = checklist[.windowsPlugin]?.state.isDone ?? model.windowsPluginInstalled
+                        StatusPill(text: pluginReady ? "Windows Steam Ready" : "Windows Plugin Needs Update",
+                                   tone: pluginReady ? .good : .caution)
+                    }
+                }
+                .padding(.top, 2)
+                HStack(spacing: 10) {
+                    if !ready {
+                        Button("Set Up Threshold XR…", systemImage: "checklist") {
+                            model.showSetupAssistant = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Button("Applications", systemImage: "square.grid.2x2") {
+                            selection = .applications
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("VR Catalogue", systemImage: "books.vertical") {
+                            selection = .vrCatalogue
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(ready ? Color.secondary.opacity(0.25) : Color.orange.opacity(0.6)))
+    }
+
+    private func readinessSummary(status: MonadoStatus, ready: Bool, activeStack: String?) -> String {
+        if !ready {
+            let pending = model.setupChecklist.steps.filter { step in
+                step.required && !step.state.isDone
+            }.map(\.title)
+            if !pending.isEmpty {
+                return "Finish \(pending.joined(separator: ", ")) in Set Up Threshold XR to start playing."
+            }
+            return "Finish setup to install and configure your OpenXR runtime."
+        }
+        if status.headsetState == .notDetected {
+            return "Everything is configured. Connect your PS VR2 when you are ready and launch any VR game — Monado starts automatically."
+        }
+        return "Your PS VR2 and OpenXR runtime are ready. Launch Threshold Home or start a VR game directly from Applications or Steam."
     }
 
     // MARK: Status

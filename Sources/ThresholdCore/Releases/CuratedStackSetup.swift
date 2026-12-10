@@ -15,6 +15,8 @@ public struct CuratedStackSetup: Sendable {
         /// A Threshold XR NotProton plugin from an earlier stack is still installed. It was
         /// built for that stack's Monado, so Windows games need a new composition.
         public var windowsPluginNeedsRebuild: Bool
+        /// True when the Windows NotProton plugin was automatically composed and installed with the stack.
+        public var windowsPluginUpdated: Bool = false
     }
 
     private let context: DiscoveryContext
@@ -27,7 +29,11 @@ public struct CuratedStackSetup: Sendable {
         self.activation = activation
     }
 
-    public func installAndActivate(_ published: PublishedStack) async throws -> Outcome {
+    public func installAndActivate(
+        _ published: PublishedStack,
+        autoComposeWindowsPlugin: Bool = false,
+        uevr: URL? = nil
+    ) async throws -> Outcome {
         let stack = published.stack
         try stack.validate()
         var downloaded = false
@@ -41,9 +47,17 @@ public struct CuratedStackSetup: Sendable {
             installed = try await installer.install(stack)
             downloaded = true
         }
-        let receipt = try await activation.activate(release: installed, composition: nil)
+        let notProton = NotProtonPluginInstaller(context: context)
+        var composition: URL?
+        if autoComposeWindowsPlugin && notProton.isNotProtonConfigured {
+            let store = NotProtonComponentStore(context: context)
+            let components = await installer.installedComponents()
+            composition = (try? await store.autoCompose(stack: installed.stack, installed: components, uevr: uevr))?.composition
+        }
+        let receipt = try await activation.activate(release: installed, composition: composition)
         return Outcome(receipt: receipt, installed: installed, downloaded: downloaded,
-                       windowsPluginNeedsRebuild: NotProtonPluginInstaller(context: context).isPluginInstalled)
+                       windowsPluginNeedsRebuild: composition == nil && notProton.isPluginInstalled,
+                       windowsPluginUpdated: composition != nil)
     }
 
     private static func order(_ a: ReleaseStack.Pin, _ b: ReleaseStack.Pin) -> Bool { a.component < b.component }

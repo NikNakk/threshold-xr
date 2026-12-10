@@ -72,4 +72,54 @@ struct NotProtonComponentStoreTests {
         try Data().write(to: loader)
         #expect(NotProtonComponentStore.releases(of: stack, installed: [kk]).contains { $0.role == .kosmickrispArm64 })
     }
+
+    private func version(
+        _ role: NotProtonComponentStore.Role,
+        id: String,
+        fex: Bool? = nil,
+        vulkanLayer: Bool? = nil
+    ) throws -> NotProtonComponentStore.Version {
+        var json: [String: Any] = ["role": role.rawValue, "id": id, "label": id]
+        if let fex { json["fex"] = fex }
+        if let vulkanLayer { json["vulkan_layer"] = vulkanLayer }
+        let data = try JSONSerialization.data(withJSONObject: json)
+        return try JSONDecoder().decode(NotProtonComponentStore.Version.self, from: data)
+    }
+
+    @Test func autoSelectionIncludesVulkanZinkAndFEXWhenSupported() throws {
+        let registered: [NotProtonComponentStore.Role: NotProtonComponentStore.Version] = [
+            .monado: try version(.monado, id: "m-x64"),
+            .monadoArm64: try version(.monadoArm64, id: "m-arm64"),
+            .bridge: try version(.bridge, id: "b-1", fex: true, vulkanLayer: true),
+            .dxmt: try version(.dxmt, id: "d-1", fex: true),
+            .xrizer: try version(.xrizer, id: "x-1"),
+            .kosmickrisp: try version(.kosmickrisp, id: "kk-x64"),
+            .kosmickrispArm64: try version(.kosmickrispArm64, id: "kk-arm64"),
+            .zink: try version(.zink, id: "z-1", vulkanLayer: true),
+            .uevr: try version(.uevr, id: "u-1"),
+        ]
+        let full = NotProtonComponentStore.autoSelection(registered: registered, includeFEX: true, includeUEVR: false)
+        #expect(full == [
+            .monado: "m-x64", .monadoArm64: "m-arm64", .bridge: "b-1", .dxmt: "d-1",
+            .xrizer: "x-1", .kosmickrisp: "kk-x64", .kosmickrispArm64: "kk-arm64", .zink: "z-1",
+        ])
+
+        var legacy = registered
+        legacy[.bridge] = try version(.bridge, id: "b-old", fex: false, vulkanLayer: false)
+        let dxmtOnly = NotProtonComponentStore.autoSelection(registered: legacy, includeFEX: true, includeUEVR: true)
+        #expect(dxmtOnly == [
+            .monado: "m-x64", .bridge: "b-old", .dxmt: "d-1", .xrizer: "x-1", .uevr: "u-1",
+        ])
+    }
+
+    @Test func preferredRunnersPairRegularRosettaWithPreviewFEX() {
+        let runners = [
+            NotProtonPluginInstaller.Runner(id: "notproton-preview-fex", build: "27.0.0.41303", flavor: .fex),
+            NotProtonPluginInstaller.Runner(id: "notproton-preview-rosetta", build: "27.0.0.41303", flavor: .rosetta),
+            NotProtonPluginInstaller.Runner(id: "notproton-26.3", build: "26.3.0.39832", flavor: .rosetta),
+        ]
+        let picked = NotProtonComponentStore.preferredRunners(from: runners)
+        #expect(picked?.base.id == "notproton-26.3")
+        #expect(Set(picked?.fex.map(\.id) ?? []) == ["notproton-preview-fex", "notproton-preview-rosetta"])
+    }
 }

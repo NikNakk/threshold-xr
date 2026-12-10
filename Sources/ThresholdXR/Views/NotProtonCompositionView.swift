@@ -4,6 +4,7 @@ import ThresholdCore
 struct NotProtonCompositionView: View {
     private typealias Role = NotProtonComponentStore.Role
 
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let context: DiscoveryContext
     private let store: NotProtonComponentStore
@@ -136,7 +137,7 @@ struct NotProtonCompositionView: View {
                     ForEach(Role.allCases.filter(\.required)) { role in versionPicker(role) }
                 }
                 Section("Optional components") {
-                    ForEach(Role.allCases.filter { !$0.required }) { role in versionPicker(role) }
+                    ForEach(optionalRoles) { role in versionPicker(role) }
                     LabeledContent("Vulkan route", value: vulkanRoute)
                     Text("""
                         Vulkan games need KosmicKrisp x86_64, plus KosmicKrisp arm64 when serving a FEX tool. \
@@ -201,6 +202,9 @@ struct NotProtonCompositionView: View {
             if let saved {
                 variants = saved.variants
                 uevr = saved.uevr.map { URL(fileURLWithPath: $0) }
+            } else {
+                let context = context
+                variants = await Task.detached { NotProtonGameSettings(context: context).capabilities.pluginVariants }.value
             }
             await refresh()
             await chooseStack()
@@ -216,6 +220,16 @@ struct NotProtonCompositionView: View {
                 await refresh()
                 if choices(version.role).contains(where: { $0.id == version.id }) { selection[version.role] = version.id }
             }
+        }
+    }
+
+    private var optionalRoles: [Role] {
+        Role.allCases.filter { role in
+            guard !role.required else { return false }
+            if role == .vulkanWine {
+                return model.showDeveloperOptions || selection[.vulkanWine] != nil || !bridgeLayer
+            }
+            return true
         }
     }
 
@@ -296,9 +310,11 @@ struct NotProtonCompositionView: View {
             // Optional roles change only if already chosen: UEVR needs a folder.
             let fex = !fexBuild.isEmpty
             let wanted = Set(saved?.optional ?? [])
+            let autoVulkan = registered[.bridge]?.vulkanLayer == true
             for (role, version) in registered
             where role.required || role == .monadoArm64 || selection[role] != nil || wanted.contains(role.rawValue) ||
-                (role == .kosmickrispArm64 && fex && (selection[.kosmickrisp] != nil || wanted.contains(Role.kosmickrisp.rawValue))) {
+                (saved == nil && autoVulkan && (role == .kosmickrisp || (role == .zink && version.vulkanLayer == true))) ||
+                (role == .kosmickrispArm64 && fex && (selection[.kosmickrisp] != nil || wanted.contains(Role.kosmickrisp.rawValue) || (saved == nil && autoVulkan))) {
                 selection[role] = version.id
             }
             // Versions registered by hand, such as a local build, that the last build used.
@@ -369,6 +385,7 @@ struct NotProtonCompositionView: View {
 
 private struct NotProtonRegistrationView: View {
     private typealias Role = NotProtonComponentStore.Role
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let store: NotProtonComponentStore
     let releases: ReleaseInstaller

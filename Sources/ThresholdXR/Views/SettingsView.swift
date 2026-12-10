@@ -51,20 +51,25 @@ struct SettingsView: View {
         }
     }
 
+    private var showsDeveloperPresets: Bool { showAdvanced || model.showDeveloperOptions }
+
+    @ViewBuilder
     private var presetSection: some View {
-        Section("Monado Service Preset") {
-            Picker("Preset", selection: $servicePreset) {
-                ForEach(MonadoServicePresets.Preset.allCases) { Text($0.title).tag($0) }
+        if showsDeveloperPresets {
+            Section("Monado Service Preset") {
+                Picker("Preset", selection: $servicePreset) {
+                    ForEach(MonadoServicePresets.Preset.allCases) { Text($0.title).tag($0) }
+                }
+                if servicePreset == .simulator {
+                    Toggle("Rotate view", isOn: $simulation.rotate)
+                    TextField("Pitch (degrees)", value: $simulation.pitch, format: .number)
+                    TextField("Yaw (degrees)", value: $simulation.yaw, format: .number)
+                    TextField("Width (pixels)", value: $simulation.width, format: .number)
+                    TextField("Height (pixels)", value: $simulation.height, format: .number)
+                }
+                Button("Apply Preset…") { confirmPreset = true }
+                    .disabled(model.busyAction != nil || !drafts.isEmpty || model.monado?.installation.isInstalled != true)
             }
-            if servicePreset == .simulator {
-                Toggle("Rotate view", isOn: $simulation.rotate)
-                TextField("Pitch (degrees)", value: $simulation.pitch, format: .number)
-                TextField("Yaw (degrees)", value: $simulation.yaw, format: .number)
-                TextField("Width (pixels)", value: $simulation.width, format: .number)
-                TextField("Height (pixels)", value: $simulation.height, format: .number)
-            }
-            Button("Apply Preset…") { confirmPreset = true }
-                .disabled(model.busyAction != nil || !drafts.isEmpty || model.monado?.installation.isInstalled != true)
         }
     }
 
@@ -80,11 +85,13 @@ struct SettingsView: View {
             if let error = model.monadoSettingsError {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("These values are stored in Monado's own LaunchAgent, where Monado's installer and preference scripts keep them. Threshold XR edits only the variables you change and backs up the file first.")
-                        .foregroundStyle(.secondary)
-                    if let agent = model.monado?.installation.agentPlistURL {
-                        PathText(path: agent.path)
+                if showsDeveloperPresets {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("These values are stored in Monado's own LaunchAgent, where Monado's installer and preference scripts keep them. Threshold XR edits only the variables you change and backs up the file first.")
+                            .foregroundStyle(.secondary)
+                        if let agent = model.monado?.installation.agentPlistURL {
+                            PathText(path: agent.path)
+                        }
                     }
                 }
                 pendingBanner
@@ -96,7 +103,7 @@ struct SettingsView: View {
         ForEach(order.filter { groups[$0] != nil }, id: \.self) { group in
             Section(group) {
                 ForEach(groups[group] ?? [], id: \.descriptor.id) { value in
-                    MonadoSettingRow(value: value, draft: binding(for: value.descriptor.id))
+                    MonadoSettingRow(value: value, draft: binding(for: value.descriptor.id), showTechnical: showsDeveloperPresets)
                 }
             }
         }
@@ -104,14 +111,15 @@ struct SettingsView: View {
         if !model.monadoSettings.isEmpty {
             Section {
                 HStack {
-                    if let backup = model.lastBackup {
+                    if showsDeveloperPresets, let backup = model.lastBackup {
                         Button("Show Backup") { model.reveal(backup.path) }
                             .buttonStyle(.link)
                     }
                     Spacer()
                     Button("Revert") { drafts.removeAll() }
                         .disabled(drafts.isEmpty || saving)
-                    Button("Save Changes") { save() }
+                    let autoReload = model.monado?.isServiceRunning == false
+                    Button(autoReload ? "Save & Apply" : "Save Changes") { save(autoReload: autoReload) }
                         .keyboardShortcut("s", modifiers: .command)
                         .buttonStyle(.borderedProminent)
                         .disabled(drafts.isEmpty || saving || validationProblem != nil)
@@ -163,14 +171,14 @@ struct SettingsView: View {
         return nil
     }
 
-    private func save() {
+    private func save(autoReload: Bool = false) {
         saving = true
         let changes = drafts.mapValues { change -> SettingValue? in
             if case let .set(value) = change { return value }
             return nil
         }
         Task {
-            if await model.saveMonadoSettings(changes) { drafts.removeAll() }
+            if await model.saveMonadoSettings(changes, reload: autoReload) { drafts.removeAll() }
             saving = false
         }
     }
@@ -212,6 +220,7 @@ private struct MonadoSettingRow: View {
     @Environment(AppModel.self) private var model
     let value: MonadoSettingValue
     @Binding var draft: DraftChange?
+    var showTechnical: Bool = false
 
     private var descriptor: SettingDescriptor { value.descriptor }
 
@@ -241,16 +250,20 @@ private struct MonadoSettingRow: View {
                     .frame(maxWidth: 320, alignment: .trailing)
             }
             HStack(spacing: 10) {
-                Text(descriptor.environmentVariable ?? "").font(.caption.monospaced())
+                if showTechnical {
+                    Text(descriptor.environmentVariable ?? "").font(.caption.monospaced())
+                }
                 Text(stateText).font(.caption)
-                Text(descriptor.applyMode.rawValue).font(.caption)
+                if showTechnical {
+                    Text(descriptor.applyMode.rawValue).font(.caption)
+                }
                 Spacer()
                 if value.isSet || draft == .set(descriptor.defaultValue ?? .text("")) {
-                    Button("Use Monado Default") { draft = .reset }
+                    Button("Reset to Default") { draft = .reset }
                         .buttonStyle(.link)
                         .font(.caption)
                         .disabled(draft == .reset)
-                        .help("Remove the variable so Monado uses its built-in default.")
+                        .help("Remove the custom setting so Monado uses its built-in default.")
                 }
             }
             .foregroundStyle(.secondary)
