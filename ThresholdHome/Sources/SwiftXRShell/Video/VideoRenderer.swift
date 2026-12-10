@@ -169,6 +169,8 @@ final class VideoRenderer {
         projectionMode = mode
         if mode == .flat || mode == .eac360 {
             stereoLayout = .mono
+        } else if mode == .equirect360 {
+            // A 2:1 frame is one eye; keep whatever layout the source was detected or set to.
         } else if stereoLayout == .mono {
             stereoLayout = .sideBySide
         }
@@ -217,7 +219,7 @@ final class VideoRenderer {
         if projectionMode != .flat,
            anchor == nil,
            frame.trackingState.orientationValid {
-            anchor = projectionMode == .insv
+            anchor = projectionMode == .insv || projectionMode == .equirect360
                 ? .horizonLevel(left: VideoProjectionAnchor.orientation(of: frame.views[0]),
                                 right: VideoProjectionAnchor.orientation(of: frame.views[1]))
                 : .from(view: frame.views[0])
@@ -277,11 +279,20 @@ final class VideoRenderer {
                 let viewToWorld = simd_float3x3(VideoProjectionAnchor.orientation(of: view))
                 let viewToBody = worldToBody * viewToWorld
                 let fov = view.fov
+                #if canImport(DepthReprojectionCore)
+                let offsets = warped.flatMap { texture in
+                    insvReprojection.flatMap { $0.renderer.rayOffsets ? (texture, simd_float3x3($0.renderer.atlasToBody)) : nil }
+                }
+                #else
+                let offsets: (texture: any MTLTexture, atlasToBody: simd_float3x3)? = nil
+                #endif
                 insvRenderer.encode(pair, calibration: calibration, viewToBody: viewToBody,
                     fov: SIMD4(tan(fov.angleLeft), tan(fov.angleRight), tan(fov.angleDown), tan(fov.angleUp)),
-                    showSeams: showSeams, encoder: encoder)
+                    showSeams: showSeams, rayOffsets: offsets, encoder: encoder)
                 #if canImport(DepthReprojectionCore)
-                if let warped {
+                if offsets != nil {
+                    renderedINSVDepth = true
+                } else if let warped {
                     insvReprojection?.renderer.present(warped, encoder: encoder)
                     renderedINSVDepth = true
                 }
@@ -491,6 +502,18 @@ final class VideoRenderer {
                 uint(uniforms.parameters.z),
                 uint(uniforms.parameters.w)
             );
+            return video.sample(videoSampler, uv);
+        }
+
+        if (projectionMode == 5) {
+            const float longitude = atan2(localX, localForward);
+            const float latitude = asin(clamp(localY, -1.0, 1.0));
+            float2 uv = float2(longitude / (2.0 * PI) + 0.5, 0.5 - latitude / PI);
+            if (stereoLayout == 1) {
+                uv.x = (uv.x + float(eye)) * 0.5;
+            } else if (stereoLayout == 2) {
+                uv.y = (uv.y + float(eye)) * 0.5;
+            }
             return video.sample(videoSampler, uv);
         }
 

@@ -11,7 +11,7 @@ When A1 motion metadata is usable, playback starts in **Horizon** mode. **Off** 
 | Layer | Implementation |
 | --- | --- |
 | Container | AVFoundation enumerates and reads compressed media tracks. An independent random-access reader handles indexed and contiguous V3 trailers, bounded protobuf fields, and raw record byte ranges. Indexed records may be padded. No assumption about 128 KiB or 256 KiB alignment is needed. |
-| Camera information | Embedded legacy, polynomial and unified Mei calibration layouts are parsed into separate lens parameters. Legacy v1 is preferred when present, following GyroView's far-field comparison. Mei v6 currently draws the five radial terms and first tangential pair. Other original and current calibration fields remain accessible in the info record. |
+| Camera information | Embedded legacy, polynomial and unified Mei calibration layouts are parsed into separate lens parameters. The v3 Mei calibration (fields 54 and 56) is used when present, because Insta360 Studio projects with it; the v2 polynomial and v1 equidistant layouts are fallbacks. Mei draws up to five radial terms (three on the A1) and the first tangential pair. Other original and current calibration fields remain accessible in the info record. |
 | Decode and timing | VideoToolbox requires hardware acceleration. The A1 can carry profile zero in its `hvcC` header. The decoder configuration is repaired from the SPS and the compressed samples are associated with the repaired description while sharing their original block buffers. The decoder queue aligns lens presentation timestamps within 45% of a frame, capped at 12 ms. Older unmatched lens frames and pairs superseded during catch-up are dropped. |
 | Clock | An audio-only AVPlayer composition drives the clock when audio is present. Silent clips use a monotonic host clock. A new seek generation releases and rebuilds the two readers, starts from preceding sync samples and clears the displayed pair. When video falls behind, the clock holds while the decoder catches up. |
 | Textures | An IOSurface-backed CVPixelBuffer per lens feeds Metal luma and interleaved chroma views. The shader expands full or video range and converts the YCbCr matrix, transfer and primaries before blending in linear light. Output targets SDR. HLG and PQ have an SDR rolloff. |
@@ -32,6 +32,19 @@ swift run swiftxr-shell --preview-insv /path/to/original.insv /tmp/a1-seam.png 1
 THRESHOLD_INSV_DIAGNOSTICS=1 swift run swiftxr-shell --benchmark-insv /path/to/original.insv 60
 swift test --filter INSVTests
 ```
+
+`THRESHOLD_INSV_CALIBRATION=legacy` or `polynomial` selects an older lens model for comparison; the default is `mei`.
+
+Two export commands write raw frames for offline analysis. Each record is the presentation time as a little-endian Float64 followed by BGRA rows:
+
+```sh
+# Every frame as a camera-fixed equirectangular panorama, e.g. at DA360's 1036 × 518 input
+swift run -c release swiftxr-shell --export-da360-insv /path/to/original.insv /tmp/a1.bgra 1036 518
+# COUNT frames from FIRST-FRAME at 1920 × 960: the blend, then each lens alone
+swift run -c release swiftxr-shell --preview-insv /path/to/original.insv /tmp/pairs.bgra FIRST-FRAME lens-pairs COUNT
+```
+
+The panorama export uses the same camera-fixed atlas as the depth sidecar, so its frames can feed a panoramic depth model directly.
 
 Preview modes are `viewport`, `panorama` (default), `seam`, and `off`. The preview path renders the same shader into a Metal target and reads back only the final PNG. The decode benchmark runs against the playback clock and reports distinct presented pairs and dropped frames. Decode fps is calculated over time spent in each track's VideoToolbox decode calls. It excludes input I/O, headset rendering and pacing.
 

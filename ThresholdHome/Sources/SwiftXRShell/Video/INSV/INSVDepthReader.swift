@@ -15,7 +15,10 @@ actor INSVDepthReader {
             from: Data(contentsOf: directory.appendingPathComponent("manifest.json")))
         let q = manifest.atlasToCameraQuaternionXYZW
         guard manifest.version == 1, manifest.projection == "equirectangular-right-up-backward",
-              manifest.valueFormat == "float16le-frame-relative-inverse-range",
+              [INSVDepthSidecar.relativeInverseRange, INSVDepthSidecar.scaledInverseDepth].contains(manifest.valueFormat),
+              manifest.valueFormat != INSVDepthSidecar.scaledInverseDepth || manifest.frames.allSatisfy({
+                  $0.inverseDepthScale.map { $0.isFinite && $0 > 0 } ?? false }),
+              manifest.tearThreshold.map({ $0.isFinite && $0 > 0 }) ?? true,
               manifest.confidenceFormat == "uint8-overlap-agreement", manifest.compression == "lzfse-per-frame",
               (1...4096).contains(manifest.width), (1...2048).contains(manifest.height),
               q.count == 4, q.allSatisfy(\.isFinite),
@@ -31,7 +34,7 @@ actor INSVDepthReader {
     }
 
     nonisolated func verifyRecording(_ recording: URL) async throws {
-        let hashTask = Task.detached(priority: .utility) { try INSVDepthSidecar.contentHash(sourceURL: recording) }
+        let hashTask = Task.detached(priority: .utility) { try INSVDepthSidecar.cachedContentHash(sourceURL: recording) }
         let hash = try await withTaskCancellationHandler { try await hashTask.value } onCancel: { hashTask.cancel() }
         guard hash == manifest.videoSHA256 else { throw INSVError.invalid("Spherical depth belongs to a different recording") }
     }

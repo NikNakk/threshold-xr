@@ -12,6 +12,11 @@ enum VideoControlCommand {
     case setStereoLayout(VideoStereoLayout)
     case setStabilization(INSVStabilization)
     case toggleINSVSeamOverlay
+    /// Start (or resume) the playing clip's depth track, ahead of any other.
+    case generateDepth
+    case pauseDepth
+    /// The first press arms it; a second within a few seconds deletes the playing clip's depth track.
+    case deleteDepth
     case showFiles
     case showYouTube
     case home
@@ -31,6 +36,11 @@ final class VideoControlsModel: ObservableObject {
     @Published var insvModes: [INSVStabilization] = []
     @Published var insvStabilization: INSVStabilization = .off
     @Published var insvSeamOverlay = false
+    /// The playing A1 original, when depth can be made for it.
+    @Published var depthClip: String?
+    /// Expected size and generation time of its depth track.
+    @Published var depthEstimate: (bytes: Double, seconds: Double)?
+    @Published var depthDeleteArmed = false
 
     var commandHandler: ((VideoControlCommand) -> Void)?
 
@@ -178,6 +188,9 @@ struct VideoControlsView: View {
                         Button(model.insvSeamOverlay ? "Hide Seam" : "Show Seam") { model.send(.toggleINSVSeamOverlay) }
                     }
                     .buttonStyle(.borderedProminent)
+                    if let clip = model.depthClip {
+                        VideoDepthRow(model: model, clip: clip)
+                    }
                 } else {
                     HStack(spacing: 11) {
                         Text("Projection")
@@ -188,6 +201,7 @@ struct VideoControlsView: View {
                         projectionButton("VR180", .vr180Equirect)
                         projectionButton("Fisheye", .vr180Fisheye)
                         projectionButton("EAC360", .eac360)
+                        projectionButton("360", .equirect360)
                         Spacer()
                     }
 
@@ -251,5 +265,109 @@ struct VideoControlsView: View {
         let secs = total % 60
         if hours > 0 { return String(format: "%d:%02d:%02d", hours, minutes, secs) }
         return String(format: "%d:%02d", minutes, secs)
+    }
+}
+
+/// The playing clip's depth track: an offer to make it (with its size), progress while it is made,
+/// and pause, resume and delete.
+@MainActor
+private struct VideoDepthRow: View {
+    @ObservedObject var model: VideoControlsModel
+    @ObservedObject private var depth = INSVDepthLibrary.shared
+    let clip: String
+
+    var body: some View {
+        let state = depth.state(for: clip)
+        HStack(spacing: 11) {
+            Text("Depth")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.68))
+            switch state {
+            case .none:
+                Button { model.send(.generateDepth) } label: {
+                    Label(generateTitle, systemImage: "cube.transparent")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!depth.isAvailable)
+                if !depth.isAvailable { detail("DA360 model not installed") }
+                Spacer()
+            case .queued, .hashing:
+                ProgressView().controlSize(.small)
+                detail(state == .hashing ? "Reading the clip…" : queuedText)
+                Spacer()
+                Button("Cancel") { model.send(.pauseDepth) }.buttonStyle(.bordered)
+            case let .generating(fraction, secondsLeft):
+                ProgressView(value: fraction).frame(width: 300).tint(.accentColor)
+                detail(progressText(fraction, secondsLeft))
+                Spacer()
+                Button { model.send(.pauseDepth) } label: { Label("Pause", systemImage: "pause.fill") }
+                    .buttonStyle(.bordered)
+                deleteButton
+            case let .paused(fraction):
+                if let fraction { ProgressView(value: fraction).frame(width: 300).tint(.gray) }
+                detail(pausedText(fraction))
+                Spacer()
+                Button { model.send(.generateDepth) } label: { Label("Resume", systemImage: "play.fill") }
+                    .buttonStyle(.borderedProminent)
+                deleteButton
+            case .ready:
+                Label("Ready", systemImage: "cube.fill").foregroundStyle(.green)
+                    .font(.system(size: 16, weight: .semibold))
+                detail(sizeText)
+                Spacer()
+                deleteButton
+            case let .failed(message):
+                Label("Failed", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    .font(.system(size: 16, weight: .semibold))
+                detail(message).lineLimit(1)
+                Spacer()
+                Button("Retry") { model.send(.generateDepth) }.buttonStyle(.borderedProminent)
+                deleteButton
+            }
+        }
+    }
+
+    private var deleteButton: some View {
+        Button(role: .destructive) { model.send(.deleteDepth) } label: {
+            Label(model.depthDeleteArmed ? "Confirm delete" : "Delete", systemImage: "trash")
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(model.depthDeleteArmed ? .red : .gray)
+    }
+
+    private func detail(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(.white.opacity(0.75))
+            .monospacedDigit()
+    }
+
+    private var generateTitle: String {
+        guard let estimate = model.depthEstimate, estimate.bytes > 0 else { return "Generate depth" }
+        return "Generate depth (≈\(Int64(estimate.bytes).depthSizeLabel), ~\(depthDurationLabel(estimate.seconds)))"
+    }
+
+    private var sizeText: String { depth.trackBytes(forClip: clip)?.depthSizeLabel ?? "" }
+
+    private var queuedText: String {
+        guard let other = depth.runningClip, other != clip else { return "Queued" }
+        return "Queued after \(URL(fileURLWithPath: other).lastPathComponent)"
+    }
+
+    private func progressText(_ fraction: Double, _ secondsLeft: Double?) -> String {
+        var parts = [String(format: "%.0f%%", fraction * 100)]
+        if let secondsLeft { parts.append("\(depthDurationLabel(secondsLeft)) left") }
+        if let bytes = depth.trackBytes(forClip: clip) {
+            // The final size, extrapolated once a few percent is written.
+            parts.append(fraction > 0.05 ? "\(bytes.depthSizeLabel) of ~\(Int64(Double(bytes) / fraction).depthSizeLabel)"
+                                         : bytes.depthSizeLabel)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func pausedText(_ fraction: Double?) -> String {
+        var parts = ["Paused" + (fraction.map { String(format: " at %.0f%%", $0 * 100) } ?? "")]
+        if !sizeText.isEmpty { parts.append(sizeText) }
+        return parts.joined(separator: " · ")
     }
 }

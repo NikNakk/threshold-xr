@@ -497,3 +497,13 @@ The Shell remains separate from SwiftXR itself: SwiftXR is the reusable SDK/fram
 Use Open Video… or drag an original `.insv` onto Threshold XR's Home panel.
 In the headset, use Video → Files. See [native INSV playback](../docs/insv-playback.md)
 for controls, supported formats, diagnostics and measured desktop results.
+
+### 360° equirectangular video
+
+Monoscopic or stereo 360° equirectangular files, such as Insta360 Studio exports, open in a
+full-sphere **360** projection with a level horizon. The mode is chosen from the file's Spherical
+Video metadata (V2 `st3d`/`sv3d` boxes or the V1 XMP `uuid` box), which takes precedence over
+filename rules. A half-width `equi` crop is played as VR180. For unlabelled files, choose **360**
+in the projection controls or set `SWIFTXR_VIDEO_PROJECTION=equirect360`; the stereo layout then
+follows the aspect ratio (2:1 mono, 1:1 top/bottom, 4:1 side by side). The metadata's initial
+pose is reported but not yet applied.

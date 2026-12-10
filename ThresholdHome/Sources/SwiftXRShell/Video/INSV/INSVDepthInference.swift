@@ -102,13 +102,13 @@ final class INSVDepthInference {
 
     /// The caller consumes each result before the next prediction reuses its backing image.
     func predict(pair: INSVFramePair, calibration: INSVCalibration, renderer: INSVRenderer,
-                 viewToBody: simd_float3x3, fov: SIMD4<Float>) async throws -> INSVDepthImage {
+                 viewToBody: simd_float3x3, fov: SIMD4<Float>, panorama: Bool = false) async throws -> INSVDepthImage {
         guard let command = queue.makeCommandBuffer() else {
             throw INSVError.invalid("Could not create the inference input command")
         }
         try renderer.prepare(pair, calibration: calibration, commandBuffer: command)
         let encoder = try Self.renderEncoder(target: color.texture, on: command)
-        renderer.encode(pair, calibration: calibration, viewToBody: viewToBody, fov: fov, encoder: encoder)
+        renderer.encode(pair, calibration: calibration, viewToBody: viewToBody, fov: fov, panorama: panorama, encoder: encoder)
         encoder.endEncoding()
         try await Self.complete(command)
         let start = CACurrentMediaTime()

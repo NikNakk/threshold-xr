@@ -74,3 +74,41 @@ final class INSVPerformance {
         longest = 0
     }
 }
+
+/// Per-frame timeline of video mode for finding dropped frames, written as CSV to the path in
+/// `THRESHOLD_FRAME_TRACE`. All times are CACurrentMediaTime seconds; GPU times arrive later
+/// from completion handlers and are written as their own rows keyed by frame index.
+///   frame,entry,beforeXR,encodeStart,encodeEnd,exit,displayTimeNs,periodNs,playing,depth
+///   gpu,frame,start,end
+@MainActor
+final class FrameTrace {
+    static let shared: FrameTrace? = ProcessInfo.processInfo.environment["THRESHOLD_FRAME_TRACE"].flatMap { FrameTrace(path: $0) }
+    private let handle: FileHandle
+    private let lock = OSAllocatedUnfairLock(initialState: [String]())
+    private var index = 0
+    var entry = 0.0, beforeXR = 0.0, encodeStart = 0.0, encodeEnd = 0.0
+
+    private init?(path: String) {
+        guard FileManager.default.createFile(atPath: path, contents: nil),
+              let handle = FileHandle(forWritingAtPath: path) else { return nil }
+        self.handle = handle
+        print("[trace] writing frame timeline to \(path)")
+    }
+
+    func gpu(_ buffer: any MTLCommandBuffer) {
+        let frame = index, lock = self.lock
+        buffer.addCompletedHandler { b in
+            lock.withLock { $0.append(String(format: "gpu,%d,%.6f,%.6f", frame, b.gpuStartTime, b.gpuEndTime)) }
+        }
+    }
+
+    func finish(frame: XRFrame, playing: Bool, depth: Bool) {
+        let exit = CACurrentMediaTime()
+        var rows = lock.withLock { rows in defer { rows.removeAll() }; return rows }
+        rows.append(String(format: "frame,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%lld,%lld,%d,%d", index, entry, beforeXR, encodeStart, encodeEnd,
+                           exit, frame.predictedDisplayTime, frame.predictedDisplayPeriod, playing ? 1 : 0, depth ? 1 : 0))
+        handle.write((rows.joined(separator: "\n") + "\n").data(using: .utf8)!)
+        index += 1
+        encodeStart = 0; encodeEnd = 0
+    }
+}

@@ -31,6 +31,53 @@ enum INSVCommand {
             print("Other tracks: \(other.map { $0.mediaType.rawValue }.joined(separator: ", "))")
             return
         }
+        if args[0] == "--depth-queue-insv" {
+            // Drives the depth library from the command line: --depth-queue-insv FILE [FILE...] queues the
+            // files; then any of --first-after / --pause-after / --resume-after / --delete-after SECONDS FILE
+            // ask for a clip first (as Generate depth does while it plays), pause it, resume it or delete its
+            // track at that time. Prints each state change until nothing is left to do, then the track list.
+            var files = Array(args.dropFirst())
+            var actions: [(seconds: Double, verb: String, path: String)] = []
+            while let k = files.firstIndex(where: { $0.hasPrefix("--") && $0.hasSuffix("-after") }), k + 2 < files.count,
+                  let seconds = Double(files[k + 1]) {
+                actions.append((seconds, String(files[k].dropFirst(2).dropLast(6)), files[k + 2]))
+                files.removeSubrange(k...(k + 2))
+            }
+            actions.sort { $0.seconds < $1.seconds }
+            let library = INSVDepthLibrary.shared
+            guard library.isAvailable else { throw INSVError.invalid("Set THRESHOLD_DA360_MODEL to the DA360 model package") }
+            for file in files { library.enqueue(file) }
+            let started = ProcessInfo.processInfo.systemUptime
+            var shown: [String: String] = [:]
+            while true {
+                let elapsed = ProcessInfo.processInfo.systemUptime - started
+                while let next = actions.first, elapsed >= next.seconds {
+                    actions.removeFirst()
+                    print(String(format: "%6.1f s  -- %@ %@", elapsed, next.verb, URL(fileURLWithPath: next.path).lastPathComponent))
+                    switch next.verb {
+                    case "first", "resume": library.enqueue(next.path, first: next.verb == "first")
+                    case "pause": library.pause(next.path)
+                    case "delete": await library.delete(clip: next.path)
+                    default: throw INSVError.invalid("Unknown action --\(next.verb)-after")
+                    }
+                }
+                for (path, state) in library.states {
+                    let coarse = if case let .generating(f, _) = state { "generating \(Int(f * 10) * 10)%" } else { "\(state)" }
+                    if shown[path] != coarse {
+                        shown[path] = coarse
+                        print(String(format: "%6.1f s  %@: %@", elapsed, URL(fileURLWithPath: path).lastPathComponent, coarse))
+                    }
+                }
+                if actions.isEmpty, library.isIdle { break }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            library.reloadTracks()
+            for track in library.tracks {
+                print("Track \(track.name): \(track.bytes.depthSizeLabel), complete \(track.complete), "
+                      + "fraction \(track.fraction.map { String(format: "%.3f", $0) } ?? "unknown")")
+            }
+            return
+        }
         guard let device = MTLCreateSystemDefaultDevice() else { throw INSVError.invalid("Metal is unavailable") }
         let source = try await INSVPlayback.open(url, device: device)
         try await source.prepare()
@@ -65,6 +112,19 @@ enum INSVCommand {
                 start: start, count: allFrames ? nil : count, stride: stride, device: device)
             return
         }
+        if args[0] == "--scale-track-insv" {
+            // Fit a DA360 sidecar's metric scale to the recording's GPS; rewrites the sidecar's manifest.
+            #if canImport(DepthReprojectionCore)
+            guard (3...4).contains(args.count), let stride = args.count > 3 ? Int(args[3]) : 5, (1...1000).contains(stride) else {
+                throw INSVError.invalid("Usage: --scale-track-insv FILE SIDECAR [sample-stride]")
+            }
+            try await INSVScaleTrack.run(source: source, sidecar: URL(fileURLWithPath: args[2], isDirectory: true),
+                                         stride: stride, device: device)
+            return
+            #else
+            throw INSVError.invalid("Build Threshold Home with THRESHOLD_DEPTH_CORE_PATH to fit scale tracks")
+            #endif
+        }
         if args[0] == "--stereo-preview-insv" {
             guard (4...6).contains(args.count) else {
                 throw INSVError.invalid("Usage: --stereo-preview-insv FILE MODEL PNG [seconds] [disparity]")
@@ -79,6 +139,31 @@ enum INSVCommand {
             let frame = try await waitForFrame(source)
             try await INSVStereoPreview.render(source: source, pair: frame, modelURL: URL(fileURLWithPath: args[2]),
                                                 output: URL(fileURLWithPath: args[3]), disparity: disparity, device: device)
+            return
+        }
+        if args[0] == "--export-da360-insv" {
+            // Camera-fixed blended panoramas for offline panoramic depth, in the sidecar's
+            // atlas orientation: records of PTS (Float64) then BGRA rows, for every frame.
+            // Optional FIRST-FRAME and COUNT export part of the clip, e.g. a high-resolution colour guide.
+            guard args.count == 5 || args.count == 7, let width = Int(args[3]), let height = Int(args[4]), width == 2 * height, height > 0 else {
+                throw INSVError.invalid("Usage: --export-da360-insv FILE RAW WIDTH HEIGHT [FIRST-FRAME COUNT]")
+            }
+            let atlas = simd_float3x3(INSVMotion.a1Mounting) * simd_float3x3(diagonal: SIMD3(1, -1, -1))
+            let all = Int((source.duration.seconds / source.frameInterval).rounded(.up))
+            let first = args.count == 7 ? Int(args[5]) : 0, count = args.count == 7 ? Int(args[6]) : all
+            guard let first, let count, first >= 0, count > 0, first < all else {
+                throw INSVError.invalid("Specify a first frame inside the clip and a positive count")
+            }
+            let frames = min(count, all - first)
+            try await exportPanoramas(source, device: device, to: URL(fileURLWithPath: args[2]), start: first, count: frames,
+                                      width: width, height: height, layers: 1, rotation: { _ in atlas }, stopAtEnd: true)
+            return
+        }
+        if args[0] == "--preview-insv", args.count == 6, args[4] == "lens-pairs" {
+            guard let start = Int(args[3]), let count = Int(args[5]), start >= 0, count > 0 else {
+                throw INSVError.invalid("Usage: --preview-insv FILE RAW FIRST-FRAME lens-pairs COUNT")
+            }
+            try await exportLensPairs(source, device: device, to: URL(fileURLWithPath: args[2]), start: start, count: count)
             return
         }
         guard args.count >= 3 else { throw INSVError.invalid("Supply a destination PNG path") }
@@ -173,6 +258,84 @@ enum INSVCommand {
 
         try writePNG(texture, destination: destination)
         print(String(format: "Metal GPU %.3f ms (\(width)×\(height))", (command.gpuEndTime - command.gpuStartTime) * 1000))
+    }
+
+    private static func exportLensPairs(_ source: INSVPlayback, device: any MTLDevice, to file: URL, start: Int, count: Int) async throws {
+        let basis = simd_float3x3(diagonal: SIMD3<Float>(1, -1, -1))
+        try await exportPanoramas(source, device: device, to: file, start: start, count: count, width: 1920, height: 960,
+                                  layers: 3, rotation: { simd_float3x3(source.bodyRotation(for: $0)) * basis }, stopAtEnd: false)
+    }
+
+    private static func exportPanoramas(_ source: INSVPlayback, device: any MTLDevice, to file: URL, start: Int, count: Int,
+                                        width: Int, height: Int, layers: Int,
+                                        rotation viewToBody: (Double) -> simd_float3x3, stopAtEnd: Bool) async throws {
+        let format = MTLPixelFormat.bgra8Unorm_srgb
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
+        descriptor.usage = .renderTarget
+        descriptor.storageMode = .shared
+        guard let texture = device.makeTexture(descriptor: descriptor), let queue = device.makeCommandQueue(),
+              FileManager.default.createFile(atPath: file.path, contents: nil) else {
+            throw INSVError.invalid("Could not create lens-pair export target")
+        }
+        let out = try FileHandle(forWritingTo: file)
+        defer { try? out.close() }
+        let renderer = try INSVRenderer(device: device, pixelFormat: format)
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = texture
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        var bytes = Data(count: 8 + layers * width * height * 4)
+        let interval = source.frameInterval
+        _ = source.decoder.request(time: Double(start) * interval, seeking: true)
+        var previous = -Double.infinity
+        for frame in start..<(start + count) {
+            let time = Double(frame) * interval
+            let deadline = ProcessInfo.processInfo.systemUptime + 15
+            var matched: INSVFramePair?
+            while ProcessInfo.processInfo.systemUptime < deadline {
+                if let error = source.decoder.failure { throw INSVError.invalid(error) }
+                if let pair = source.decoder.request(time: time), pair.time > previous, abs(pair.time - time) < 0.45 * interval {
+                    matched = pair
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(3))
+            }
+            guard let pair = matched else {
+                if stopAtEnd, time > source.duration.seconds - 2 * interval { break }
+                throw INSVError.invalid("Could not decode exact lens pair near \(time) s")
+            }
+            guard abs(pair.skew) < 0.001 else { throw INSVError.invalid("Lens pair is out of sync") }
+            let rotation = viewToBody(pair.time)
+            bytes.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
+                raw.storeBytes(of: pair.time.bitPattern.littleEndian, as: UInt64.self)
+            }
+            if layers == 3 {
+                let q = source.bodyRotation(for: pair.time)
+                print("Frame \(frame) body rotation \(q.imag.x) \(q.imag.y) \(q.imag.z) \(q.real)")
+            }
+            for lens in 0..<layers {
+                guard let cmd = queue.makeCommandBuffer() else {
+                    throw INSVError.invalid("Could not create lens-pair command buffer")
+                }
+                if lens == 0 { try renderer.prepare(pair, calibration: source.calibration, commandBuffer: cmd) }
+                guard let encoder = cmd.makeRenderCommandEncoder(descriptor: pass) else {
+                    throw VideoRendererError.renderEncoderCreationFailed
+                }
+                renderer.encode(pair, calibration: source.calibration, viewToBody: rotation,
+                                fov: .zero, panorama: true, previewLens: UInt32(lens), encoder: encoder)
+                encoder.endEncoding()
+                try await INSVDepthInference.complete(cmd)
+                bytes.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
+                    texture.getBytes(raw.baseAddress! + 8 + lens * width * height * 4, bytesPerRow: width * 4,
+                                     from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+                }
+            }
+            try out.write(contentsOf: bytes)
+            previous = pair.time
+            if layers == 3 || frame % 100 == 0 {
+                print(String(format: "Frame %d at %.6f s, lens skew %.3f ms", frame, pair.time, pair.skew * 1000))
+            }
+        }
     }
 
     static func writePNG(_ texture: any MTLTexture, destination: URL) throws {
