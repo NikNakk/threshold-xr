@@ -21,7 +21,7 @@ public struct NotProtonComponentStore: Sendable {
             case .bridge: "Wine XR Bridge"
             case .dxmt: "DXMT"
             case .xrizer: "Windows xrizer"
-            case .vulkanWine: "Vulkan Wine"
+            case .vulkanWine: "Rebuilt Vulkan Wine (for Zink)"
             case .kosmickrisp: "KosmicKrisp x86_64"
             case .kosmickrispArm64: "KosmicKrisp arm64 (FEX)"
             case .zink: "Windows Zink"

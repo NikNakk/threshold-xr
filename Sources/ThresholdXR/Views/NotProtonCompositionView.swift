@@ -52,6 +52,15 @@ struct NotProtonCompositionView: View {
     }
     /// The chosen bridge carries the Vulkan layer, so KosmicKrisp needs no Vulkan Wine.
     private var bridgeLayer: Bool { versions.first { $0.role == .bridge && $0.id == selection[.bridge] }?.vulkanLayer == true }
+    /// How the composition will give Vulkan games KosmicKrisp, as the preparer decides it.
+    private var vulkanRoute: String {
+        guard selection[.kosmickrisp] != nil else { return "None (choose KosmicKrisp x86_64)" }
+        if bridgeLayer {
+            let fex = selection[.kosmickrispArm64] != nil ? ", FEX included" : ""
+            return "Unmodified Wine through the bridge's Vulkan layer\(fex)"
+        }
+        return selection[.vulkanWine] != nil ? "Rebuilt Vulkan Wine" : "None (needs a bridge with the Vulkan layer or rebuilt Vulkan Wine)"
+    }
     private var vulkanReady: Bool {
         (selection[.vulkanWine] == nil || selection[.kosmickrisp] != nil) &&
             (selection[.kosmickrisp] == nil || selection[.vulkanWine] != nil || bridgeLayer) &&
@@ -112,9 +121,11 @@ struct NotProtonCompositionView: View {
                 }
                 Section("Optional components") {
                     ForEach(Role.allCases.filter { !$0.required }) { role in versionPicker(role) }
+                    LabeledContent("Vulkan route", value: vulkanRoute)
                     Text("""
-                        Vulkan games: KosmicKrisp x86_64, plus KosmicKrisp arm64 when serving a FEX tool. \
-                        Vulkan Wine only if the bridge has no Vulkan layer, or for OpenGL games through Windows Zink. \
+                        Vulkan games need KosmicKrisp x86_64, plus KosmicKrisp arm64 when serving a FEX tool. \
+                        With a bridge that has the Vulkan layer, Wine stays unmodified. Rebuilt Vulkan Wine is \
+                        only for bridges without the layer, and for OpenGL games through Windows Zink. \
                         UEVR Injector: flat Unreal games in VR.
                         """)
                         .font(.callout).foregroundStyle(.secondary)

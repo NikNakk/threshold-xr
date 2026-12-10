@@ -40,7 +40,7 @@ a new version after rebuilding, then compose again with that version.
 | Wine XR bridge | `macos-x86_64/x86_64-unix/wineopenxr.so`, `macos-x86_64/lib/libopenxr_loader.dylib`, `windows-x86_64/x86_64-windows/wineopenxr.dll`, `windows-x86_64/openxr_loader.dll`. For FEX, also `macos-arm64/aarch64-unix/wineopenxr.so` and `macos-arm64/lib/libopenxr_loader.dylib`. Optionally `vulkan-layer/` with `libVkLayer_txr_metal_interop.dylib` and its manifest in each macOS half |
 | DXMT | `macos-x86_64/x86_64-unix/winemetal.so` and `windows-x86_64/x86_64-windows` with the four DXMT DLLs. Include the foveation library alongside `winemetal.so` or on its build rpath when required. Optional i386 DLLs live under `windows-i386/i386-windows`. For FEX, also `macos-arm64/aarch64-unix/winemetal.so`. |
 | xrizer | `bin/vrclient_x64.dll` |
-| Vulkan Wine | `x86_64-unix` with `win32u.so`, `winemac.so`, `opengl32.so` and `winevulkan.so`, plus `winevulkan.dll` in both Windows architecture folders |
+| Rebuilt Vulkan Wine (for Zink) | `x86_64-unix` with `win32u.so`, `winemac.so`, `opengl32.so` and `winevulkan.so`, plus `winevulkan.dll` in both Windows architecture folders |
 | KosmicKrisp | `icd/kosmickrisp_x86_64.json` and `lib/libvulkan.1.dylib` |
 | KosmicKrisp arm64 (FEX) | `lib/libvulkan.1.dylib`, `lib/libvulkan_kosmickrisp.dylib` and `share/vulkan/icd.d` with the driver's manifest |
 | Zink | `opengl32.dll`, `libgallium_wgl.dll` and `libwinpthread-1.dll` |
@@ -54,7 +54,7 @@ Vulkan needs KosmicKrisp and one way through Wine:
   CrossOver Preview runners. To serve a Preview's FEX tool too, add KosmicKrisp
   arm64, from a KosmicKrisp release whose `macos-arm64` half ships
   `lib/libvulkan.1.dylib`.
-- Vulkan Wine, rebuilt for the tool's runner. Zink needs it.
+- Rebuilt Vulkan Wine, built for the tool’s runner. Zink needs it.
 
 With both, the bridge uses the layer.
 
