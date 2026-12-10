@@ -18,6 +18,9 @@ struct NotProtonCompositionView: View {
     /// The installed release stack whose releases fill the composition.
     @State private var stackID = ""
     @State private var stacks: [InstalledReleaseStack] = []
+    @State private var confirmActivation = false
+    /// The choices of the last successful build, restored when the composer opens.
+    @State private var saved = SavedChoices.load()
     @State private var variants = false
     @State private var uevr: URL?
     @State private var built: URL?
@@ -65,6 +68,12 @@ struct NotProtonCompositionView: View {
         (selection[.vulkanWine] == nil || selection[.kosmickrisp] != nil) &&
             (selection[.kosmickrisp] == nil || selection[.vulkanWine] != nil || bridgeLayer) &&
             (selection[.kosmickrispArm64] == nil || (selection[.kosmickrisp] != nil && !fexBuild.isEmpty))
+    }
+    /// The chosen stack's Monado is not the running service, so installing the plugin
+    /// alone would leave its clients mismatched: build, then switch to the stack.
+    private var activationStack: InstalledReleaseStack? {
+        guard let tag = monado?.buildTag, tag != store.activeMonadoTag else { return nil }
+        return stacks.first { $0.id == stackID }
     }
     private var canCompose: Bool {
         runner != nil && Role.allCases.filter(\.required).allSatisfy { selection[$0] != nil } && vulkanReady &&
@@ -155,18 +164,37 @@ struct NotProtonCompositionView: View {
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Build") { compose(install: false) }.disabled(!canCompose)
-                Button("Build and Install") { compose(install: true) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!canCompose || !installer.isNotProtonConfigured || monado?.buildTag != store.activeMonadoTag)
+                if let stack = activationStack {
+                    Button("Build and Activate Stack") { confirmActivation = true }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!canCompose || !installer.isNotProtonConfigured)
+                        .help("Builds the plugin, then switches the Monado service to \(stack.id) and installs the plugin with it.")
+                } else {
+                    Button("Build and Install") { compose(install: true) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!canCompose || !installer.isNotProtonConfigured || monado?.buildTag != store.activeMonadoTag)
+                }
             }
             .disabled(building)
         }
         .padding(20)
         .frame(width: 640, height: 575)
         .interactiveDismissDisabled(building)
+        .confirmationDialog("Switch to \(activationStack?.id ?? "this stack")?", isPresented: $confirmActivation) {
+            Button("Build and Activate") { compose(install: true, activate: activationStack) }
+        } message: {
+            Text("Its Monado service replaces the running one, which interrupts any XR session. Roll Back under Components restores the current setup.")
+        }
         .task {
-            // Prefer a regular CrossOver tool; a Preview's tools are usually served through FEX.
-            runnerID = (baseRunners.first { !previewBuilds.contains($0.build) } ?? baseRunners.first)?.id ?? ""
+            // Restore the last build's choices. Otherwise prefer a regular CrossOver tool and
+            // serve an installed Preview's tools through it too.
+            let preferred = baseRunners.first { !previewBuilds.contains($0.build) } ?? baseRunners.first
+            runnerID = baseRunners.first { $0.id == saved?.runnerID }?.id ?? preferred?.id ?? ""
+            fexBuild = saved.map { fexBuilds.contains($0.fexBuild) ? $0.fexBuild : "" } ?? fexBuilds.first ?? ""
+            if let saved {
+                variants = saved.variants
+                uevr = saved.uevr.map { URL(fileURLWithPath: $0) }
+            }
             await refresh()
             await chooseStack()
         }
@@ -210,6 +238,17 @@ struct NotProtonCompositionView: View {
         }
     }
 
+    private func remember() {
+        let chosen = selection.filter { !$0.key.required }
+        let external = chosen.filter { role, id in versions.first { $0.id == id && $0.role == role }?.releaseManifestSHA256 == nil }
+        let choices = SavedChoices(runnerID: runnerID, fexBuild: fexBuild, variants: variants,
+                                   optional: chosen.keys.map(\.rawValue).sorted(),
+                                   external: Dictionary(uniqueKeysWithValues: external.map { ($0.key.rawValue, $0.value) }),
+                                   uevr: uevr?.path)
+        choices.save()
+        saved = choices
+    }
+
     private func describe(_ version: NotProtonComponentStore.Version) -> String {
         var notes = [version.releaseManifestSHA256 == nil ? "external folder" : "release"]
         if version.fex == true { notes.append("arm64") }
@@ -249,10 +288,19 @@ struct NotProtonCompositionView: View {
             versions = try await store.versions()
             // Optional roles change only if already chosen: Zink needs Vulkan Wine and UEVR a folder.
             let fex = !fexBuild.isEmpty
+            let wanted = Set(saved?.optional ?? [])
             for (role, version) in registered
-            where role.required || role == .monadoArm64 || (role == .kosmickrispArm64 && fex && selection[.kosmickrisp] != nil) || selection[role] != nil {
+            where role.required || role == .monadoArm64 || selection[role] != nil || wanted.contains(role.rawValue) ||
+                (role == .kosmickrispArm64 && fex && (selection[.kosmickrisp] != nil || wanted.contains(Role.kosmickrisp.rawValue))) {
                 selection[role] = version.id
             }
+            // Versions registered by hand, such as a local build, that the last build used.
+            for (key, id) in saved?.external ?? [:] {
+                if let role = Role(rawValue: key), selection[role] == nil, choices(role).contains(where: { $0.id == id }) {
+                    selection[role] = id
+                }
+            }
+            if !fex { selection[.kosmickrispArm64] = nil; selection[.monadoArm64] = nil }
             message = "Selected the component versions from \(stack.id)."
         } catch {
             message = "Could not register the versions from \(stack.id): \(error.localizedDescription)"
@@ -273,7 +321,7 @@ struct NotProtonCompositionView: View {
         }
     }
 
-    private func compose(install: Bool) {
+    private func compose(install: Bool, activate stack: InstalledReleaseStack? = nil) {
         guard let runner, let tag = monado?.buildTag else { return }
         building = true
         message = nil
@@ -286,7 +334,13 @@ struct NotProtonCompositionView: View {
                 let output = try await store.compose(selection, runner: runner, monadoTag: tag, variants: variants, uevr: uevr,
                                                      fex: fexTools)
                 built = output
-                if install {
+                remember()
+                if let stack {
+                    let receipt = try await Task.detached { [context] in
+                        try await StackActivation(context: context).activate(release: stack, composition: output)
+                    }.value
+                    message = "Activated \(stack.id) (Monado \(receipt.buildTag)) with this plugin. Restart Steam to load it."
+                } else if install {
                     let tools = try await Task.detached { [store, installer] in
                         guard store.activeMonadoTag == tag else {
                             throw ReleaseError.invalid("The registered Monado service changed. Choose a matching client to install.")
@@ -437,4 +491,24 @@ private struct NotProtonRegistrationView: View {
     panel.canChooseDirectories = true
     panel.message = message
     return panel.runModal() == .OK ? panel.url : nil
+}
+
+/// What the composer selected last time, by role name, so that a new stack builds the same plugin.
+private struct SavedChoices: Codable {
+    var runnerID: String
+    var fexBuild: String
+    var variants: Bool
+    /// Optional roles that were chosen, whether from a stack or registered by hand.
+    var optional: [String]
+    /// Optional roles filled by a hand-registered version, by version ID.
+    var external: [String: String]
+    var uevr: String?
+
+    private static let key = "NotProtonComposerChoices"
+    static func load() -> SavedChoices? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(SavedChoices.self, from: $0) }
+    }
+    func save() {
+        if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
 }

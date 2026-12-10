@@ -36,7 +36,7 @@ public struct NotProtonComponentStore: Sendable {
             case .monado, .dxmt, .xrizer: rawValue
             case .monadoArm64: "monado"
             case .bridge, .uevr: "threshold-wine-xr"
-            case .zink, .kosmickrispArm64: "kosmickrisp"
+            case .zink, .kosmickrisp, .kosmickrispArm64: "kosmickrisp"
             default: nil
             }
         }
@@ -113,6 +113,7 @@ public struct NotProtonComponentStore: Sendable {
             case .monado: guard platforms.contains("macos-x86_64") else { return nil }
             case .monadoArm64: guard platforms.contains("macos-arm64") else { return nil }
             case .xrizer, .zink: guard platforms.contains("windows-x86_64") else { return nil }
+            case .kosmickrisp: guard platforms.contains("macos-x86_64") else { return nil }
             // Only releases that ship the Khronos loader beside the driver can serve Wine.
             case .kosmickrispArm64:
                 let loader = release.directory.appending(path: "macos-arm64/lib/libvulkan.1.dylib")

@@ -185,9 +185,9 @@ public struct ComponentRelease: Codable, Sendable {
             "threshold-wine-xr": ["macos-x86_64", "windows-x86_64"],
         ]
         // The arm64 Unix halves CrossOver Preview's FEX runner loads, and KosmicKrisp's Windows
-        // Mesa with Zink. Older releases have none.
+        // Mesa with Zink and its x86_64 driver for Wine under Rosetta. Older releases have none.
         let optionalPlatforms: [String: Set<String>] = [
-            "dxmt": ["macos-arm64"], "threshold-wine-xr": ["macos-arm64"], "kosmickrisp": ["windows-x86_64"],
+            "dxmt": ["macos-arm64"], "threshold-wine-xr": ["macos-arm64"], "kosmickrisp": ["windows-x86_64", "macos-x86_64"],
         ]
         let platforms = Set(artifacts.map(\.platform))
         guard let required = requiredPlatforms[component], required.isSubset(of: platforms),

@@ -150,3 +150,21 @@ class NotProtonComponentTests(unittest.TestCase):
         self.assertIn('VK_INSTANCE_LAYERS=VK_LAYER_TXR_metal_interop', plugin_conf)
         self.assertNotIn('MWXR_LIBVULKAN', plugin_conf)
         self.assertIn('[threshold-xr-vulkan-layer]', (folder / 'notproton/variants/threshold-xr.conf').read_text())
+
+    def test_kosmickrisp_x86_64_registers_from_its_release_half(self):
+        release = self.work / 'releases/kosmickrisp'
+        folder = release / composer.RELEASE_FOLDERS['kosmickrisp']
+        for name in ('libvulkan.1.dylib', 'libvulkan_kosmickrisp.dylib', 'libthreshold_foveation.1.dylib'):
+            (folder / 'lib').mkdir(parents=True, exist_ok=True)
+            (folder / 'lib' / name).write_bytes(b'fixture')
+        packages.atomic_json(folder / 'share/vulkan/icd.d/kosmickrisp_mesa_icd.x86_64.json',
+                             {'ICD': {'library_path': '../../../lib/libvulkan_kosmickrisp.dylib'}})
+        manifest = release / 'threshold-release.json'
+        packages.atomic_json(manifest, {'component': 'kosmickrisp', 'version': 'ci-123', 'commit': 'a' * 40})
+        with patch.object(packages, 'command', return_value=''):
+            version = composer.register(self.root, 'kosmickrisp', release, '', release_pin=packages.digest_file(manifest))
+        payload, _, _ = composer.resolve_version(self.root, 'kosmickrisp', version['id'])
+        self.assertEqual(version['label'], 'ci-123')
+        self.assertEqual(packages.read_json(payload / ('icd/' + composer.plugin.KK_ICD))['ICD']['library_path'],
+                         '../lib/libvulkan_kosmickrisp.dylib')
+        self.assertTrue((payload / 'lib/libthreshold_foveation.1.dylib').is_file())

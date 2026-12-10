@@ -28,8 +28,8 @@ DXMT and xrizer for the chosen tool's CrossOver build, and selects them. Registe
 the same release again reuses the earlier version. **Register Version…** lists
 installed releases with the stacks that pin them, the active stack's first.
 
-Register the bridge, DXMT, Monado and xrizer from releases already installed in
-TXR. For a development build, register the folder as an external version and
+Register the bridge, DXMT, Monado, xrizer and KosmicKrisp from releases already
+installed in TXR: choose a stack under **Take versions from stack**. For a development build, register the folder as an external version and
 give it a name that identifies the build. Registration takes a snapshot. Register
 a new version after rebuilding, then compose again with that version.
 
@@ -41,7 +41,7 @@ a new version after rebuilding, then compose again with that version.
 | DXMT | `macos-x86_64/x86_64-unix/winemetal.so` and `windows-x86_64/x86_64-windows` with the four DXMT DLLs. Include the foveation library alongside `winemetal.so` or on its build rpath when required. Optional i386 DLLs live under `windows-i386/i386-windows`. For FEX, also `macos-arm64/aarch64-unix/winemetal.so`. |
 | xrizer | `bin/vrclient_x64.dll` |
 | Rebuilt Vulkan Wine (for Zink) | `x86_64-unix` with `win32u.so`, `winemac.so`, `opengl32.so` and `winevulkan.so`, plus `winevulkan.dll` in both Windows architecture folders |
-| KosmicKrisp | `icd/kosmickrisp_x86_64.json` and `lib/libvulkan.1.dylib` |
+| KosmicKrisp | `icd/kosmickrisp_x86_64.json` and `lib/libvulkan.1.dylib`, or a release's `macos-x86_64` layout: `lib/` with the loader, driver and foveation library, and `share/vulkan/icd.d` with the driver's manifest. Releases from `threshold-ci-86e91f84e1d0` carry it. |
 | KosmicKrisp arm64 (FEX) | `lib/libvulkan.1.dylib`, `lib/libvulkan_kosmickrisp.dylib` and `share/vulkan/icd.d` with the driver's manifest |
 | Zink | `opengl32.dll`, `libgallium_wgl.dll` and `libwinpthread-1.dll` |
 | UEVR injector | `mwxr-uevr-inject.exe` and `mwxr-uevr-exit-guard.dll`. Set the UEVR release folder in the composer. |
@@ -57,6 +57,13 @@ Vulkan needs KosmicKrisp and one way through Wine:
 - Rebuilt Vulkan Wine, built for the tool’s runner. Zink needs it.
 
 With both, the bridge uses the layer.
+
+The composer remembers the last build's tool, Preview, optional components and
+UEVR folder. After installing a stack, open the composer, choose the stack and
+press **Build and Activate Stack**: it builds the plugin with the same choices,
+switches the Monado service to the stack's and installs the plugin. One
+composition serves a CrossOver tool and the CrossOver Preview's Rosetta and FEX
+tools, so 26.3 and the Preview do not need separate plugins.
 
 Zink comes from a KosmicKrisp release's `windows-x86_64` half (`opengl/`), built from
 the same Mesa source as the driver. The UEVR injector comes from a bridge release's

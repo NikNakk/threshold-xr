@@ -20,11 +20,11 @@ OPTIONAL = ('monado-arm64', 'vulkan-wine', 'kosmickrisp', 'kosmickrisp-arm64', '
 ROLES = REQUIRED + OPTIONAL
 RUNTIME_JSON = 'share/openxr/1/openxr_monado.json'
 RELEASE_COMPONENTS = {'monado': 'monado', 'monado-arm64': 'monado', 'bridge': 'threshold-wine-xr', 'dxmt': 'dxmt',
-                      'xrizer': 'xrizer', 'zink': 'kosmickrisp', 'kosmickrisp-arm64': 'kosmickrisp',
+                      'xrizer': 'xrizer', 'zink': 'kosmickrisp', 'kosmickrisp': 'kosmickrisp', 'kosmickrisp-arm64': 'kosmickrisp',
                       'uevr-injector': 'threshold-wine-xr'}
 # Where a role's files sit in an installed release, when not at its root.
 RELEASE_FOLDERS = {'xrizer': 'windows-x86_64', 'zink': 'windows-x86_64/opengl', 'uevr-injector': 'windows-x86_64/uevr',
-                   'kosmickrisp-arm64': 'macos-arm64'}
+                   'kosmickrisp': 'macos-x86_64', 'kosmickrisp-arm64': 'macos-arm64'}
 MONADO_ARCHITECTURES = {'monado': ('macos-x86_64', 'x86_64'), 'monado-arm64': ('macos-arm64', 'arm64')}
 # The arm64 native halves FEX runners load, present in a bridge or DXMT release that has a
 # macos-arm64 platform. FEX emulates the x86_64 PE halves, so there are no arm64 Windows files.
@@ -94,7 +94,16 @@ def register(root, role, source, label, build=None, release_pin=None):
     provides = {'label': label, 'origin': origin}
     if role in RUNNER_BOUND:
         provides['runner_build'] = build
-    files = {part: require_file(source / part) for part in LAYOUTS.get(role, ())}
+    layout = LAYOUTS.get(role, ())
+    # A KosmicKrisp release names its driver in share/vulkan/icd.d; a hand-built folder in icd/.
+    kk_manifest = None
+    if role == 'kosmickrisp' and not (source / 'icd' / plugin.KK_ICD).is_file():
+        manifests = sorted((source / 'share/vulkan/icd.d').glob('*.json'))
+        if len(manifests) != 1:
+            raise ValueError('Choose a KosmicKrisp folder with one driver manifest.')
+        kk_manifest = manifests[0]
+        layout = ('lib/libvulkan.1.dylib',)
+    files = {part: require_file(source / part) for part in layout}
     if role in FEX_LAYOUTS and (source / FEX_LAYOUTS[role][0]).is_file():
         files.update({part: require_file(source / part) for part in FEX_LAYOUTS[role]})
         provides['fex'] = True
@@ -125,8 +134,12 @@ def register(root, role, source, label, build=None, release_pin=None):
         generated[RUNTIME_JSON] = details
     elif role == 'kosmickrisp':
         path = 'icd/' + plugin.KK_ICD
-        details, driver = resolve_manifest(source / path, 'ICD', 'library_path')
-        files.pop(path)
+        details, driver = resolve_manifest(kk_manifest or source / path, 'ICD', 'library_path')
+        files.pop(path, None)
+        # Libraries the driver loads from beside itself, such as threshold-foveation.
+        for library in sorted(driver.parent.glob('*.dylib')):
+            if library.name not in ('libvulkan.1.dylib', driver.name) and kk_manifest:
+                files['lib/' + library.name] = str(library.resolve())
         files['lib/' + driver.name] = str(driver)
         details['ICD']['library_path'] = '../lib/' + driver.name
         generated[path] = details

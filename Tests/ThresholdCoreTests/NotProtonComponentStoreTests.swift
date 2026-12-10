@@ -35,7 +35,12 @@ struct NotProtonComponentStoreTests {
         let roles = NotProtonComponentStore.releases(of: stack, installed: installed)
             .map { "\($0.role.rawValue)=\($0.release.manifestSHA256.prefix(1))" }
         // The bridge fixture has no UEVR injector on disk, so the UEVR role stays empty.
+        // This KosmicKrisp release has no macos-x86_64 driver, so the x86_64 role stays empty.
         #expect(roles == ["monado=2", "bridge=3", "dxmt=4", "monado-arm64=2", "zink=6"])
+        let withDriver = NotProtonComponentStore.releases(
+            of: stack, installed: installed.map { $0.release.component == "kosmickrisp"
+                ? release("kosmickrisp", "6", platforms: ["macos-arm64", "macos-x86_64", "windows-x86_64"]) : $0 })
+        #expect(withDriver.contains { $0.role == .kosmickrisp })
     }
 
     @Test func uevrComesFromABridgeReleaseThatCarriesTheInjector() throws {

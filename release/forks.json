@@ -25,6 +25,11 @@
         "role": "vulkan-driver"
       },
       {
+        "platform": "macos-x86_64",
+        "os": "macos-26",
+        "role": "vulkan-driver"
+      },
+      {
         "platform": "windows-x86_64",
         "os": "macos-15-intel",
         "role": "opengl-dlls"
