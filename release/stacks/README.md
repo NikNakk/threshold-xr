@@ -6,7 +6,7 @@ An experimental stack may name a variant before the date, as in
 following Experimental, but its update check never offers one in place of the plain
 experimental stack.
 
-`stack-experimental-foveation-20261210.json` is the foveated rendering variant. It replaces `stack-experimental-foveation-20261209`, which was installed under that ID before its pins changed: the app refuses to install a different set of releases under an ID it already has. Its
+`stack-experimental-foveation-20261210-2.json` is the foveated rendering variant. Each change of pins takes a new ID (it replaces `stack-experimental-foveation-20261210` and `-20261209`), because the app refuses to install a different set of releases under an ID it already has. Its Monado enables the foveation extensions (`XR_FB_foveation`, `XR_META_foveation_eye_tracked`, `XR_MNDX_foveation_metal`), which Monado leaves off by default. Its
 Monado, DXMT and KosmicKrisp are built with threshold-foveation 0.6.0, its KosmicKrisp
 and Zink come from Mesa's `integration/foveation-20261209` (the November driver plus the
 implicit foveation commits), and its threshold-wine-xr bridge carries the Monado rate-map

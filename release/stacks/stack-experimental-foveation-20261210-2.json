@@ -1,6 +1,6 @@
 {
   "schema": "threshold-xr/stack-1",
-  "id": "stack-experimental-foveation-20261210",
+  "id": "stack-experimental-foveation-20261210-2",
   "channel": "experimental",
   "releases": [
     {
@@ -24,8 +24,8 @@
     {
       "component": "monado",
       "repository": "NikNakk/monado",
-      "tag": "threshold-ci-cdb1deecc0e3",
-      "manifest_sha256": "8b661fb9e68f2b4f00a15d8daf3e13b55a7b05a7464cb7a337238c3381dd687f"
+      "tag": "threshold-ci-1ccf75e24a7b",
+      "manifest_sha256": "e15f956464f77d0f52612902ee2fea245ffc82193ccd1bb732c83a9f5e5ede07"
     },
     {
       "component": "threshold-runtime",
@@ -36,8 +36,8 @@
     {
       "component": "threshold-wine-xr",
       "repository": "NikNakk/threshold-wine-xr",
-      "tag": "threshold-ci-fc213f0545da",
-      "manifest_sha256": "04b6d9356af54f71752a11e901afa812e4407d143beb4074a0a30b40e3eaf88d"
+      "tag": "threshold-ci-384aa8866533",
+      "manifest_sha256": "80e8e9e4cc3c4b219c2533ecc9233fa67782617645923c4ce69bf608fce533da"
     },
     {
       "component": "xrizer",

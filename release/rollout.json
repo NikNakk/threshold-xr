@@ -4,7 +4,7 @@
     "base": "macos-upstream-clean",
     "base_commit": "ec7af62164b5d8292d52b7d2b5aabcf445ac28dc",
     "branch": "codex/threshold-releases",
-    "commit": "cdb1deecc0e3a5722bcd3d40491e2d6956472142",
+    "commit": "1ccf75e24a7b864fbc563b4a6bed4bfc2374cbde",
     "url": "https://github.com/NikNakk/monado/tree/codex/threshold-releases",
     "previous_ci": {
       "html_url": "https://github.com/NikNakk/monado/actions/runs/47711696215",
