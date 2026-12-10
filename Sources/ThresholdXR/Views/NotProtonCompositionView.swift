@@ -55,6 +55,13 @@ struct NotProtonCompositionView: View {
     }
     /// The chosen bridge carries the Vulkan layer, so KosmicKrisp needs no Vulkan Wine.
     private var bridgeLayer: Bool { versions.first { $0.role == .bridge && $0.id == selection[.bridge] }?.vulkanLayer == true }
+    /// Zink needs KosmicKrisp, and a way to hand its textures to the runtime: rebuilt Vulkan
+    /// Wine, or the bridge's layer with a Zink build that uses it.
+    private var zinkReady: Bool {
+        guard selection[.zink] != nil else { return true }
+        let zinkLayer = versions.first { $0.role == .zink && $0.id == selection[.zink] }?.vulkanLayer == true
+        return selection[.kosmickrisp] != nil && (selection[.vulkanWine] != nil || (bridgeLayer && zinkLayer))
+    }
     /// How the composition will give Vulkan games KosmicKrisp, as the preparer decides it.
     private var vulkanRoute: String {
         guard selection[.kosmickrisp] != nil else { return "None (choose KosmicKrisp x86_64)" }
@@ -77,7 +84,7 @@ struct NotProtonCompositionView: View {
     }
     private var canCompose: Bool {
         runner != nil && Role.allCases.filter(\.required).allSatisfy { selection[$0] != nil } && vulkanReady &&
-            (selection[.zink] == nil || selection[.vulkanWine] != nil) &&
+            zinkReady &&
             (selection[.uevr] == nil || uevr != nil) && fexReady
     }
 
@@ -134,7 +141,7 @@ struct NotProtonCompositionView: View {
                     Text("""
                         Vulkan games need KosmicKrisp x86_64, plus KosmicKrisp arm64 when serving a FEX tool. \
                         With a bridge that has the Vulkan layer, Wine stays unmodified. Rebuilt Vulkan Wine is \
-                        only for bridges without the layer, and for OpenGL games through Windows Zink. \
+                        only for bridges without the layer, or for a Zink too old to use it. \
                         UEVR Injector: flat Unreal games in VR.
                         """)
                         .font(.callout).foregroundStyle(.secondary)
@@ -286,7 +293,7 @@ struct NotProtonCompositionView: View {
         do {
             let registered = try await store.register(pinned, runnerBuild: runner.build)
             versions = try await store.versions()
-            // Optional roles change only if already chosen: Zink needs Vulkan Wine and UEVR a folder.
+            // Optional roles change only if already chosen: UEVR needs a folder.
             let fex = !fexBuild.isEmpty
             let wanted = Set(saved?.optional ?? [])
             for (role, version) in registered

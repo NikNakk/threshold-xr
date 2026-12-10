@@ -114,6 +114,10 @@ def register(root, role, source, label, build=None, release_pin=None):
             if all((source / part).is_file() for part in parts):
                 files.update({part: require_file(source / part) for part in parts})
                 provides[key] = True
+    # A Zink that hands its textures over through the bridge's Vulkan layer, so OpenGL
+    # needs no rebuilt Vulkan Wine.
+    if role == 'zink' and plugin.ZINK_LAYER_EXPORT in Path(files['libgallium_wgl.dll']).read_bytes():
+        provides['vulkan_layer'] = True
     if role == 'kosmickrisp-arm64':
         files.update({str(path.relative_to(source)): require_file(path)
                       for folder in ('lib', 'share/vulkan/icd.d') for path in sorted((source / folder).glob('*'))
@@ -207,8 +211,8 @@ def compose(root, selection, tool, build, tag, variants, uevr_dir=None, fex_buil
         raise ValueError('Vulkan Wine needs KosmicKrisp.')
     if 'kosmickrisp-arm64' in selection and ('kosmickrisp' not in selection or fex_build is None):
         raise ValueError('KosmicKrisp arm64 serves CrossOver Preview with FEX, beside the x86_64 KosmicKrisp.')
-    if 'zink' in selection and 'vulkan-wine' not in selection:
-        raise ValueError('OpenGL through Zink needs Vulkan Wine and KosmicKrisp.')
+    if 'zink' in selection and 'kosmickrisp' not in selection:
+        raise ValueError('OpenGL through Zink needs KosmicKrisp.')
     if ('uevr-injector' in selection) != (uevr_dir is not None):
         raise ValueError('Choose both a UEVR injector version and a UEVR release folder.')
     if not plugin.BUILD_ID.fullmatch(build) or not packages.TOKEN.fullmatch(tool):

@@ -21,7 +21,7 @@ public struct NotProtonComponentStore: Sendable {
             case .bridge: "Wine XR Bridge"
             case .dxmt: "DXMT"
             case .xrizer: "Windows xrizer"
-            case .vulkanWine: "Rebuilt Vulkan Wine (for Zink)"
+            case .vulkanWine: "Rebuilt Vulkan Wine (for older bridges and Zink)"
             case .kosmickrisp: "KosmicKrisp x86_64"
             case .kosmickrispArm64: "KosmicKrisp arm64 (FEX)"
             case .zink: "Windows Zink"
@@ -50,7 +50,8 @@ public struct NotProtonComponentStore: Sendable {
         public let buildTag: String?
         /// A bridge or DXMT version that carries the arm64 halves FEX runners load.
         public let fex: Bool?
-        /// A bridge version that carries the Vulkan layer for unmodified Wine, for x86_64 and for FEX.
+        /// A bridge version that carries the Vulkan layer for unmodified Wine, for x86_64 and for FEX;
+        /// for Zink, a build that exports its textures through that layer.
         public let vulkanLayer: Bool?
         public let vulkanLayerFEX: Bool?
         let origin: Origin?

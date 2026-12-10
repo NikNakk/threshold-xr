@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-# Shared with threshold-wine-xr, revision fc213f0. TXR supplies managed component paths.
+# Shared with threshold-wine-xr, revision e13d974. TXR supplies managed component paths.
 def read_stack(path):
     value = json.loads(Path(path).read_text())
     if value.get('schema') != 'threshold-xr/launch-stack-1' or not value.get('id'):
@@ -51,6 +51,8 @@ KK_ICD='kosmickrisp_x86_64.json'
 KK_ICD_ARM64='kosmickrisp_arm64.json'
 # Mesa's Windows OpenGL over Zink (Vulkan, so KosmicKrisp), staged into the prefix.
 ZINK_DLLS=('opengl32.dll','libgallium_wgl.dll','libwinpthread-1.dll')
+# TXR_INTEROP_V1_EXPORT_TEXTURE_MARKER as stored in a Zink that uses the layer's export.
+ZINK_LAYER_EXPORT=(0x5458524d544c5458).to_bytes(8,'little')
 # Our UEVR injector and the guard it loads into the game, from scripts/build-uevr-injector.zsh.
 UEVR_FILES=('mwxr-uevr-inject.exe','mwxr-uevr-exit-guard.dll')
 BUILD_ID=re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
@@ -434,8 +436,9 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
     if kosmickrisp_arm64 is not None and (kosmickrisp is None or not fex):
         raise ValueError('KosmicKrisp arm64 serves FEX tools, beside the x86_64 KosmicKrisp')
     vulkan=kosmickrisp is not None
-    # Zink exports its images through winevulkan, so OpenGL still needs the Vulkan variant.
-    if zink is not None and vulkan_wine is None:raise ValueError('OpenGL through Zink needs the Vulkan stack')
+    # Zink renders on KosmicKrisp and hands its images over through the Vulkan route: the
+    # Vulkan Wine build, or the bridge's layer with a Zink that asks it through private data.
+    if zink is not None and not vulkan:raise ValueError('OpenGL through Zink needs KosmicKrisp')
     opengl=zink is not None
     # NotProton without plugin companions refuses the UEVR row, so it is only written on request.
     if (uevr_injector is None)!=(uevr_dir is None):raise ValueError('UEVR needs both the injector build and the UEVR folder')
@@ -516,6 +519,8 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
                 copy(stage/'kosmickrisp/lib/libvulkan.1.dylib',stage/'variants/vulkan-layer/x86_64-unix/libMoltenVK.dylib')
         if opengl:
             for name in ZINK_DLLS:copy(Path(zink).expanduser()/name,stage/'opengl'/name)
+            if vulkan_wine is None and ZINK_LAYER_EXPORT not in (stage/'opengl/libgallium_wgl.dll').read_bytes():
+                raise ValueError('This Zink cannot export through the Vulkan layer: choose a newer KosmicKrisp release or the Vulkan Wine build')
         if uevr_injector is not None:
             for name in UEVR_FILES:copy(Path(uevr_injector).expanduser()/name,stage/'uevr'/name)
         for dll in sorted((stage/'variants').glob('*/*-windows/*.dll')):require_builtin(dll)

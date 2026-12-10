@@ -168,3 +168,11 @@ class NotProtonComponentTests(unittest.TestCase):
         self.assertEqual(packages.read_json(payload / ('icd/' + composer.plugin.KK_ICD))['ICD']['library_path'],
                          '../lib/libvulkan_kosmickrisp.dylib')
         self.assertTrue((payload / 'lib/libthreshold_foveation.1.dylib').is_file())
+
+    def test_zink_records_whether_it_exports_through_the_vulkan_layer(self):
+        old = composer.register(self.root, 'zink', self.input('zink'), 'old zink')
+        self.assertNotIn('vulkan_layer', old)
+        folder = self.input('zink')
+        (folder / 'libgallium_wgl.dll').write_bytes(b'zink ' + composer.plugin.ZINK_LAYER_EXPORT)
+        new = composer.register(self.root, 'zink', folder, 'layer zink')
+        self.assertTrue(new['vulkan_layer'])

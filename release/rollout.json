@@ -22,7 +22,7 @@
     "base": "integration/foveation-20261209",
     "base_commit": "7e4024e8a4ffde18309f1d012a1f33a9b96efaa1",
     "branch": "codex/threshold-releases",
-    "commit": "86e91f84e1d0f1dd2c93413f4691b77495f60c2a",
+    "commit": "2975769f828f98a3bd314b9e91ffbfce78286c13",
     "url": "https://github.com/NikNakk/mesa/tree/codex/threshold-releases",
     "dispatch": {
       "version": "preview-20261116-gf89c24a",
