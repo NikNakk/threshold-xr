@@ -2,9 +2,9 @@
   "monado": {
     "repository": "NikNakk/monado",
     "base": "macos-upstream-clean",
-    "base_commit": "e701c8e54b60fdd3446ba6bf00ea2eb5d3a6240d",
+    "base_commit": "add3e8030ceadc579af84437e2cb65dde04a4a04",
     "branch": "codex/threshold-releases",
-    "commit": "393c5e3788ee4b3333f0d6113e4e92eb75cf1a7f",
+    "commit": "47681079e3ffecf0cc2b35a94a96dec07cac9e57",
     "url": "https://github.com/NikNakk/monado/tree/codex/threshold-releases",
     "previous_ci": {
       "id": 48594236096,

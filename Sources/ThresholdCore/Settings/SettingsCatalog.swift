@@ -21,6 +21,30 @@ public enum SettingsCatalog {
             applyMode: .serviceReload
         ),
         SettingDescriptor(
+            id: "monado.tenBit",
+            title: "10-bit display output",
+            detail: "Use 10-bit per channel output on the PS VR2 WSI presenter when supported. Experimental.",
+            group: "Display",
+            owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_10BIT"),
+            type: .toggle,
+            defaultValue: .bool(false),
+            applyMode: .serviceReload,
+            isAdvanced: true
+        ),
+        SettingDescriptor(
+            id: "monado.preventDisplaySleep",
+            title: "Prevent Mac display sleep",
+            detail: "Keep macOS from sleeping the display while a VR session is active.",
+            group: "Display",
+            owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_PREVENT_DISPLAY_SLEEP"),
+            type: .toggle,
+            defaultValue: .bool(true),
+            applyMode: .serviceReload,
+            isAdvanced: true
+        ),
+        SettingDescriptor(
             id: "monado.floorEyeHeight",
             title: "Floor calibration eye height",
             detail: "Your standing eye height. Monado uses it with the head pose to place the STAGE floor automatically. 0 turns automatic floor calibration off.",
@@ -50,7 +74,7 @@ public enum SettingsCatalog {
             owner: .component(.monado),
             storage: .monadoServiceEnvironment(variable: "XRT_PSSENSE_STAGE_RECENTER"),
             type: .toggle,
-            defaultValue: .bool(false),
+            defaultValue: .bool(true),
             applyMode: .serviceReload
         ),
         SettingDescriptor(
@@ -68,7 +92,7 @@ public enum SettingsCatalog {
         SettingDescriptor(
             id: "monado.exitWhenIdle",
             title: "Stop when idle",
-            detail: "Exit the service once every application has disconnected, releasing the headset. launchd starts it again when an application connects.",
+            detail: "Exit the service once every application has disconnected, releasing the headset. launchd starts it again when an application connects. Enabled by default when Monado's LaunchAgent is installed.",
             group: "Service lifecycle",
             owner: .component(.monado),
             storage: .monadoServiceEnvironment(variable: "IPC_EXIT_WHEN_IDLE"),
@@ -97,7 +121,7 @@ public enum SettingsCatalog {
             owner: .component(.monado),
             storage: .monadoServiceEnvironment(variable: "XRT_MACOS_EXIT_ON_DISPLAY_LOSS"),
             type: .toggle,
-            defaultValue: .bool(false),
+            defaultValue: .bool(true),
             applyMode: .serviceReload,
             isAdvanced: true
         ),

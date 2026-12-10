@@ -5,13 +5,10 @@
     "artifacts": [
       {
         "platform": "macos-arm64",
+        "extra_platform": "macos-x86_64",
         "os": "macos-26",
-        "role": "service"
-      },
-      {
-        "platform": "macos-x86_64",
-        "os": "macos-15-intel",
-        "role": "wine-client"
+        "role": "service",
+        "extra_role": "wine-client"
       }
     ]
   },
