@@ -79,8 +79,11 @@ Monado client and service changes must be coordinated. The CLI's
 service's tag and service artifact hash. **Components → More → Roll Back or
 Switch Stack…** switches the installed service, native selection and NotProton
 composition together after explicit confirmation. It uses the packaged service
-helper to register Monado and updates the user-session runtime. The receipt also
-backs up the prior agent files and descriptors, which the same screen can restore.
+helper to register Monado and updates the user-session runtime. It configures Monado with the selected stack's
+KosmicKrisp ICD when the saved driver is missing, invalid, or belongs to a managed
+stack. Valid custom ICDs, such as a Homebrew MoltenVK override, continue to work.
+The receipt also backs up the prior agent files and descriptors, which the same
+screen can restore.
 The LaunchAgent's driver and settings are recorded separately in each run.
 
 Downloaded native release stacks are validated by the release installer, then promoted into this same store. The GitHub Builds “Use for Apps” action promotes an individual installed native component while retaining the rest of the shared stack. Partial component selections retain other current native packages; a complete native release includes the `threshold-runtime` artifact with both hosts, launcher and APK-preparation tools, Monado with the OpenXR/Vulkan loaders, KosmicKrisp with Zink, and xrizer. No build directories or app content are part of those artifacts.

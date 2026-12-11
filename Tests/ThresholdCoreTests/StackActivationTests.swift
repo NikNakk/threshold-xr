@@ -57,6 +57,41 @@ struct StackActivationTests {
         try await fixture.expectRestored()
     }
 
+    @Test func activationUsesTheSelectedDriverForMissingAndManagedPaths() async throws {
+        for oldPath in ["/missing/MoltenVK_icd.json", "managed"] {
+            let fixture = try Fixture()
+            let managed = ReleaseInstaller.defaultRoot(home: fixture.home.url)
+                .appending(path: "kosmickrisp/older/icd.json")
+            try FileManager.default.createDirectory(at: managed.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(#"{"ICD":{"library_path":"old.dylib"}}"#.utf8).write(to: managed)
+            try Data().write(to: managed.deletingLastPathComponent().appending(path: "old.dylib"))
+            var agent = try LaunchAgentDefinition.load(from: fixture.serviceAgent)
+            agent.environment["VK_DRIVER_FILES"] = oldPath == "managed" ? managed.path : oldPath
+            agent.environment["VK_ICD_FILENAMES"] = "/also/missing.json"
+            let original = try agent.serialized()
+            try original.write(to: fixture.serviceAgent)
+            _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+            let selected = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: fixture.selection))
+            let activated = try LaunchAgentDefinition.load(from: fixture.serviceAgent)
+            #expect(activated.environment["VK_DRIVER_FILES"] == selected.native.components["kk_icd"])
+            #expect(activated.environment["VK_ICD_FILENAMES"] == nil)
+            #expect(activated.environment["SETTING"] == "preserved")
+            try await fixture.activation.rollback()
+            #expect(try Data(contentsOf: fixture.serviceAgent) == original)
+        }
+    }
+
+    @Test func activationPreservesAUsableExplicitDriverOverride() async throws {
+        let fixture = try Fixture()
+        let manifest = try fixture.home.write("MoltenVK/MoltenVK_icd.json", #"{"ICD":{"library_path":"libMoltenVK.dylib"}}"#)
+        _ = try fixture.home.write("MoltenVK/libMoltenVK.dylib", "fixture")
+        var agent = try LaunchAgentDefinition.load(from: fixture.serviceAgent)
+        agent.environment["VK_DRIVER_FILES"] = manifest.path
+        try agent.serialized().write(to: fixture.serviceAgent)
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).environment["VK_DRIVER_FILES"] == manifest.path)
+    }
+
     @Test func publishedStackKeepsTheRuntimeHostsAlreadySelected() async throws {
         let fixture = try Fixture()
         let host = fixture.home.url.appending(path: "runtime/bin/alyx_host")

@@ -139,13 +139,19 @@ public struct StackActivation: Sendable {
         try writeJournal(transaction)
         do {
             try await run(helper.path, ["install"], action: "Installing the Monado service", timeout: 45)
-            let installed = try LaunchAgentDefinition.load(from: servicePlist)
+            var installed = try LaunchAgentDefinition.load(from: servicePlist)
             let job = try await service.status()
             guard installed.program == executable.path, job.isLoaded, job.program == executable.path else {
                 throw ReleaseError.invalid("launchd did not register the selected Monado executable.")
             }
             guard previousEnvironment.allSatisfy({ $0.key == "XRT_NO_STDIN" || installed.environment[$0.key] == $0.value }) else {
                 throw ReleaseError.invalid("The Monado installer changed saved service settings.")
+            }
+            let driverEnvironment = try monadoDriverEnvironment(installed.environment, for: stack, previousSelection: before.files[2])
+            if driverEnvironment != installed.environment {
+                installed.environment = driverEnvironment
+                try installed.serialized().write(to: servicePlist, options: .atomic)
+                try await service.reload(plist: servicePlist)
             }
             try clientAgent.serialized().write(to: clientPlist, options: .atomic)
             try await client.reload(plist: clientPlist)
@@ -285,6 +291,51 @@ public struct StackActivation: Sendable {
             try await Task.sleep(for: .milliseconds(100))
         }
         throw ReleaseError.invalid("The client-environment LaunchAgent did not finish updating the session.")
+    }
+
+    private func monadoDriverEnvironment(_ environment: [String: String], for stack: LaunchStack,
+                                         previousSelection: Data?) throws -> [String: String] {
+        guard let stackICD = stack.native.components["kk_icd"] else { return environment }
+        let previous = previousSelection.flatMap { try? JSONDecoder().decode(LaunchStack.self, from: $0) }
+        let previousPath = previous?.native.components["kk_icd"].map {
+            FileProbe.resolved(URL(fileURLWithPath: $0)).path
+        }
+        let managedRoots = [
+            packageRoot.appending(path: "packages/kosmickrisp"),
+            ReleaseInstaller.defaultRoot(home: context.homeDirectory).appending(path: "kosmickrisp"),
+        ].map { FileProbe.resolved($0).path + "/" }
+        let configured = environment["VK_DRIVER_FILES"] ?? environment["VK_ICD_FILENAMES"]
+        let paths = configured?.split(separator: ":", omittingEmptySubsequences: false).map(String.init) ?? []
+        // Keep explicit, usable drivers outside the managed store, such as Homebrew MoltenVK.
+        // Drivers managed by a stack follow its pins rather than an earlier installation.
+        let followsExplicitOverride = !paths.isEmpty && paths.allSatisfy { path in
+            guard Self.usableVulkanICD(path) else { return false }
+            let resolved = FileProbe.resolved(URL(fileURLWithPath: path)).path
+            return resolved != previousPath && !managedRoots.contains { resolved.hasPrefix($0) }
+        }
+        var updated = environment
+        if followsExplicitOverride {
+            updated["VK_DRIVER_FILES"] = configured
+        } else {
+            guard Self.usableVulkanICD(stackICD) else {
+                throw ReleaseError.invalid("The stack’s Vulkan driver manifest or library is unavailable: \(stackICD).")
+            }
+            updated["VK_DRIVER_FILES"] = stackICD
+        }
+        updated.removeValue(forKey: "VK_ICD_FILENAMES")
+        return updated
+    }
+
+    private static func usableVulkanICD(_ path: String) -> Bool {
+        guard path.hasPrefix("/") else { return false }
+        let manifest = FileProbe.resolved(URL(fileURLWithPath: path))
+        guard let bytes = try? Data(contentsOf: manifest),
+              let json = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+              let icd = json["ICD"] as? [String: Any],
+              let library = icd["library_path"] as? String, !library.isEmpty else { return false }
+        let libraryURL = library.hasPrefix("/") ? URL(fileURLWithPath: library)
+            : manifest.deletingLastPathComponent().appending(path: library)
+        return FileManager.default.isReadableFile(atPath: libraryURL.standardizedFileURL.path)
     }
 
     private func clientDefinition(runtime: String) throws -> LaunchAgentDefinition {
