@@ -35,9 +35,9 @@
       "key": "adore11s/God-of-War-VR-Mod",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-16",
+        "date": "2026-12-10",
         "prerelease": true,
-        "tag": "v0.3.0.2-beta"
+        "tag": "v0.3.1.1-beta"
       }
     },
     {
@@ -62,9 +62,9 @@
       "key": "aero177-jpg/Psychonauts-VR-Port",
       "licence": "Apache-2.0",
       "release": {
-        "date": "2026-12-03",
+        "date": "2026-12-09",
         "prerelease": false,
-        "tag": "v0.3.1"
+        "tag": "v0.4.0"
       }
     },
     {
@@ -123,9 +123,9 @@
       "key": "Andrey04o/PeakVR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-11-19",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v2.0.0"
+        "tag": "v2.1.0"
       }
     },
     {
@@ -137,11 +137,13 @@
       }
     },
     {
+      "canonical": "andreystashev/hitman-blood-money-vr",
       "key": "andreystashev/hitman-blood-money-vr-showcase",
+      "licence": "MIT",
       "release": {
-        "date": "2026-12-06",
+        "date": "2026-12-12",
         "prerelease": true,
-        "tag": "v0.1.8.177-alpha.7"
+        "tag": "v0.1.8.181-beta.1"
       }
     },
     {
@@ -183,9 +185,9 @@
       "key": "ArcadaLabs-Jason/EternalVR",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-23",
+        "date": "2026-12-12",
         "prerelease": true,
-        "tag": "v0.1.102"
+        "tag": "v0.1.104"
       }
     },
     {
@@ -240,9 +242,9 @@
       "key": "BamaSuperman/The-Coin-Game-VR-Motion-Controls",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-30",
+        "date": "2026-12-08",
         "prerelease": true,
-        "tag": "v1.3.0-preview.1"
+        "tag": "v1.3.0-preview.2"
       }
     },
     {
@@ -257,9 +259,9 @@
       "key": "Bassquake/Aliens-Versus-Predator-VR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-10-29",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "1.4"
+        "tag": "1.5"
       }
     },
     {
@@ -292,17 +294,17 @@
       "key": "BerZerker96/Guardians-of-the-Galaxy-VR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-11-27",
+        "date": "2026-12-09",
         "prerelease": false,
-        "tag": "v1.3"
+        "tag": "v1.4"
       }
     },
     {
       "key": "BerZerker96/Resonance-VR",
       "release": {
-        "date": "2026-11-30",
+        "date": "2026-12-11",
         "prerelease": false,
-        "tag": "v0.9.18"
+        "tag": "v0.10.3"
       }
     },
     {
@@ -396,9 +398,9 @@
       "key": "Braxusx/FarCry2VR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v1.1.5.3"
+        "tag": "v1.2.2"
       }
     },
     {
@@ -423,9 +425,9 @@
       "key": "BuckleBean/DeusExHRVR",
       "licence": "LGPL-2.1",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-14",
         "prerelease": true,
-        "tag": "v0.8.6"
+        "tag": "v0.9.0"
       }
     },
     {
@@ -451,9 +453,9 @@
       "key": "bymodify-ux/Dying-Light-VR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-06",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v1.1"
+        "tag": "v1.2"
       }
     },
     {
@@ -487,9 +489,9 @@
       "key": "CactusVRStudios/KHARVOX-THIEF",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-04",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v1.4"
+        "tag": "v1.5"
       }
     },
     {
@@ -503,9 +505,9 @@
     {
       "key": "CaptainBrannigan/Breakpoint-VR",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-13",
         "prerelease": true,
-        "tag": "alpha-1"
+        "tag": "alpha-3"
       }
     },
     {
@@ -582,9 +584,9 @@
       "key": "criminalvictory/Battlefield-3-VR-The-Great-Destroyer",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-04",
+        "date": "2026-12-12",
         "prerelease": false,
-        "tag": "v0.1.20"
+        "tag": "v0.1.24"
       }
     },
     {
@@ -617,18 +619,18 @@
       "key": "DanInDev/bf4-vr",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-01",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.2.0"
+        "tag": "v0.3.0"
       }
     },
     {
       "key": "dariulone/cyberpunk-vr-port",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-06",
+        "date": "2026-12-12",
         "prerelease": false,
-        "tag": "0.2.8.5"
+        "tag": "0.3.0"
       }
     },
     {
@@ -644,18 +646,18 @@
       "key": "deadpixel134/GF2Exilium-VR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-03",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v1.3.16"
+        "tag": "v1.3.24"
       }
     },
     {
       "key": "deadpixel134/umamusume-vr",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-11-20",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.1.13"
+        "tag": "v0.1.17"
       }
     },
     {
@@ -698,9 +700,9 @@
       "key": "df4l/FNVVR",
       "licence": "Zlib",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v1.2.2"
+        "tag": "v1.2.3"
       }
     },
     {
@@ -735,9 +737,9 @@
       "key": "dnehring/MEVR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-07",
-        "prerelease": true,
-        "tag": "v0.5.2"
+        "date": "2026-12-13",
+        "prerelease": false,
+        "tag": "v0.5.5"
       }
     },
     {
@@ -788,9 +790,9 @@
     {
       "key": "DrGonzaga/blood-dragon-vr",
       "release": {
-        "date": "2026-11-30",
+        "date": "2026-12-14",
         "prerelease": true,
-        "tag": "v0.74"
+        "tag": "v0.75.1"
       }
     },
     {
@@ -833,18 +835,18 @@
       "key": "ecke101/dirttown-vr-mod",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v1.2.0"
+        "tag": "v1.5.0"
       }
     },
     {
       "key": "EdittheWall/BunkerVR",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-23",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v2.10"
+        "tag": "v2.11"
       }
     },
     {
@@ -869,9 +871,9 @@
       "key": "endynamoo/tsushimavr",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.1.430"
+        "tag": "v0.3.3-ryogan"
       }
     },
     {
@@ -887,9 +889,9 @@
       "key": "ernie/gander-vr",
       "licence": "custom",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-12",
         "prerelease": false,
-        "tag": "v0.8.1"
+        "tag": "v0.8.2"
       }
     },
     {
@@ -966,9 +968,9 @@
       "key": "Firejumper93/GhostReconWildlandsVR",
       "licence": "custom",
       "release": {
-        "date": "2026-11-25",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.30.0"
+        "tag": "v0.60.0-beta"
       }
     },
     {
@@ -1054,27 +1056,27 @@
       "key": "GameOrDie007/No-One-Lives-Forever-VR",
       "licence": "custom",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-09",
         "prerelease": false,
-        "tag": "v1.4.3"
+        "tag": "v1.4.5"
       }
     },
     {
       "key": "GameOrDie007/Prey-2006-VR",
       "licence": "custom",
       "release": {
-        "date": "2026-11-10",
+        "date": "2026-12-09",
         "prerelease": false,
-        "tag": "v1.0.3"
+        "tag": "v1.0.4"
       }
     },
     {
       "key": "GameOrDie007/Quake-II-PCVR",
       "licence": "custom",
       "release": {
-        "date": "2026-10-28",
+        "date": "2026-12-11",
         "prerelease": false,
-        "tag": "v1.0.1"
+        "tag": "v1.0.2"
       }
     },
     {
@@ -1126,9 +1128,9 @@
       "key": "GetTheNya/ThePlanetVRafter",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-02",
+        "date": "2026-12-10",
         "prerelease": false,
-        "tag": "v0.2.0"
+        "tag": "v0.4.1"
       }
     },
     {
@@ -1180,9 +1182,9 @@
       "key": "Haloexe/RCVR",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-08",
         "prerelease": false,
-        "tag": "v154"
+        "tag": "v158"
       }
     },
     {
@@ -1249,9 +1251,9 @@
     {
       "key": "Hochgeschwindigkeitsrennfahrer/black-mesa-vr",
       "release": {
-        "date": "2026-12-04",
+        "date": "2026-12-10",
         "prerelease": false,
-        "tag": "stable-26768221.6"
+        "tag": "stable-26768221.7"
       }
     },
     {
@@ -1262,9 +1264,9 @@
       "key": "Hollownett/dishonored2-vr",
       "licence": "custom",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-11",
         "prerelease": false,
-        "tag": "v1669"
+        "tag": "v1739"
       }
     },
     {
@@ -1341,9 +1343,9 @@
       "key": "iChris4/MetroidPrimePortVR",
       "licence": "CC0-1.0",
       "release": {
-        "date": "2026-11-21",
+        "date": "2026-12-12",
         "prerelease": true,
-        "tag": "v2.0.0-beta.9"
+        "tag": "v2.0.0-beta.11"
       }
     },
     {
@@ -1419,12 +1421,9 @@
       }
     },
     {
+      "canonical": "Izimzizi/DreamlightVR",
       "key": "Izimzizi/DDV-VR",
-      "release": {
-        "date": "2026-11-30",
-        "prerelease": false,
-        "tag": "v0.2.0"
-      }
+      "licence": "MIT"
     },
     {
       "key": "JayBiggsGMG/BFVR-Battlefield-1942-VR-Mod",
@@ -1439,9 +1438,9 @@
       "key": "jbusfield/SN2_UEVR",
       "licence": "MIT",
       "release": {
-        "date": "2026-07-08",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v1.0.3"
+        "tag": "v1.1.1"
       }
     },
     {
@@ -1476,18 +1475,18 @@
       "key": "jmanoclay/BW-VR-Releases",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.4.2"
+        "tag": "v0.4.3"
       }
     },
     {
       "key": "Joe975/space-marine-2-vr",
       "licence": "custom",
       "release": {
-        "date": "2026-11-26",
-        "prerelease": true,
-        "tag": "v1.0.1"
+        "date": "2026-12-11",
+        "prerelease": false,
+        "tag": "v1.0.2"
       }
     },
     {
@@ -1538,9 +1537,9 @@
     {
       "key": "jrubimf/DarkProjectVR",
       "release": {
-        "date": "2026-12-02",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "b476"
+        "tag": "b552"
       }
     },
     {
@@ -1565,17 +1564,17 @@
       "key": "junglejuz/Batman-Arkham-Knight-VR",
       "licence": "custom",
       "release": {
-        "date": "2026-12-06",
+        "date": "2026-12-12",
         "prerelease": false,
-        "tag": "v0.4.0"
+        "tag": "v0.4.1"
       }
     },
     {
       "key": "justiceofrip/BC2VR",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.1.178"
+        "tag": "v0.1.196"
       }
     },
     {
@@ -1989,9 +1988,9 @@
       "key": "KMielnik/Buckshot-Roulette-VR-Mod",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-06",
+        "date": "2026-12-12",
         "prerelease": false,
-        "tag": "v1.0.3"
+        "tag": "v2.0.0"
       }
     },
     {
@@ -2007,9 +2006,9 @@
       "key": "kornacious/liberty-city-vr",
       "licence": "custom",
       "release": {
-        "date": "2026-12-06",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.9.10-rev2"
+        "tag": "v0.9.14"
       }
     },
     {
@@ -2050,9 +2049,9 @@
     {
       "key": "Laffer/DirtTownVR",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "v0.9.85"
+        "tag": "v1.0.7"
       }
     },
     {
@@ -2213,10 +2212,11 @@
     },
     {
       "key": "mark-mon/dragon-age-veilguard-vr",
+      "licence": "GPL-3.0",
       "release": {
-        "date": "2026-11-05",
+        "date": "2026-12-10",
         "prerelease": false,
-        "tag": "v1.0"
+        "tag": "v1.0.4"
       }
     },
     {
@@ -2315,10 +2315,11 @@
     },
     {
       "key": "MCassador/FalloutNewVegas-VR",
+      "licence": "GPL-3.0",
       "release": {
-        "date": "2026-11-09",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "online-1.0"
+        "tag": "v2.0.0"
       }
     },
     {
@@ -2333,9 +2334,9 @@
     {
       "key": "Mcgooberston/AbioticFactorVR",
       "release": {
-        "date": "2026-12-02",
+        "date": "2026-12-10",
         "prerelease": false,
-        "tag": "Abiotic"
+        "tag": "Truevr"
       }
     },
     {
@@ -2411,9 +2412,9 @@
       "key": "momotori01/ENSHROUDED-VR-MOD",
       "licence": "Unlicense",
       "release": {
-        "date": "2026-12-06",
+        "date": "2026-12-14",
         "prerelease": false,
-        "tag": "EnshroudedVR-0.9.33"
+        "tag": "EnshroudedVR-0.9.36"
       }
     },
     {
@@ -2445,18 +2446,18 @@
     {
       "key": "mrlemme606-ops/Cry-of-Fear-VR",
       "release": {
-        "date": "2026-12-03",
+        "date": "2026-12-13",
         "prerelease": true,
-        "tag": "v0.7.0"
+        "tag": "v0.8.1"
       }
     },
     {
       "key": "mrpapa987/ffx-vr",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-17",
-        "prerelease": false,
-        "tag": "test-release"
+        "date": "2026-12-12",
+        "prerelease": true,
+        "tag": "v0.1.0-alpha.2"
       }
     },
     {
@@ -2490,18 +2491,18 @@
       "key": "NathanKneT/CloudpunkVRevival",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-03",
+        "date": "2026-12-08",
         "prerelease": false,
-        "tag": "v0.3.1"
+        "tag": "v0.3.2"
       }
     },
     {
       "key": "NathanKneT/SulfurSanctumVR",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-02",
+        "date": "2026-12-08",
         "prerelease": false,
-        "tag": "v0.4.1"
+        "tag": "v0.5.0"
       }
     },
     {
@@ -2593,7 +2594,7 @@
     },
     {
       "key": "NikNakk/threshold-native-xr",
-      "licence": "MIT"
+      "missing": true
     },
     {
       "key": "no6969el/GEVR",
@@ -2625,9 +2626,9 @@
       "key": "NotLooky/BannerlordVR",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-26",
+        "date": "2026-12-09",
         "prerelease": false,
-        "tag": "v0.3.5"
+        "tag": "v0.3.5-1.2.12"
       }
     },
     {
@@ -2661,9 +2662,9 @@
       "key": "ObeseCatLord/Serious-Sam-2-VR",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-11-30",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v0.3.2-dev.5ef98f74c9df"
+        "tag": "v0.3.4-dev.949d69793d04"
       }
     },
     {
@@ -2722,9 +2723,9 @@
       "key": "oxenar7/portal2-vr-enriched",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-12",
         "prerelease": false,
-        "tag": "v1.5.0"
+        "tag": "v1.6.0"
       }
     },
     {
@@ -2739,9 +2740,9 @@
       "key": "Patola/X4VRMOD",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-04",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v1.0.1"
+        "tag": "v1.0.2"
       }
     },
     {
@@ -2756,9 +2757,9 @@
     {
       "key": "PeCOS2k5/Gothic2GoldVR",
       "release": {
-        "date": "2026-11-23",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v1.01"
+        "tag": "v1.03"
       }
     },
     {
@@ -2773,17 +2774,17 @@
       "key": "PerpetualPerspective/Mirrors-Edge-VR-Mod",
       "licence": "Apache-2.0",
       "release": {
-        "date": "2026-12-06",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v0.3.0-alpha"
+        "tag": "v0.4.1-alpha"
       }
     },
     {
       "key": "petonexus/tocs-vr-releases",
       "release": {
-        "date": "2026-12-03",
+        "date": "2026-12-10",
         "prerelease": false,
-        "tag": "v1.6.13"
+        "tag": "v1.7.1"
       }
     },
     {
@@ -2846,9 +2847,9 @@
       "key": "praydog/REFramework-nightly",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-03",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "nightly-01466-898a2848404dd38e103099e07f9bd23300672d5d"
+        "tag": "nightly-01473-c79beac7c6e7cc9b12c4931006fba33d731a5adf"
       }
     },
     {
@@ -2931,9 +2932,9 @@
     {
       "key": "RippeR37/MetroExodusVR",
       "release": {
-        "date": "2026-11-17",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "v0.9.3"
+        "tag": "v0.9.4"
       }
     },
     {
@@ -2949,18 +2950,18 @@
       "key": "RototRobot/SiN-Gold-VR-Port",
       "licence": "Apache-2.0",
       "release": {
-        "date": "2026-10-21",
+        "date": "2026-12-08",
         "prerelease": false,
-        "tag": "1.0.3"
+        "tag": "1.0.4"
       }
     },
     {
       "key": "RototRobot/Tomb-Raider-Legend-VR-Port",
       "licence": "Apache-2.0",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "1.2.1"
+        "tag": "1.2.3"
       }
     },
     {
@@ -3047,18 +3048,18 @@
       "key": "scubasteve2365/RiftApartVR",
       "licence": "custom",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-08",
         "prerelease": false,
-        "tag": "v1.3.3"
+        "tag": "v1.3.4"
       }
     },
     {
       "key": "scubasteve2365/SF6VR",
       "licence": "MIT",
       "release": {
-        "date": "2026-12-02",
+        "date": "2026-12-10",
         "prerelease": false,
-        "tag": "v1.0.2"
+        "tag": "v1.0.3"
       }
     },
     {
@@ -3289,9 +3290,9 @@
       "key": "stsichler/portal_revolution_vr",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-11-30",
+        "date": "2026-12-11",
         "prerelease": false,
-        "tag": "v1.8.4"
+        "tag": "v1.8.5"
       }
     },
     {
@@ -3343,9 +3344,9 @@
       "key": "technewsguy/NSLT-VR",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-18",
+        "date": "2026-12-08",
         "prerelease": false,
-        "tag": "v1.1.1"
+        "tag": "v1.2.0"
       }
     },
     {
@@ -3361,18 +3362,18 @@
       "key": "Technoidvr/cod-mw1-remastered-vr-mod-optimisation",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-09",
         "prerelease": true,
-        "tag": "v0.1.0"
+        "tag": "v0.2.0"
       }
     },
     {
       "key": "Technoidvr/cod-mw2-remastered-vr-mod-optimisation",
       "licence": "GPL-3.0",
       "release": {
-        "date": "2026-12-05",
-        "prerelease": true,
-        "tag": "v0.8.2"
+        "date": "2026-12-13",
+        "prerelease": false,
+        "tag": "v0.9.3"
       }
     },
     {
@@ -3481,18 +3482,18 @@
       "key": "ToffelsKater/X4_VR",
       "licence": "MIT",
       "release": {
-        "date": "2026-11-26",
-        "prerelease": false,
-        "tag": "v0.6.3"
+        "date": "2026-12-13",
+        "prerelease": true,
+        "tag": "v0.7.1"
       }
     },
     {
       "key": "Togorian/Q2RTX-VR",
       "licence": "custom",
       "release": {
-        "date": "2026-11-16",
+        "date": "2026-12-09",
         "prerelease": false,
-        "tag": "v0.8.4"
+        "tag": "v0.8.5"
       }
     },
     {
@@ -3503,9 +3504,9 @@
       "key": "trilex07/TrilexModInstaller",
       "licence": "custom",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "installer-1.1.12"
+        "tag": "installer-1.1.14"
       }
     },
     {
@@ -3574,9 +3575,9 @@
       "key": "vittorioromeo/quakevr",
       "licence": "GPL-2.0",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-14",
         "prerelease": true,
-        "tag": "v1.2.0-beta9"
+        "tag": "v1.2.0-beta10"
       }
     },
     {
@@ -3601,9 +3602,9 @@
       "key": "VR-WakerHD/VR-WakerHD",
       "licence": "MPL-2.0",
       "release": {
-        "date": "2026-12-05",
+        "date": "2026-12-12",
         "prerelease": false,
-        "tag": "v0.8.0"
+        "tag": "v0.9.0"
       }
     },
     {
@@ -3662,9 +3663,9 @@
     {
       "key": "YouBungy/GhostofTsushimaVR",
       "release": {
-        "date": "2026-12-07",
+        "date": "2026-12-13",
         "prerelease": false,
-        "tag": "GoTVRRelease-0.2"
+        "tag": "GoTVRRelease-0.3"
       }
     }
   ],
