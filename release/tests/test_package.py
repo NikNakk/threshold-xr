@@ -220,6 +220,29 @@ class PackageTests(unittest.TestCase):
                 else:
                     os.environ['PLATFORM'] = previous
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'Mach-O relocation requires macOS')
+    def test_symlinked_dependency_reuses_staged_client_name(self):
+        # Simulates Homebrew's libvulkan.1.dylib -> libvulkan.1.4.363.dylib copied into
+        # prefix/lib/libvulkan.1.dylib while libopenxr_monado.dylib links the symlink.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            prefix, external = root / 'prefix', root / 'external'
+            (prefix / 'lib').mkdir(parents=True)
+            external.mkdir()
+            versioned = external / 'libvulkan.1.4.363.dylib'
+            self.build_shared(versioned, 'shared')
+            symlink = external / 'libvulkan.1.dylib'
+            symlink.symlink_to(versioned.name)
+            shutil.copy2(symlink, prefix / 'lib/libvulkan.1.dylib')
+            runtime = prefix / 'lib/libopenxr_monado.dylib'
+            self.build_shared(runtime, 'client', symlink)
+            package.relocate(prefix)
+            self.assertTrue((prefix / 'lib/libvulkan.1.dylib').is_file())
+            self.assertFalse((prefix / 'lib/libvulkan.1.4.363.dylib').exists())
+            dependencies = subprocess.check_output(['otool', '-L', str(runtime)], text=True)
+            self.assertIn('@loader_path/libvulkan.1.dylib', dependencies)
+            self.assertNotIn('libvulkan.1.4.363.dylib', dependencies)
+
     def test_version_cannot_escape_output(self):
         with self.assertRaises(ValueError):
             package.package('xrizer', '../escape', 'windows-x86_64', 'runtime', '.', '/tmp')
