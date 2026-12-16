@@ -84,6 +84,21 @@ struct NotProtonPluginInstallerTests {
         #expect(throws: ReleaseError.self) { try installer.install(from: incomplete) }
     }
 
+    @Test func relocatesWin32HookAndRejectsAnIncompleteComposition() throws {
+        let home = try TemporaryDirectory()
+        try configureNotProton(home)
+        let installer = NotProtonPluginInstaller(context: home.context())
+        let complete = try makeComposition(home, win32: true)
+        _ = try installer.install(from: complete)
+        let plugin = try String(contentsOf: home.url.appending(path: support + "/plugins/threshold-xr.conf"), encoding: .utf8)
+        let line = try #require(plugin.split(separator: "\n").first { $0.hasPrefix("prelaunch = ") })
+        let hook = String(line.dropFirst("prelaunch = ".count))
+        #expect(hook.hasSuffix("/notproton/win32/register.sh"))
+        #expect(FileManager.default.isExecutableFile(atPath: hook))
+        let broken = try makeComposition(home, folder: "broken", omit: "notproton/win32/openxr_loader.dll", win32: true)
+        #expect(throws: ReleaseError.self) { try installer.install(from: broken) }
+    }
+
     func configureNotProton(_ home: TemporaryDirectory, build: String = "26.3.0.39832") throws {
         try home.write(support + "/plugin-host.dylib", "host")
         try home.write(support + "/tools", "notproton-26.3\t\(build)\trosetta\tCrossOver 26.3\n")
@@ -91,20 +106,25 @@ struct NotProtonPluginInstallerTests {
     }
 
     func makeComposition(_ home: TemporaryDirectory, fex: String? = nil, folder: String = "moved composition",
-                         omit: String? = nil) throws -> URL {
+                         omit: String? = nil, win32: Bool = false) throws -> URL {
         let runtime = try home.write("monado/openxr_monado.json", #"{"runtime":{"library_path":"libmonado.dylib"}}"#)
         try home.write("monado/libmonado.dylib", "")
         let arm64Runtime = try home.write("monado-arm64/openxr_monado.json", #"{"runtime":{"library_path":"libmonado.dylib"}}"#)
         try home.write("monado-arm64/libmonado.dylib", "")
-        let files = (fex == nil ? [] : NotProtonPluginInstaller.fexFiles).filter { $0 != omit } + [
+        var files = (fex == nil ? [] : NotProtonPluginInstaller.fexFiles).filter { $0 != omit } + [
             "variants/bridge/x86_64-unix/wineopenxr.so", "variants/bridge/x86_64-unix/libopenxr_loader.dylib",
             "variants/bridge/x86_64-windows/wineopenxr.dll", "variants/dxmt/x86_64-unix/winemetal.so",
             "variants/dxmt/x86_64-windows/d3d11.dll", "stage/wineopenxr64.json",
             "stage/openxr_loader.dll", "openvr/bin/vrclient_x64.dll", "uevr/inject.exe",
         ]
+        if win32 {
+            files += ["notproton/win32/register.sh", "notproton/win32/openxr_loader.dll",
+                      "notproton/win32/wineopenxr32.json", "variants/bridge/i386-windows/wineopenxr.dll"]
+            files += ["d3d10core", "d3d11", "dxgi", "winemetal"].map { "variants/dxmt/i386-windows/\($0).dll" }
+        }
         var hashes = [String: String]()
         for path in files {
-            try home.write(folder + "/" + path, path)
+            try home.write(folder + "/" + path, path, executable: path.hasSuffix("register.sh"))
             hashes[path] = ReleaseRepository.digest(Data(path.utf8))
         }
         let old = "/original/threshold-xr"
@@ -118,7 +138,7 @@ struct NotProtonPluginInstallerTests {
         """
         let descriptors = [
             "notproton/variants/threshold-xr.conf": marker + "\n[threshold-xr-bridge]\nsrc = \(old)/variants/bridge\n",
-            "notproton/plugins/threshold-xr.conf": plugin,
+            "notproton/plugins/threshold-xr.conf": plugin + (win32 ? "\nprelaunch = \(old)/notproton/win32/register.sh" : ""),
         ]
         for (path, contents) in descriptors {
             try home.write(folder + "/" + path, contents)
@@ -131,6 +151,10 @@ struct NotProtonPluginInstallerTests {
         if let fex {
             manifest["fex"] = ["crossover_build": fex, "tools": ["notproton-fex-41303", "notproton-fex-rosetta-41303"],
                                "native_runtime_json": arm64Runtime.path]
+            if let omit { hashes[omit] = nil; manifest["file_hashes"] = hashes }
+        }
+        if win32 {
+            manifest["win32"] = true
             if let omit { hashes[omit] = nil; manifest["file_hashes"] = hashes }
         }
         let root = home.url.appending(path: folder)

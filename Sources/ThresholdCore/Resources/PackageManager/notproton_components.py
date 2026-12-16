@@ -69,7 +69,7 @@ def resolve_version(root, role, identity):
     return directory / 'payload', value['provides'], ref
 
 
-def register(root, role, source, label, build=None, release_pin=None):
+def register(root, role, source, label, build=None, release_pin=None, external_source=None):
     source = source.resolve(strict=True)
     if role not in ROLES or not source.is_dir():
         raise ValueError('Choose the folder for a supported Windows XR component.')
@@ -87,7 +87,7 @@ def register(root, role, source, label, build=None, release_pin=None):
         elif role in RELEASE_FOLDERS:
             source /= RELEASE_FOLDERS[role]
     else:
-        origin = {'kind': 'external', 'directory': str(source)}
+        origin = {'kind': 'external', 'directory': str(external_source or source)}
     label = label.strip()
     if not label:
         raise ValueError('Name the component version.')
@@ -150,12 +150,17 @@ def register(root, role, source, label, build=None, release_pin=None):
     elif role == 'xrizer':
         files.update({str(path.relative_to(source)): require_file(path)
                       for path in source.rglob('*') if path.is_file()})
-    elif role == 'dxmt':
-        i386 = source / 'windows-i386'
-        if i386.is_dir():
-            for name in plugin.DXMT_DLLS:
-                part = 'windows-i386/i386-windows/' + name
-                files[part] = require_file(source / part)
+    elif role in ('bridge', 'dxmt'):
+        # CI ships both PE architectures in the Windows x64 archive. Keep
+        # accepting a separate legacy DXMT i386 package when supplied.
+        platform = 'windows-x86_64'
+        if role == 'dxmt' and (source / 'windows-i386').is_dir():
+            platform = 'windows-i386'
+        names = plugin.DXMT_DLLS if role == 'dxmt' else ('wineopenxr.dll', 'openxr_loader.dll')
+        parts = [f'{platform}/i386-windows/{name}' for name in names]
+        if platform == 'windows-i386' or any((source / part).is_file() for part in parts):
+            files.update({part: require_file(source / part) for part in parts})
+            provides['win32'] = True
     with packages.store_lock(root, exclusive=True), tempfile.TemporaryDirectory(prefix='txr-component-') as tmp:
         packages.check_store(root, create=True)
         # Wine modules must resolve core Wine libraries from the target runner.

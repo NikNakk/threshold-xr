@@ -44,6 +44,27 @@ class NotProtonComponentTests(unittest.TestCase):
             version = composer.register(self.root, role, release, '', release_pin=packages.digest_file(manifest))
             self.assertEqual((version['label'], version['origin']['kind']), ('ci-123', 'release'))
 
+    def test_bundled_win32_files_survive_registration_and_composition(self):
+        build = '26.3.0.39832'
+        inputs = {role: self.input(role) for role in composer.REQUIRED}
+        for role, names in [('bridge', ('wineopenxr.dll', 'openxr_loader.dll')),
+                            ('dxmt', composer.plugin.DXMT_DLLS)]:
+            folder = inputs[role] / 'windows-x86_64/i386-windows'
+            folder.mkdir()
+            for name in names:
+                (folder / name).write_bytes(b'\0' * 64 + b'Wine builtin DLL')
+        (inputs['xrizer'] / 'bin/vrclient.dll').write_bytes(b'client')
+        with patch.object(packages, 'command', return_value=''):
+            selection = {role: composer.register(self.root, role, path, 'test', build)['id']
+                         for role, path in inputs.items()}
+        result = composer.compose(self.root, selection, 'test-tool', build, 'v25.1.0-1-gabcdef1', False)
+        folder = Path(result['path'])
+        info = packages.read_json(folder / 'threshold-notproton.json')
+        self.assertTrue(info['xrizer_win32'])
+        self.assertIn('notproton/win32/register.sh', info['file_hashes'])
+        self.assertTrue((folder / 'variants/bridge/i386-windows/wineopenxr.dll').is_file())
+        self.assertTrue((folder / 'variants/dxmt/i386-windows/d3d11.dll').is_file())
+
     def test_composition_uses_frozen_inputs_and_checks_runner_identity(self):
         build = '26.3.0.39832'
         inputs = {role: self.input(role) for role in composer.REQUIRED}

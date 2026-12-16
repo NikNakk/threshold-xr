@@ -197,9 +197,66 @@ def foveation_records(scope):
             ('choice','gaussian-floor = Gaussian with floor'),('choice','gaussian-core = Core plus Gaussian'),*scope]),
     ]
 
+# Keep this hook inside the preparer so packaged and standalone compositions
+# can both be relocated without referring back to the build checkout.
+WIN32_PRELAUNCH = r"""#!/bin/sh
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# NotProton runs this synchronously after staging variants and System32.
+set -eu
+[ "${1-}" = prelaunch ] || exit 0
+: "${WINEPREFIX:?Missing game prefix}" "${WINELOADER:?Missing Wine loader}"
+src=$(cd "$(dirname "$0")" && pwd -P)
+drive=$WINEPREFIX/drive_c
+wow=$drive/windows/syswow64
+[ -d "$wow" ] || exit 0
+# Never pass NotProton's prefix/template locks on to wineserver.
+exec 8>&- 9>&-
+key='HKLM\Software\Khronos\OpenXR\1'
+register() {
+    current=$("$WINELOADER" reg query "$key" /v ActiveRuntime "/reg:$1" 2>/dev/null || true)
+    if printf '%s\n' "$current" | tr -d '\r' | EXPECTED="$2" awk '
+        /REG_SZ/ { sub(/^.*REG_SZ[[:space:]]+/, ""); if (tolower($0) == tolower(ENVIRON["EXPECTED"])) found=1 }
+        END { exit !found }'; then return; fi
+    "$WINELOADER" reg add "$key" /v ActiveRuntime /t REG_SZ /d "$2" "/reg:$1" /f
+}
+if [ -f "$drive/windows/system32/wineopenxr64.json" ]; then
+    register 64 'C:\windows\system32\wineopenxr64.json'
+fi
+if ! cmp -s "$src/../../variants/bridge/i386-windows/wineopenxr.dll" "$wow/wineopenxr.dll"; then
+    echo 'Threshold XR: Win32 bridge is missing or stale. Select the matching bridge variant.' >&2
+    exit 1
+fi
+# Only refresh files we previously installed. Wine variants own the builtin
+# bridge and DXMT DLLs. The Khronos loader is a regular Windows DLL.
+install_file() {
+    from=$src/$1
+    to=$2/$1
+    stamp=$WINEPREFIX/.threshold-xr-$1.sha256
+    if [ -L "$to" ] || [ -L "$stamp" ]; then echo "Threshold XR: refusing symlink $to" >&2; exit 1; fi
+    if [ -e "$to" ]; then
+        if cmp -s "$from" "$to"; then return; fi
+        if [ ! -f "$to" ] || [ ! -f "$stamp" ] || [ "$(digest "$to")" != "$(cat "$stamp")" ]; then
+            echo "Threshold XR: preserving unmanaged file $to" >&2
+            exit 1
+        fi
+    fi
+    tmp=$(mktemp "$to.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    cp "$from" "$tmp"
+    mv -f "$tmp" "$to"
+    trap - EXIT
+    digest "$to" > "$stamp"
+}
+digest() { shasum -a 256 "$1" | cut -d ' ' -f 1; }
+install_file openxr_loader.dll "$wow"
+install_file wineopenxr32.json "$drive"
+register 32 'C:\wineopenxr32.json'
+"""
+
+
 def plugin_records(root,runtime_json,tools,variants_field=False,foveation=False,vulkan=False,opengl=False,uevr_dir=None,
                    uevr_profiles=None,fex_tools=(),fex_runtime_json=None,fex_foveation=False,vulkan_wine=None,
-                   layer=False,layer_fex=False):
+                   layer=False,layer_fex=False,win32=False):
     # FEX tools get the rows whose pieces have arm64 halves: Vulkan only through the layer
     # with an arm64 KosmicKrisp, as the Vulkan variant's Wine modules are x86_64 builds.
     vulkan_wine=vulkan if vulkan_wine is None else vulkan_wine
@@ -214,6 +271,7 @@ def plugin_records(root,runtime_json,tools,variants_field=False,foveation=False,
         (PLUGIN,[('label','OpenXR (Threshold XR)'),
             ('description','Routes the game\'s OpenXR calls to the native runtime.'+picks+' Use DXMT graphics.'),
             ('section','dev'),*needs,('requires',root/'stage'/MANIFEST_NAME),('stage',root/'stage'),
+            *([('prelaunch',root/'notproton/win32/register.sh')] if win32 else []),
             ('env','XR_RUNTIME_JSON=C:\\windows\\system32\\'+MANIFEST_NAME),
             ('env','MWXR_NATIVE_RUNTIME_JSON='+str(runtime_json)),*fex_env,
             # A bridge with MWXR_LOG_FILE support puts its messages in the game's compatdata
@@ -307,16 +365,22 @@ def bundle_private_libraries(binary,source_dir=None):
     # absolute rpaths go: the module's own @loader_path entries then find it in the runner.
     if not is_macho(binary):return []
     absolute=[value for value in rpaths(binary) if value.startswith('/')]
-    search=[*absolute,*([str(source_dir)] if source_dir else [])]
+    search=[*([str(source_dir)] if source_dir else []),*absolute]
     bundled=[]
     for row in subprocess.check_output(['otool','-L',str(binary)],text=True).splitlines()[1:]:
         dependency=row.strip().split(' (compatibility')[0]
         name=dependency.removeprefix('@rpath/')
         if dependency==name or '/' in name or not name.endswith('.dylib'):continue
         found=next((Path(d)/name for d in search if (Path(d)/name).exists()),None)
-        if not found:continue
+        if not found:
+            if name.startswith('libthreshold_foveation'):
+                raise ValueError('DXMT requires a missing foveation library: '+name)
+            continue
         target=binary.parent/name
         require_shared_bindings(found.resolve())
+        # A cloned Wine base may link to the user's installation. Replace the
+        # staging link itself, never copy through it into the original runner.
+        if target.is_symlink():target.unlink()
         shutil.copy2(found.resolve(),target)
         subprocess.run(['install_name_tool','-id','@rpath/'+name,str(target)],check=True)
         subprocess.run(['codesign','--force','--sign','-',str(target)],check=True)
@@ -487,13 +551,25 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
         foveation=has_foveation(winemetal)
         for name in DXMT_DLLS:
             copy(Path(artifacts['dxmt/windows-x86_64'])/'x86_64-windows'/name,stage/'variants/dxmt/x86_64-windows'/name)
-        if 'dxmt/windows-i386' in artifacts:
+        dxmt32=Path(artifacts.get('dxmt/windows-i386',artifacts['dxmt/windows-x86_64']))/'i386-windows'
+        if 'dxmt/windows-i386' in artifacts or (dxmt32/'winemetal.dll').is_file():
             for name in DXMT_DLLS:
-                copy(Path(artifacts['dxmt/windows-i386'])/'i386-windows'/name,stage/'variants/dxmt/i386-windows'/name)
+                copy(dxmt32/name,stage/'variants/dxmt/i386-windows'/name)
             dxmt_removes=()
         else:
             # Without our i386 build, 32-bit games fall back to Wine's own D3D11.
             dxmt_removes=tuple('i386-windows/'+name for name in DXMT_DLLS)
+        bridge32=windows_bridge/'i386-windows'
+        win32=not dxmt_removes and (bridge32/'wineopenxr.dll').is_file()
+        if win32:
+            copy(bridge32/'wineopenxr.dll',stage/'variants/bridge/i386-windows/wineopenxr.dll')
+            support=stage/'notproton/win32'
+            copy(bridge32/'openxr_loader.dll',support/'openxr_loader.dll')
+            (support/'wineopenxr32.json').write_text(json.dumps({'file_format_version':'1.0.0',
+                'runtime':{'name':'Threshold Win32','library_path':'wineopenxr.dll'}})+'\n')
+            hook=support/'register.sh'
+            hook.write_text(WIN32_PRELAUNCH)
+            hook.chmod(0o755)
         fex_foveation=False
         if fex:
             fex_foveation=stage_fex(stage,bridge,windows_bridge,artifacts,fex_native_loader)
@@ -534,11 +610,12 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
         (stage/'notproton/plugins').mkdir(parents=True)
         (stage/'notproton/variants'/CONF_NAME).write_text(render(variant_records(output,build,dxmt_removes,vulkan_wine is not None,fex_build if fex else None,layer,layer_fex)))
         (stage/'notproton/plugins'/CONF_NAME).write_text(render(plugin_records(output,runtime_json,tools,variants_field,foveation,vulkan,opengl,uevr_dir,uevr_profiles,
-                                     fex_tools,fex_runtime_json,foveation and fex_foveation,vulkan_wine is not None,layer,layer_fex)))
+                                     fex_tools,fex_runtime_json,foveation and fex_foveation,vulkan_wine is not None,layer,layer_fex,win32)))
         hashes={str(path.relative_to(stage)):hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in sorted(stage.rglob('*')) if path.is_file()}
         (stage/'threshold-notproton.json').write_text(json.dumps({'schema':'threshold-xr/notproton-1',
             'stack':stack['id'],'crossover_build':build,'tools':list(tools),
+            'win32':win32,'xrizer_win32':win32 and (stage/'openvr/bin/vrclient.dll').is_file(),
             'dxmt_i386':'removed' if dxmt_removes else 'replaced',
             'dxmt_foveation':foveation,'dxmt_libraries':dxmt_libraries,'vulkan':vulkan,'vulkan_wine':vulkan_wine is not None,'vulkan_layer':layer,'vulkan_fex':layer_fex,'opengl':opengl,'uevr':uevr_dir is not None,
             'fex':{'crossover_build':fex_build,'tools':list(fex_tools),'native_runtime_json':str(fex_runtime_json),

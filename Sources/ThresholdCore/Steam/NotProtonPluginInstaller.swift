@@ -41,6 +41,7 @@ public struct NotProtonPluginInstaller: Sendable {
         let tools: [String]
         let nativeRuntimeJSON: String
         let fileHashes: [String: String]
+        let win32: Bool?
         /// The CrossOver Preview build and tools the composition also serves, with its arm64 halves.
         let fex: FEX?
 
@@ -56,6 +57,7 @@ public struct NotProtonPluginInstaller: Sendable {
         }
 
         enum CodingKeys: String, CodingKey {
+            case win32
             case schema, tools, fex
             case crossoverBuild = "crossover_build"
             case nativeRuntimeJSON = "native_runtime_json"
@@ -153,6 +155,27 @@ public struct NotProtonPluginInstaller: Sendable {
         }
     }
 
+    /// Use the published descriptors, since a manual composition can differ from
+    /// the last stack receipt. Preserve every other file, including Win32 xrizer.
+    func activeComposition(descriptors: [Data?]) throws -> URL {
+        let prefix = "src = ", suffix = "/variants/bridge"
+        guard let variants = descriptors.first ?? nil,
+              let line = String(decoding: variants, as: UTF8.self).split(separator: "\n").first(where: {
+                  $0.hasPrefix(prefix) && $0.hasSuffix(suffix)
+              }) else { throw ReleaseError.invalid("Install a Threshold XR NotProton plugin first.") }
+        let root = FileProbe.resolved(URL(fileURLWithPath: String(line.dropFirst(prefix.count).dropLast(suffix.count))))
+        guard root.deletingLastPathComponent().path == FileProbe.resolved(store).path,
+              ReleaseRepository.isDigest(root.lastPathComponent),
+              try ReleaseInstaller.fileDigest(root.appending(path: Self.manifestName)) == root.lastPathComponent else {
+            throw ReleaseError.invalid("The active plugin does not match a managed NotProton composition.")
+        }
+        let original = try prepare(from: root, checkRuntimeDescriptor: true)
+        guard original.descriptors.map(Optional.some) == descriptors else {
+            throw ReleaseError.invalid("The active NotProton descriptors have changed. Reinstall the plugin before replacing components.")
+        }
+        return root
+    }
+
     /// `validateRuntime` receives each native Monado client library, and whether it is the arm64 one.
     func prepare(from folder: URL, checkRuntimeDescriptor: Bool = false,
                  validateRuntime: (URL, Bool) throws -> Void = { _, _ in }) throws -> PreparedPlugin {
@@ -162,12 +185,18 @@ public struct NotProtonPluginInstaller: Sendable {
         let source = folder.resolvingSymlinksInPath()
         let bytes = try Data(contentsOf: source.appending(path: Self.manifestName))
         let manifest = try JSONDecoder().decode(Manifest.self, from: bytes)
-        let required = Self.files.map { "notproton/" + $0 } + [
+        var required = Self.files.map { "notproton/" + $0 } + [
             "variants/bridge/x86_64-unix/wineopenxr.so", "variants/bridge/x86_64-unix/libopenxr_loader.dylib",
             "variants/bridge/x86_64-windows/wineopenxr.dll", "variants/dxmt/x86_64-unix/winemetal.so",
             "variants/dxmt/x86_64-windows/d3d11.dll", "stage/wineopenxr64.json",
             "stage/openxr_loader.dll", "openvr/bin/vrclient_x64.dll",
         ]
+        let hook = "notproton/win32/register.sh"
+        if manifest.win32 == true {
+            required += [hook, "notproton/win32/openxr_loader.dll", "notproton/win32/wineopenxr32.json",
+                         "variants/bridge/i386-windows/wineopenxr.dll"]
+            required += ["d3d10core", "d3d11", "dxgi", "winemetal"].map { "variants/dxmt/i386-windows/\($0).dll" }
+        }
         guard manifest.schema == "threshold-xr/notproton-1",
               ReleaseRepository.token(manifest.crossoverBuild),
               manifest.fex.map({ ReleaseRepository.token($0.crossoverBuild) }) ?? true,
@@ -249,6 +278,12 @@ public struct NotProtonPluginInstaller: Sendable {
             throw ReleaseError.invalid("The composition’s NotProton descriptors are invalid.")
         }
         let oldRoot = String(bridge.dropFirst(prefix.count).dropLast(suffix.count))
+        if manifest.win32 == true {
+            guard descriptors[1].split(separator: "\n").contains("prelaunch = \(oldRoot)/\(hook)"),
+                  fm.isExecutableFile(atPath: staging.appending(path: hook).path) else {
+                throw ReleaseError.invalid("The Win32 OpenXR registration hook is missing or not executable.")
+            }
+        }
         let newRoot = destination.resolvingSymlinksInPath().path
         guard !oldRoot.isEmpty, !newRoot.contains(where: { $0.isNewline || $0 == "\t" }) else {
             throw ReleaseError.invalid("The plugin folder path cannot be represented in a NotProton descriptor.")

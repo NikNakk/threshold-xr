@@ -50,6 +50,8 @@ public struct NotProtonComponentStore: Sendable {
         public let buildTag: String?
         /// A bridge or DXMT version that carries the arm64 halves FEX runners load.
         public let fex: Bool?
+        /// Older importers omitted the i386 files from dual-architecture archives.
+        public let win32: Bool?
         /// A bridge version that carries the Vulkan layer for unmodified Wine, for x86_64 and for FEX;
         /// for Zink, a build that exports its textures through that layer.
         public let vulkanLayer: Bool?
@@ -63,7 +65,7 @@ public struct NotProtonComponentStore: Sendable {
             enum CodingKeys: String, CodingKey { case manifestSHA256 = "manifest_sha256" }
         }
         enum CodingKeys: String, CodingKey {
-            case role, id, label, fex, origin
+            case role, id, label, fex, win32, origin
             case runnerBuild = "runner_build"
             case buildTag = "build_tag"
             case vulkanLayer = "vulkan_layer"
@@ -136,7 +138,12 @@ public struct NotProtonComponentStore: Sendable {
         let existing = try await versions()
         var registered: [Role: Version] = [:]
         for (role, release) in releases {
+            // A matching release hash alone cannot distinguish a pre-Win32 snapshot.
+            let bundledWin32 = (role == .bridge || role == .dxmt) && FileProbe.exists(
+                release.directory.appending(path: "windows-x86_64/i386-windows/" +
+                    (role == .bridge ? "wineopenxr.dll" : "winemetal.dll")))
             if let version = existing.first(where: {
+                (!bundledWin32 || $0.win32 == true) &&
                 $0.role == role && $0.releaseManifestSHA256 == release.manifestSHA256 &&
                     (!role.runnerBound || $0.runnerBuild == runnerBuild)
             }) {
@@ -271,5 +278,24 @@ public struct NotProtonComponentStore: Sendable {
             throw ReleaseError.invalid(result.timedOut ? "The Windows XR component operation timed out." : result.combinedOutput)
         }
         return Data(result.standardOutput.utf8)
+    }
+}
+
+extension NotProtonComponentStore {
+    public func payload(for version: Version) -> URL {
+        root.appending(path: "packages/\(version.role.rawValue)/\(version.id)/payload")
+    }
+}
+
+extension NotProtonComponentStore.Role {
+    public var buildPrompt: String {
+        switch self {
+        case .monado, .monadoArm64: "Choose the Monado prefix, its openxr_monado.json or libopenxr_monado.dylib for this architecture."
+        case .xrizer: "Choose vrclient_x64.dll, xrizer’s openvr_api.dll or the folder containing bin/vrclient_x64.dll."
+        case .kosmickrisp, .kosmickrispArm64: "Choose the matching ICD JSON, libvulkan_kosmickrisp.dylib or a driver package with its Vulkan loader."
+        case .zink: "Choose libgallium_wgl.dll or the folder containing the Windows Zink DLLs."
+        case .uevr: "Choose the UEVR injector EXE, guard DLL or a folder containing both."
+        case .bridge, .dxmt, .vulkanWine: "Choose the packaged \(title) folder or one replacement binary built for the active CrossOver runner."
+        }
     }
 }
