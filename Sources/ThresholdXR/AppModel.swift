@@ -474,6 +474,41 @@ final class AppModel {
     var monadoSettingsError: String?
     var monadoSettingDrafts: [String: DraftChange] = [:]
     var lastBackup: URL?
+
+    // MARK: Play Area & Calibration
+
+    enum CalibrationTaskKind: Equatable {
+        case roomScanSetup
+        case drawBoundary
+        case reviewBoundary
+        case senseCapture
+        case senseSolve
+        case eyeSetup(EyeSetupMode)
+    }
+
+    private(set) var savedPlayArea: SavedPlayArea?
+    private(set) var calibrationCapabilities = CalibrationCapabilities()
+    private(set) var playAreaPrerequisites = PlayAreaPrerequisites(cameraStreams: false, wsiPassthrough: false, playArea: false)
+    /// Non-nil when headset cameras were enabled temporarily for play-area setup, storing the changes to restore them.
+    private(set) var temporaryPlayAreaRestoreChanges: [String: SettingValue?]?
+    var hasTemporaryPlayAreaCameras: Bool { temporaryPlayAreaRestoreChanges != nil }
+    private(set) var defaultNominalSenseCalibration: URL?
+    private(set) var activeCalibrationTask: CalibrationTaskKind?
+    private(set) var liveRoomScanProgress: RoomScanProgress?
+    private(set) var liveSenseCalProgress: SenseCalCaptureProgress?
+    private(set) var calibrationMessage: String?
+    private(set) var calibrationError: String?
+    private(set) var showsPlayAreaFeedback = true
+    @ObservationIgnored private var calibrationCancellationRequested = false
+    private(set) var lastSenseCalReport: SenseCalibrateReport?
+    private(set) var lastSenseCalOutputURL: URL?
+    private(set) var eyeSetupExecutable: URL?
+    private(set) var supportsLiveGazeFit = false
+    private(set) var eyeSetupStatus: EyeSetupStatus?
+    private(set) var eyeSetupMessage: String?
+    private(set) var eyeSetupError: String?
+    private(set) var eyeCalibrationModified: Date?
+    @ObservationIgnored private var activeCalibrationSession: StreamingCommandSession?
     /// Threshold Home's catalog and threshold-runtime's applications, shared with Threshold Home.
     var applications = ApplicationCatalog()
 
@@ -581,6 +616,7 @@ final class AppModel {
         launches.observe(status)
         connectToHomeIfRunning()
         loadMonadoSettings(status: status)
+        refreshCalibrationState(from: status)
     }
 
     /// Makes the Monado Threshold XR uses the OpenXR runtime apps find. For this user it needs
@@ -987,6 +1023,371 @@ final class AppModel {
             return false
         }
         return true
+    }
+
+    // MARK: Play Area & Calibration actions
+
+    func refreshCalibrationState(from status: MonadoStatus) {
+        let installation = status.installation
+        let env = installation.agent?.environment ?? [:]
+        playAreaPrerequisites = PlayAreaPrerequisites.evaluate(environment: env)
+        calibrationCapabilities = CalibrationCapabilities.inspect(installation: installation)
+        eyeSetupExecutable = EyeSetup.executable(in: installation)
+        supportsLiveGazeFit = eyeSetupExecutable.map(EyeSetup.supportsLiveGazeFit) ?? false
+        eyeCalibrationModified = FileProbe.modificationDate(EyeSetup.calibrationURL(context: context))
+        let playAreaURL = SavedPlayArea.fileURL(installation: installation, context: context)
+        savedPlayArea = SavedPlayArea.load(from: playAreaURL)
+        defaultNominalSenseCalibration = PlayAreaCalibration.defaultNominalCalibrationURL(
+            installation: installation,
+            context: context
+        )
+    }
+
+    func enablePlayAreaPrerequisites(temporary: Bool = false) async {
+        var changes = playAreaPrerequisites.missingSettingChanges
+        if !temporary {
+            changes["monado.systemPassthrough"] = .bool(true)
+        }
+        guard !changes.isEmpty else { return }
+        let prior = monado?.installation.agent?.environment ?? [:]
+        var restore: [String: SettingValue?] = [:]
+        if temporary {
+            for id in changes.keys {
+                if let descriptor = SettingsCatalog.descriptor(id: id),
+                   let variable = descriptor.environmentVariable,
+                   let previous = prior[variable],
+                   let decoded = descriptor.decodeFromEnvironment(previous) {
+                    restore[id] = decoded
+                } else {
+                    restore[id] = nil
+                }
+            }
+        }
+        calibrationError = nil
+        showsPlayAreaFeedback = true
+        calibrationMessage = temporary
+            ? "Enabling headset cameras temporarily for setup and reloading Monado…"
+            : "Enabling passthrough and play-area support and reloading Monado…"
+        let ok = await saveMonadoSettings(changes, reload: true)
+        if ok {
+            temporaryPlayAreaRestoreChanges = temporary ? restore : nil
+            calibrationMessage = temporary
+                ? "Cameras enabled temporarily for setup. Turn them off when finished."
+                : "Passthrough and play-area support enabled."
+            record(.info, temporary
+                   ? "Enabled headset cameras temporarily for play-area setup."
+                   : "Enabled passthrough and play-area support in Monado.")
+        } else {
+            calibrationMessage = nil
+        }
+    }
+
+    func restoreTemporaryPlayAreaCameras() async {
+        guard let restore = temporaryPlayAreaRestoreChanges else { return }
+        calibrationError = nil
+        showsPlayAreaFeedback = true
+        calibrationMessage = "Turning headset cameras back off and reloading Monado…"
+        let ok = await saveMonadoSettings(restore, reload: true)
+        if ok {
+            temporaryPlayAreaRestoreChanges = nil
+            calibrationMessage = "Headset cameras turned back off."
+            record(.info, "Restored previous camera and passthrough settings after play-area setup.")
+        } else {
+            calibrationMessage = nil
+        }
+    }
+
+    func keepTemporaryPlayAreaCameras() async {
+        temporaryPlayAreaRestoreChanges = nil
+        let ok = await saveMonadoSettings(["monado.systemPassthrough": .bool(true)], reload: true)
+        if ok {
+            calibrationMessage = "Passthrough and play-area boundary kept enabled."
+            record(.info, "Kept passthrough and function-button passthrough enabled after setup.")
+        }
+    }
+
+    func startRoomScanSetup() {
+        guard activeCalibrationTask == nil,
+              let status = monado,
+              let ctl = calibrationCapabilities.monadoCtlURL else { return }
+        activeCalibrationTask = .roomScanSetup
+        showsPlayAreaFeedback = true
+        calibrationCancellationRequested = false
+        liveRoomScanProgress = nil
+        calibrationError = nil
+        calibrationMessage = "Wear the headset and look slowly around the floor and far walls. Check that the grid meets the floor before pressing Cross. Options cancels."
+
+        let installation = status.installation
+        let env = PlayAreaCalibration.ipcEnvironment(from: installation)
+        let args = calibrationCapabilities.supportsJSON ? ["--json", "--room-scan", "setup"] : ["--room-scan", "setup"]
+        let savedURL = SavedPlayArea.fileURL(installation: installation, context: context)
+        let previousModification = SavedPlayArea.load(from: savedURL)?.modified
+
+        Task {
+            defer {
+                activeCalibrationSession = nil
+                activeCalibrationTask = nil
+                if let current = monado { refreshCalibrationState(from: current) }
+            }
+            do {
+                let session = try StreamingCommandSession(executable: ctl, arguments: args, environment: env)
+                activeCalibrationSession = session
+                if calibrationCancellationRequested { session.cancel() }
+                let decoder = JSONDecoder()
+                var outcome: PlayAreaStatusJSON?
+                for await line in session.lines {
+                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard trimmed.hasPrefix("{"), let data = trimmed.data(using: .utf8) else { continue }
+                    if let progress = try? decoder.decode(RoomScanProgress.self, from: data) {
+                        liveRoomScanProgress = progress
+                    } else if let result = try? decoder.decode(PlayAreaStatusJSON.self, from: data) {
+                        outcome = result
+                    }
+                }
+                let exitCode = await session.waitForExit()
+                let fileChanged = SavedPlayArea.load(from: savedURL)?.modified.map { $0 != previousModification } == true
+                if exitCode == 0 && (outcome?.confirmed ?? fileChanged) {
+                    calibrationMessage = "Play area and floor saved."
+                    record(.info, "Saved play area and STAGE floor from live room scan.")
+                } else if outcome?.cancelled == true || exitCode == 130 || session.wasCancelled {
+                    calibrationMessage = "Room scan cancelled."
+                } else {
+                    let detail = session.standardError
+                    calibrationError = detail.isEmpty ? "Room scan closed without saving a play area." : detail
+                    calibrationMessage = nil
+                }
+            } catch {
+                calibrationError = error.localizedDescription
+                calibrationMessage = nil
+            }
+        }
+    }
+
+    func startPlayAreaEditor(reviewOnly: Bool) {
+        guard activeCalibrationTask == nil,
+              let status = monado,
+              let ctl = calibrationCapabilities.monadoCtlURL else { return }
+        activeCalibrationTask = reviewOnly ? .reviewBoundary : .drawBoundary
+        showsPlayAreaFeedback = true
+        calibrationCancellationRequested = false
+        calibrationError = nil
+        calibrationMessage = reviewOnly
+            ? "Showing your saved boundary in passthrough. Press Cross to confirm or Options to close."
+            : "In passthrough, aim the right Sense controller at the floor. Trigger adds a corner, Circle undoes, Cross confirms, Options cancels."
+
+        let installation = status.installation
+        let env = PlayAreaCalibration.ipcEnvironment(from: installation)
+        let action = reviewOnly ? "review-live" : "setup"
+        let args = calibrationCapabilities.supportsJSON ? ["--json", "--play-area", action] : ["--play-area", action]
+        let savedURL = SavedPlayArea.fileURL(installation: installation, context: context)
+        let previousModification = SavedPlayArea.load(from: savedURL)?.modified
+
+        Task {
+            defer {
+                activeCalibrationSession = nil
+                activeCalibrationTask = nil
+                if let current = monado { refreshCalibrationState(from: current) }
+            }
+            do {
+                let session = try StreamingCommandSession(executable: ctl, arguments: args, environment: env)
+                activeCalibrationSession = session
+                if calibrationCancellationRequested { session.cancel() }
+                var lastOutput = ""
+                for await line in session.lines {
+                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !trimmed.isEmpty { lastOutput = trimmed }
+                }
+                let exitCode = await session.waitForExit()
+                let result = PlayAreaCalibration.decodeLastJSON(PlayAreaStatusJSON.self, from: lastOutput)
+                let saved = SavedPlayArea.load(from: savedURL)
+                let fileChanged = saved?.modified.map { $0 != previousModification } == true
+                let confirmed = result?.cancelled == nil ? fileChanged : result?.confirmed == true
+                if exitCode == 0 && confirmed {
+                    let points = result?.points ?? saved?.points.count ?? 0
+                    calibrationMessage = "Saved \(points)-point play area."
+                    record(.info, "Saved \(points)-point play area.")
+                } else if result?.cancelled == true || exitCode == 130 || session.wasCancelled {
+                    calibrationMessage = "Play-area setup cancelled."
+                } else if exitCode == 0 || result?.confirmed == false {
+                    calibrationMessage = "Play-area editor closed without saving."
+                } else {
+                    let detail = session.standardError.isEmpty ? lastOutput : session.standardError
+                    calibrationError = detail.isEmpty ? "Play-area command failed." : detail
+                    calibrationMessage = nil
+                }
+            } catch {
+                calibrationError = error.localizedDescription
+                calibrationMessage = nil
+            }
+        }
+    }
+
+    func startSenseCalibration(nominalURL: URL) {
+        guard activeCalibrationTask == nil,
+              let status = monado,
+              let ctl = calibrationCapabilities.monadoCtlURL,
+              let solver = calibrationCapabilities.senseCalibrateURL else { return }
+        activeCalibrationTask = .senseCapture
+        showsPlayAreaFeedback = false
+        calibrationCancellationRequested = false
+        liveSenseCalProgress = nil
+        lastSenseCalReport = nil
+        lastSenseCalOutputURL = nil
+        calibrationError = nil
+        calibrationMessage = "Wave both Sense controllers slowly across all four headset cameras until every camera reaches 30 observations."
+
+        let installation = status.installation
+        let env = PlayAreaCalibration.ipcEnvironment(from: installation)
+        let args = calibrationCapabilities.supportsJSON ? ["--json", "--sense-cal", "capture"] : ["--sense-cal", "capture"]
+        let headsetSerial: String? = {
+            if case let .succeeded(snapshot) = status.runtimeQuery {
+                return snapshot.headDevice?.serial
+            }
+            return nil
+        }()
+
+        Task {
+            defer {
+                activeCalibrationSession = nil
+                activeCalibrationTask = nil
+            }
+            do {
+                let session = try StreamingCommandSession(executable: ctl, arguments: args, environment: env)
+                activeCalibrationSession = session
+                if calibrationCancellationRequested { session.cancel() }
+                let decoder = JSONDecoder()
+                for await line in session.lines {
+                    let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmed.hasPrefix("{"), let data = trimmed.data(using: .utf8),
+                       let progress = try? decoder.decode(SenseCalCaptureProgress.self, from: data) {
+                        liveSenseCalProgress = progress
+                    }
+                }
+                let exitCode = await session.waitForExit()
+                activeCalibrationSession = nil
+                if session.wasCancelled || exitCode == 130 {
+                    calibrationMessage = "Sense calibration capture cancelled."
+                    return
+                }
+                guard exitCode == 0, let captured = liveSenseCalProgress, !captured.path.isEmpty else {
+                    let detail = session.standardError
+                    calibrationError = detail.isEmpty ? "Sense calibration capture failed." : detail
+                    calibrationMessage = nil
+                    return
+                }
+
+                activeCalibrationTask = .senseSolve
+                calibrationMessage = "Solving 4-camera Sense calibration…"
+                let outputURL = PlayAreaCalibration.calibratedOutputURL(headsetSerial: headsetSerial, context: context)
+                let report = try await PlayAreaCalibration.runSenseCalibrate(
+                    tool: solver,
+                    nominalCalibration: nominalURL,
+                    observations: URL(fileURLWithPath: captured.path),
+                    output: outputURL,
+                    headsetSerial: headsetSerial
+                )
+                lastSenseCalReport = report
+                if report.runtimeUsable {
+                    lastSenseCalOutputURL = outputURL
+                    calibrationMessage = String(
+                        format: "Calibration succeeded (RMS %.2f → %.2f px, p95 %.2f px). Apply it to enable Sense 6DoF.",
+                        report.initialRMSPx ?? 0,
+                        report.finalRMSPx ?? 0,
+                        report.finalP95Px ?? 0
+                    )
+                    record(.info, "Solved PS VR2 Sense 6DoF calibration to \(outputURL.path).")
+                } else {
+                    calibrationError = "Calibration did not reach runtime quality (\(report.usableFrames) usable frames). Try waving the controllers closer to all four cameras."
+                    calibrationMessage = nil
+                }
+            } catch {
+                calibrationError = error.localizedDescription
+                calibrationMessage = nil
+            }
+        }
+    }
+
+    func applySolvedSenseCalibration() async {
+        guard let outputURL = lastSenseCalOutputURL else { return }
+        calibrationError = nil
+        showsPlayAreaFeedback = false
+        calibrationMessage = "Applying Sense 6DoF calibration and reloading Monado…"
+        let ok = await saveMonadoSettings([
+            "monado.sense6DoF": .bool(true),
+            "monado.sense6DoFCalibration": .text(outputURL.path),
+        ], reload: true)
+        if ok {
+            calibrationMessage = "Sense 6DoF calibration applied."
+            record(.info, "Applied Sense 6DoF calibration at \(outputURL.path).")
+        } else {
+            calibrationMessage = nil
+        }
+    }
+
+    func startEyeSetup(_ mode: EyeSetupMode) {
+        guard activeCalibrationTask == nil, busyAction == nil,
+              let installation = monado?.installation, let executable = eyeSetupExecutable else { return }
+        eyeSetupStatus = nil
+        eyeSetupMessage = nil
+        eyeSetupError = EyeSetup.unavailableReason(for: mode, installation: installation)
+        guard eyeSetupError == nil else { return }
+
+        activeCalibrationTask = .eyeSetup(mode)
+        calibrationCancellationRequested = false
+        eyeSetupMessage = "Put on your PS VR2 and follow the instructions in the headset."
+        let environment = EyeSetup.environment(for: installation)
+        Task {
+            defer {
+                activeCalibrationSession = nil
+                activeCalibrationTask = nil
+                eyeCalibrationModified = FileProbe.modificationDate(EyeSetup.calibrationURL(context: context))
+            }
+            do {
+                let session = try StreamingCommandSession(
+                    executable: executable,
+                    arguments: ["--eye-setup", mode.rawValue],
+                    environment: environment
+                )
+                activeCalibrationSession = session
+                if calibrationCancellationRequested { session.cancel() }
+                let decoder = JSONDecoder()
+                for await line in session.lines {
+                    guard line.hasPrefix("{"), let data = line.data(using: .utf8),
+                          let update = try? decoder.decode(EyeSetupStatus.self, from: data) else { continue }
+                    eyeSetupStatus = update
+                    eyeSetupMessage = nil
+                }
+                let exitCode = await session.waitForExit()
+                let outcome = eyeSetupStatus?.phase
+                eyeSetupStatus = nil
+                switch (exitCode, outcome) {
+                case (0, .saved):
+                    eyeSetupMessage = "Eye calibration saved. Use Check Gaze to see how it tracks."
+                    record(.info, "Saved PS VR2 eye calibration.")
+                case (0, .done):
+                    eyeSetupMessage = mode == .ipd || mode == .ipdLive ? "Lens fit check complete." : "Gaze check complete."
+                case (130, _), (_, .cancelled):
+                    eyeSetupMessage = "Eye setup cancelled."
+                default:
+                    if session.wasCancelled {
+                        eyeSetupMessage = "Eye setup cancelled."
+                    } else {
+                        let detail = session.standardError
+                        eyeSetupError = detail.split(separator: "\n").last.map(String.init)
+                            ?? "Eye setup closed before it finished (exit \(exitCode))."
+                        eyeSetupMessage = nil
+                    }
+                }
+            } catch {
+                eyeSetupError = error.localizedDescription
+                eyeSetupMessage = nil
+            }
+        }
+    }
+
+    func cancelActiveCalibration() {
+        calibrationCancellationRequested = true
+        activeCalibrationSession?.cancel()
     }
 
     // MARK: Activity log
