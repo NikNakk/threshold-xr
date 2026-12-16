@@ -9,10 +9,11 @@ import PackageDescription
 // alongside it; otherwise it uses SwiftXR's development branch on GitHub.
 // Threshold XR itself does not depend on SwiftXR.
 let desktopOnly = Context.environment["THRESHOLD_DESKTOP_ONLY"] == "1"
+let parent = URL(fileURLWithPath: Context.packageDirectory).deletingLastPathComponent()
+let sibling = parent.appendingPathComponent("SwiftXR")
 let localSwiftXR = Context.environment["SWIFTXR_PATH"]
-    ?? URL(fileURLWithPath: Context.packageDirectory)
-        .deletingLastPathComponent()
-        .appendingPathComponent("Code/SwiftXR").path
+    ?? (FileManager.default.fileExists(atPath: sibling.appendingPathComponent("Package.swift").path)
+        ? sibling.path : parent.appendingPathComponent("Code/SwiftXR").path)
 let swiftXR: Package.Dependency = FileManager.default.fileExists(atPath: localSwiftXR + "/Package.swift")
     ? .package(path: localSwiftXR)
     : .package(url: "https://github.com/NikNakk/SwiftXR.git", branch: "swiftxr-video-player-poc")
