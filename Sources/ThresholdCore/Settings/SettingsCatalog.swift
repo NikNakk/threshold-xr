@@ -45,6 +45,62 @@ public enum SettingsCatalog {
             isAdvanced: true
         ),
         SettingDescriptor(
+            id: "monado.psvr2CameraStreams",
+            title: "PS VR2 camera streams",
+            detail: "Enable PS VR2 camera streaming for passthrough.",
+            group: "Passthrough",
+            owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: "PSVR2_CAMERA_STREAMS"),
+            type: .toggle,
+            defaultValue: .bool(false),
+            applyMode: .serviceReload
+        ),
+        SettingDescriptor(
+            id: "monado.wsiPassthrough",
+            title: "WSI camera passthrough",
+            detail: "Enable camera composition when Monado uses its WSI presenter. Requires PS VR2 camera streams.",
+            group: "Passthrough",
+            owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_WSI_PASSTHROUGH"),
+            type: .toggle,
+            defaultValue: .bool(false),
+            applyMode: .serviceReload
+        ),
+        SettingDescriptor(
+            id: "monado.systemPassthrough",
+            title: "PS VR2 function-button passthrough",
+            detail: "Double-press the headset function button to switch between the camera view and the active app. Requires PS VR2 camera streams and WSI camera passthrough.",
+            group: "Passthrough",
+            owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_SYSTEM_PASSTHROUGH"),
+            type: .toggle,
+            defaultValue: .bool(false),
+            applyMode: .serviceReload
+        ),
+        SettingDescriptor(
+            id: "monado.playArea",
+            title: "Play-area boundary",
+            detail: "Show the confirmed boundary in the headset. Requires WSI camera passthrough and PS VR2 camera streams.",
+            group: "Tracking space",
+            owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_PLAY_AREA"),
+            type: .toggle,
+            defaultValue: .bool(false),
+            applyMode: .serviceReload
+        ),
+        SettingDescriptor(
+            id: "monado.roomScanLive",
+            title: "Live room-mesh preview",
+            detail: "Project live stereo surface triangles and auto-estimated floor height over passthrough while editing the play area.",
+            group: "Tracking space",
+            owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_ROOM_SCAN_LIVE"),
+            type: .toggle,
+            defaultValue: .bool(false),
+            applyMode: .serviceReload,
+            isAdvanced: true
+        ),
+        SettingDescriptor(
             id: "monado.floorEyeHeight",
             title: "Floor calibration eye height",
             detail: "Your standing eye height. Monado uses it with the head pose to place the STAGE floor automatically. 0 turns automatic floor calibration off.",
@@ -108,8 +164,8 @@ public enum SettingsCatalog {
             group: "Service lifecycle",
             owner: .component(.monado),
             storage: .monadoServiceEnvironment(variable: "IPC_EXIT_WHEN_IDLE_DELAY_MS"),
-            type: .integer(range: 0...600_000, unit: "ms"),
-            defaultValue: .integer(5000),
+            type: .integer(range: 0...3_600_000, unit: "ms"),
+            defaultValue: .integer(1_800_000),
             applyMode: .serviceReload,
             isAdvanced: true
         ),

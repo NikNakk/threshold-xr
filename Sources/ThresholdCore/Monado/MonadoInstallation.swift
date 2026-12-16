@@ -82,6 +82,13 @@ public struct MonadoInstallation: Sendable, Equatable {
     static let buildTagPattern = #"^v\d+\.\d+\.\d+(-\d+-g[0-9a-f]+)?(-dirty)?$"#
 
     static func requireBuildTag(_ expected: String, binary: URL, cpu: cpu_type_t, role: String) throws {
+        let actual = try embeddedBuildTag(binary: binary, cpu: cpu, role: role)
+        guard actual == expected else {
+            throw ReleaseError.invalid("\(role) embeds \(actual ?? "no Monado build tag"). This stack requires \(expected).")
+        }
+    }
+
+    static func embeddedBuildTag(binary: URL, cpu: cpu_type_t, role: String) throws -> String? {
         var actual: String?
         let result = macho_for_each_slice(binary.path) { header, _, size, stop in
             guard size >= MemoryLayout<mach_header_64>.size,
@@ -91,9 +98,7 @@ public struct MonadoInstallation: Sendable, Equatable {
             stop.pointee = true
         }
         guard result == 0 else { throw ReleaseError.invalid("Could not read the \(role) binary at \(binary.path).") }
-        guard actual == expected else {
-            throw ReleaseError.invalid("\(role) embeds \(actual ?? "no Monado build tag"). This stack requires \(expected).")
-        }
+        return actual
     }
 
     static func runtimeAssignment(in script: String) -> Range<String.Index>? {
@@ -157,7 +162,7 @@ public struct MonadoInstallation: Sendable, Equatable {
         var libmonado: URL?
         if let prefix {
             manifest = OpenXRRuntimeManifest.load(prefix.appending(path: "share/openxr/1/openxr_monado.json"))
-            for tool in ["monado-ctl", "monado-cli", "monado-gui", "monado-service-xpc-control"] {
+            for tool in ["monado-ctl", "monado-cli", "monado-gui", "monado-service-xpc-control", "monado-sense-calibrate", "psvr2-openxr-test"] {
                 let url = prefix.appending(path: "bin/\(tool)")
                 if FileProbe.isExecutableFile(url) { tools[tool] = url }
             }
