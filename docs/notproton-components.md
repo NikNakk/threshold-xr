@@ -1,6 +1,23 @@
 # NotProton component versions
 
-In **Applications → Steam → Set Up Windows Games… → Compose Plugin…**, choose
+### Use built files during development
+
+Start with a plugin installed by Threshold XR. Open **Components → Developer → Local Build Overrides…**.
+Use **Scan Build Folder…** to find native and Windows outputs together, or select an individual
+component on the **Windows · NotProton** tab. When scanning a Mesa tree, check which driver
+manifests are selected for native arm64, Rosetta x86_64 and FEX arm64. Skip FEX components
+if your plugin does not serve a FEX runner.
+
+A replacement binary uses the other files from the matching installed component. Choose a
+complete folder for changes spanning multiple binaries or to add a missing component.
+Use bridge, DXMT and rebuilt Wine inputs compiled for your current CrossOver build.
+The plugin keeps the configured tools and optional features subject to the new components’
+compatibility. **Reapply Windows Builds** refreshes the plugin snapshots after a rebuild.
+Restart Steam after applying or restoring plugin changes.
+
+### Compose a plugin
+
+In **Applications → Steam → Set Up Windows Games… → Customize…**, choose
 a NotProton Rosetta tool and register the component versions you want to use.
 The registered build for the bridge, DXMT and Vulkan Wine must match the tool’s
 CrossOver build. **Build and Install** checks the x86_64 Monado client against the

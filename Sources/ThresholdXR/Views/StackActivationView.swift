@@ -34,8 +34,17 @@ struct StackActivationView: View {
                             Text(release.id).tag(Stack.release(release.id) as Stack?)
                         }
                     }
-                    LabeledContent("NotProton composition (optional)") {
-                        Button(composition?.lastPathComponent ?? "Choose Folder…", action: chooseComposition)
+                    if model.showDeveloperOptions {
+                        DisclosureGroup("Manual Windows Plugin Setup") {
+                            LabeledContent("NotProton composition") {
+                                HStack {
+                                    Button(composition?.lastPathComponent ?? "Choose Folder…", action: chooseComposition)
+                                    if composition != nil {
+                                        Button("Clear") { composition = nil }
+                                    }
+                                }
+                            }
+                        }
                     }
                     Button("Activate Stack…") { confirm = .activate }
                         .disabled(stack == nil || model.stackActivationStatus?.needsRecovery == true)
@@ -44,8 +53,8 @@ struct StackActivationView: View {
                     if status.active != nil || status.canRollBack {
                         Section("Activation history") {
                             if let active = status.active {
-                                LabeledContent("Last activated", value: active.buildTag)
-                                LabeledContent("Stack", value: String(active.stackID.prefix(24)))
+                                LabeledContent("Last activated stack", value: SetupChecklist.friendlyStackName(active.stackID))
+                                LabeledContent("Monado build", value: active.buildTag)
                             }
                             if status.canRollBack {
                                 Button(status.needsRecovery ? "Recover Interrupted Switch…" : "Roll Back…") { confirm = .restore }
@@ -66,7 +75,7 @@ struct StackActivationView: View {
             }
         }
         .padding(20)
-        .frame(width: 570, height: 365)
+        .frame(minWidth: 570, minHeight: 365)
         .interactiveDismissDisabled(model.isSwitchingStack)
         .task {
             model.refreshStackActivation()
@@ -83,9 +92,13 @@ struct StackActivationView: View {
             }
         } message: { change in
             if change == .activate {
-                Text(composition == nil
+                if case .release = stack, composition == nil {
+                    Text("This switches Monado and the shared native selection. If Windows integration is enabled and configured, its plugin switches with the stack. Running XR sessions will be interrupted.")
+                } else {
+                    Text(composition == nil
                      ? "This replaces the Monado LaunchAgents and the shared native selection. The Windows plugin is left as it is. Running XR sessions will be interrupted."
                      : "This replaces the Monado LaunchAgents, the shared native selection and the Threshold XR NotProton plugin. Running XR sessions will be interrupted.")
+                }
             } else {
                 Text("This restores the saved Monado LaunchAgents, shared selection and NotProton plugin. Running XR sessions will be interrupted.")
             }

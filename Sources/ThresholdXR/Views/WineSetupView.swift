@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import ThresholdCore
 
 struct WineSetupView: View {
@@ -8,9 +9,11 @@ struct WineSetupView: View {
     @State private var addBridge = false
     @State private var advanced = false
     @State private var selectedRuntime: URL?
+    @State private var profileError: UserFacingError?
+    @State private var profileMessage: String?
     private var setup: WineSetupController { model.wineSetup }
     private var build: SteamBridgeBuildController { model.steamBridgeBuild }
-    private var busy: Bool { setup.isImporting || build.isRunning }
+    private var busy: Bool { setup.isImporting || build.isRunning || model.isManagingPackages || model.isSwitchingStack }
 
     init(addBridge: Bool = false) {
         _addBridge = State(initialValue: addBridge)
@@ -31,6 +34,7 @@ struct WineSetupView: View {
                 .foregroundStyle(.secondary)
             Text("This prepares the runtime. Steam Play registration and VR components are configured in the setup guide.")
                 .font(.caption).foregroundStyle(.secondary)
+            preparedProfileControls
             Picker("Choose a setup", selection: $addBridge) {
                 Text("Packaged Wine").tag(false)
                 Text("Legacy native Steam bridge").tag(true)
@@ -170,7 +174,47 @@ struct WineSetupView: View {
         .frame(width: 820, height: 760)
         .background(Color(nsColor: .windowBackgroundColor))
         .interactiveDismissDisabled(busy)
-        .task { await setup.refresh() }
+        .task {
+            await model.refreshLocalPackages()
+            await setup.refresh()
+        }
+        .alert(item: $profileError) { error in
+            Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
+        }
+    }
+
+    private var preparedProfileControls: some View {
+        GroupBox("Prepared Windows XR Profile") {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Button("Select Prepared Windows XR Profile…") {
+                        let panel = NSOpenPanel()
+                        panel.allowedContentTypes = [.json]
+                        panel.message = "Choose a prepared Windows Steam or private native Steam launch-stack profile."
+                        if panel.runModal() == .OK, let url = panel.url { changeProfile(url) }
+                    }
+                    if model.localPackages?.hasPreparedRoute == true {
+                        Button("Clear Prepared Windows XR Profile") { changeProfile(nil) }
+                            .help("Keep native dependencies, local builds and the NotProton plugin unchanged.")
+                    }
+                    if model.isManagingPackages { ProgressView().controlSize(.small) }
+                }
+                Text(profileMessage ?? "Use a prepared profile for Windows Steam or the legacy native Steam bridge. This leaves the NotProton plugin unchanged.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }.padding(6).frame(maxWidth: .infinity, alignment: .leading)
+        }.disabled(busy)
+    }
+
+    private func changeProfile(_ source: URL?) {
+        profileMessage = nil
+        Task {
+            do {
+                try await model.setPreparedWindowsProfile(source)
+                profileMessage = source.map { "Selected \($0.lastPathComponent)." } ?? "Prepared profile cleared."
+            } catch {
+                profileError = UserFacingError("Could not change the prepared Windows XR profile", error)
+            }
+        }
     }
 
     private var resultRuntime: URL? {

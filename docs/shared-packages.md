@@ -90,7 +90,14 @@ Downloaded native release stacks are validated by the release installer, then pr
 
 Selecting a packaged runner copies an existing developer profile catalog once into `~/Library/Application Support/Threshold XR/Profiles`. Original profiles stay in place; APKs, prepared content and writable saves retain their existing locations. New APK imports inherit shared components instead of copying resolved paths from another app. Once the user catalog exists, both desktop and CLI discovery use it unless `THRESHOLD_PROFILES` explicitly selects another directory.
 
-Prepared Windows routes retain their integration-specific validation and can coexist with the native selection when they use the same Monado service version. Their route fields survive native stack updates. Existing downloaded release directories remain a verified source cache; package retention manages the promoted runtime payloads.
+A prepared Windows Steam or Steam Play profile shares the native selection. Activation
+checks its mode, file hashes and Monado build tag before carrying it forward. If a file
+changed or Monado differs, prepare a compatible profile or choose **Clear Prepared Windows
+XR Profile** in Components (`bin/threshold-packages clear-route`) and retry. Clearing
+detaches the route from the selection and its saved base. It keeps native packages,
+developer overrides, the Wine prefix and the separate NotProton installation intact.
+
+Existing downloaded release directories remain a verified source cache; package retention manages the promoted runtime payloads.
 
 ## Bounded storage
 

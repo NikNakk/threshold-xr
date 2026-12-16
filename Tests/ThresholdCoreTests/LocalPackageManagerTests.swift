@@ -37,6 +37,28 @@ final class LocalPackageManagerTests: XCTestCase {
         XCTAssertTrue(plan.packages.isEmpty)
     }
 
+    func testBundledClearRouteLeavesLiveBuildAndNativeBaseSelected() async throws {
+        let home = try TemporaryDirectory()
+        let manager = LocalPackageManager(root: home.url.appending(path: "store"))
+        let selection = try home.write("selected-launch-stack.json", #"""
+        {"id":"legacy-profile","native_stack_id":"native","native":{"runtime_json":"/local"},
+         "local_build_overrides":{"questHost":"/custom"},"steam_play":{"legacy":true},
+         "local_build_base":{"id":"native","native":{"runtime_json":"/original"},"windows_xr":{"old":true}}}
+        """#)
+        let before = try await manager.list()
+        XCTAssertEqual(before.hasPreparedRoute, true)
+        try await manager.clearPreparedRoute()
+        let after = try await manager.list()
+        XCTAssertEqual(after.hasPreparedRoute, false)
+        let document = try XCTUnwrap(FileProbe.readJSONObject(selection))
+        XCTAssertEqual(document["id"] as? String, "native")
+        XCTAssertEqual((document["local_build_overrides"] as? [String: String])?["questHost"], "/custom")
+        XCTAssertNil(document["steam_play"])
+        let base = try XCTUnwrap(document["local_build_base"] as? [String: Any])
+        XCTAssertNil(base["windows_xr"])
+        XCTAssertEqual((base["native"] as? [String: String])?["runtime_json"], "/original")
+    }
+
     func testLocalContractRoundTripPreservesPackageAndRouteExtensions() throws {
         let json = #"{"schema":"threshold-xr/launch-stack-1","id":"local","monado_build_tag":"tag","package_store":"/store","packages":{"host":{"id":"payload","manifest_sha256":"hash"}},"native":{"components":{},"runtime_json":"/runtime.json","guest_components":{"android":{"host":"/host"}},"future_native":{"enabled":true}},"monado_service_snapshot":{"sha256":"service"},"provenance":[{"component":"host","package_id":"payload","manifest_sha256":"hash","sources":[{"commit":"abc","dirty":true}]}],"windows_xr":{"future":"route"},"future_top":[1,true,"x"]}"#
         let document = try JSONDecoder().decode(LaunchStack.self, from: Data(json.utf8))

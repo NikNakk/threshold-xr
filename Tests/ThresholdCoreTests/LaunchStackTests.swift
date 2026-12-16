@@ -3,6 +3,19 @@ import XCTest
 @testable import ThresholdCore
 
 final class LaunchStackTests: XCTestCase {
+    static func recordInventories(_ stack: ReleaseStack, root: URL) throws {
+        for pin in stack.releases {
+            let directory = root.appending(path: "\(pin.component)/test")
+            let bytes = try Data(contentsOf: directory.appending(path: "threshold-release.json"))
+            let release = try JSONDecoder().decode(ComponentRelease.self, from: bytes)
+            for artifact in release.artifacts {
+                try FileManager.default.createDirectory(at: directory.appending(path: artifact.platform), withIntermediateDirectories: true)
+            }
+            let inventory = try ReleaseInstaller.installedInventory(directory, release: release, manifestSHA256: pin.manifestSHA256)
+            try JSONEncoder().encode(inventory).write(to: directory.appending(path: "threshold-installed-files.json"))
+        }
+    }
+
     static func installed(_ temporary: TemporaryDirectory) throws -> InstalledReleaseStack {
         var pins: [ReleaseStack.Pin] = []
         for component in ["monado", "xrizer", "kosmickrisp"] {
@@ -27,8 +40,10 @@ final class LaunchStackTests: XCTestCase {
         try temporary.write("xrizer/test/macos-arm64/libxrizer.dylib", "fixture")
         try temporary.write("kosmickrisp/test/macos-arm64/share/vulkan/icd.d/kosmickrisp_icd.aarch64.json", "{\"ICD\":{\"library_path\":\"../../../lib/libvulkan_kosmickrisp.dylib\"}}")
         try temporary.write("kosmickrisp/test/macos-arm64/lib/libvulkan_kosmickrisp.dylib", "fixture")
-        return InstalledReleaseStack(stack: .init(schema: "threshold-xr/stack-1", id: "fixture", channel: "experimental", releases: pins),
+        let installed = InstalledReleaseStack(stack: .init(schema: "threshold-xr/stack-1", id: "fixture", channel: "experimental", releases: pins),
                                      directory: temporary.url.appending(path: "Stacks/fixture"))
+        try recordInventories(installed.stack, root: temporary.url)
+        return installed
     }
 
     func testExportsManagedPathsAndPinnedProvenance() throws {
@@ -66,6 +81,7 @@ final class LaunchStackTests: XCTestCase {
         let linux = try temporary.write("threshold-runtime/test/macos-arm64/bin/alyx_host", "host", executable: true)
         try temporary.write("threshold-runtime/test/macos-arm64/bin/threshold-run", "runner", executable: true)
         try temporary.write("kosmickrisp/test/macos-arm64/zink/src/egl/libEGL.dylib", "egl")
+        try Self.recordInventories(installed.stack, root: temporary.url)
         let selection = try LaunchStack.resolve(installed, root: temporary.url)
         XCTAssertNotNil(selection.native.guestComponents["android"]?["host"])
         XCTAssertNotNil(selection.native.guestComponents["android"]?["zink"])

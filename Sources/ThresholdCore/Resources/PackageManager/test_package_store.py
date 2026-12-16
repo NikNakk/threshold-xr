@@ -73,6 +73,22 @@ class PackageStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'paths do not match'):
             ps.effective_stack(a)
 
+    def test_live_overrides_layer_over_verified_base_and_resolved_app_pins(self):
+        older, base = self.snapshot(), self.snapshot(1)
+        ps.override_app(self.root, 'app', 'quest-host', older['id'], 'known build')
+        local = json.loads(json.dumps(base))
+        local['local_build_base'] = base
+        local['local_build_overrides'] = {'questHost': str(self.host)}
+        local['native']['guest_components']['android']['host'] = str(self.host)
+
+        resolved = ps.effective_stack(local, 'app')
+        self.assertEqual(resolved['native']['guest_components']['android']['host'], str(self.host))
+        self.assertEqual(resolved['packages']['quest-host'], older['packages']['quest-host'])
+        ps.clear_override(self.root, 'app', 'quest-host')
+        self.assertEqual(ps.effective_stack(resolved), resolved)
+        self.assertEqual(ps.effective_stack(base), base)
+        self.assertEqual(ps.effective_stack(local)['native']['runtime_json'], base['native']['runtime_json'])
+
     def test_activation_refuses_mismatched_service_and_leaves_selection(self):
         a = self.snapshot()
         ps.atomic_json(self.selection, {'keep': 'previous'})
@@ -187,6 +203,54 @@ class PackageStoreTests(unittest.TestCase):
         self.assertEqual(selected['packages'], original['packages'])
         self.assertIn('windows_xr', ps.effective_stack(selected))
         self.assertFalse(ps.prune(self.root, selection=self.selection)['packages'])
+
+    def test_prepared_route_keeps_release_runner_hosts_and_live_overrides(self):
+        release = {'schema': 'threshold-xr/launch-stack-1', 'id': 'release-a',
+                   'monado_build_tag': self.recipe['monado_build_tag'], 'framework_runner': '/release/bin/threshold-run',
+                   'artifacts': {'monado/macos-arm64': '/release/monado'},
+                   'native': {'components': {}, 'guest_components': {'android': {'host': '/release/host'}}}}
+        selected = json.loads(json.dumps(release))
+        selected['local_build_base'] = release
+        selected['local_build_overrides'] = {'questHost': str(self.host)}
+        selected['native']['guest_components']['android']['host'] = str(self.host)
+        ps.atomic_json(self.selection, selected)
+        document = self.dir / 'windows.json'
+        for key in ('windows_xr', 'steam_play'):
+            route = {'file_hashes': {str(self.host): ps.digest_file(self.host)}, 'custom': [1, 2]}
+            ps.atomic_json(document, {'schema': release['schema'], 'id': 'prepared',
+                                      'monado_build_tag': release['monado_build_tag'], key: route})
+            combined = ps.select_document(self.root, document, self.selection)
+            for name in ('native', 'artifacts', 'framework_runner', 'local_build_overrides', 'id'):
+                self.assertEqual(combined[name], selected[name])
+            self.assertEqual(combined['native_stack_id'], release['id'])
+            for item in (combined, combined['local_build_base']):
+                self.assertEqual(item[key], route)
+                self.assertEqual(set(item).intersection(ps.ROUTE_KEYS), {key})
+
+    def test_combined_selection_is_validated_before_a_single_publish(self):
+        stack = self.snapshot()
+        previous = self.snapshot(1)
+        ps.atomic_json(self.selection, previous)
+        route = {'file_hashes': {str(self.host): ps.digest_file(self.host)}}
+        document = self.dir / 'combined.json'
+        service = {'tag': stack['monado_build_tag'], 'sha256': ''}
+        with patch.object(ps, 'installed_service', return_value=service):
+            for invalid in [dict(stack, windows_xr=route, monado_build_tag='different'),
+                            dict(stack, windows_xr=route, steam_play=route),
+                            dict(stack, windows_xr=dict(route, integration='native-steam'))]:
+                ps.atomic_json(document, invalid)
+                with self.assertRaises(ValueError):
+                    ps.select_document(self.root, document, self.selection)
+                self.assertEqual(ps.read_json(self.selection), previous)
+            ps.atomic_json(document, dict(stack, windows_xr=route))
+            with patch.object(ps, 'atomic_json', wraps=ps.atomic_json) as publish:
+                result = ps.select_document(self.root, document, self.selection)
+                self.assertEqual(publish.call_count, 1)
+            self.assertEqual(result['windows_xr'], route)
+            self.host.write_text('changed after selection')
+            with self.assertRaisesRegex(ValueError, 'changed files'):
+                ps.activate(self.root, previous['id'], self.selection)
+            self.assertEqual(ps.read_json(self.selection), result)
 
     def test_manifest_cannot_launch_a_mutable_external_library(self):
         self.recipe['packages'][0]['generated_json']['runtime.json']['runtime']['library_path'] = str(self.runtime)

@@ -70,17 +70,61 @@ enum SidebarItem: RawRepresentable, CaseIterable, Identifiable, Hashable {
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @SceneStorage("sidebarSelection") private var selection: SidebarItem = .home
+    @State private var pendingSelection: SidebarItem?
+
+    private var guardedSelection: Binding<SidebarItem> {
+        Binding(
+            get: { selection },
+            set: { next in
+                if selection == .settings, next != .settings, !model.monadoSettingDrafts.isEmpty {
+                    pendingSelection = next
+                } else {
+                    selection = next
+                }
+            }
+        )
+    }
 
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            SidebarList(selection: $selection)
+            SidebarList(selection: guardedSelection)
                 .navigationSplitViewColumnWidth(min: 225, ideal: 225)
         } detail: {
-            SidebarDetail(selection: $selection)
+            SidebarDetail(selection: guardedSelection)
                 .navigationTitle(selection.title)
         }
         .sheet(isPresented: $model.showSetupAssistant) { SetupAssistantView().environment(model) }
+        .confirmationDialog(
+            "You have unsaved Monado settings",
+            isPresented: Binding(get: { pendingSelection != nil }, set: { if !$0 { pendingSelection = nil } }),
+            titleVisibility: .visible
+        ) {
+            if model.monadoDraftValidationProblem == nil {
+                let autoReload = model.monado?.isServiceRunning == false
+                Button(autoReload ? "Save & Apply" : "Save Changes") {
+                    guard let next = pendingSelection else { return }
+                    pendingSelection = nil
+                    Task {
+                        if await model.saveMonadoSettingDrafts(autoReload: autoReload) {
+                            selection = next
+                        }
+                    }
+                }
+            }
+            Button("Discard Changes", role: .destructive) {
+                guard let next = pendingSelection else { return }
+                model.monadoSettingDrafts.removeAll()
+                pendingSelection = nil
+                selection = next
+            }
+            Button("Stay in Settings", role: .cancel) {
+                pendingSelection = nil
+            }
+        } message: {
+            let count = model.monadoSettingDrafts.count
+            Text("Save or discard your \(count) unsaved Monado \(count == 1 ? "change" : "changes") before leaving Settings.")
+        }
         .toolbar {
             ToolbarItem {
                 Button("Set Up…", systemImage: "checklist") { model.showSetupAssistant = true }
@@ -137,7 +181,9 @@ struct SidebarList: View {
 
     private func badge(for item: SidebarItem) -> Int {
         switch item {
-        case .settings: return model.monado?.pendingEnvironmentChanges.isEmpty == false ? 1 : 0
+        case .settings:
+            let pending = model.monado?.pendingEnvironmentChanges.isEmpty == false ? 1 : 0
+            return model.monadoSettingDrafts.count + pending
         default: return 0
         }
     }

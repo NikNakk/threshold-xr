@@ -9,7 +9,6 @@ enum DraftChange: Equatable {
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var drafts: [String: DraftChange] = [:]
     @State private var showAdvanced = false
     @State private var confirmReload = false
     @State private var saving = false
@@ -25,6 +24,11 @@ struct SettingsView: View {
             stackSection
         }
         .formStyle(.grouped)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !model.monadoSettingDrafts.isEmpty {
+                unsavedChangesBar
+            }
+        }
         .toolbar {
             ToolbarItem {
                 Toggle("Show Advanced", isOn: $showAdvanced)
@@ -68,7 +72,7 @@ struct SettingsView: View {
                     TextField("Height (pixels)", value: $simulation.height, format: .number)
                 }
                 Button("Apply Preset…") { confirmPreset = true }
-                    .disabled(model.busyAction != nil || !drafts.isEmpty || model.monado?.installation.isInstalled != true)
+                    .disabled(model.busyAction != nil || !model.monadoSettingDrafts.isEmpty || model.monado?.installation.isInstalled != true)
             }
         }
     }
@@ -92,6 +96,10 @@ struct SettingsView: View {
                         if let agent = model.monado?.installation.agentPlistURL {
                             PathText(path: agent.path)
                         }
+                        if let backup = model.lastBackup {
+                            Button("Show Last Backup") { model.reveal(backup.path) }
+                                .buttonStyle(.link)
+                        }
                     }
                 }
                 pendingBanner
@@ -107,27 +115,37 @@ struct SettingsView: View {
                 }
             }
         }
+    }
 
-        if !model.monadoSettings.isEmpty {
-            Section {
-                HStack {
-                    if showsDeveloperPresets, let backup = model.lastBackup {
-                        Button("Show Backup") { model.reveal(backup.path) }
-                            .buttonStyle(.link)
-                    }
-                    Spacer()
-                    Button("Revert") { drafts.removeAll() }
-                        .disabled(drafts.isEmpty || saving)
-                    let autoReload = model.monado?.isServiceRunning == false
-                    Button(autoReload ? "Save & Apply" : "Save Changes") { save(autoReload: autoReload) }
-                        .keyboardShortcut("s", modifiers: .command)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(drafts.isEmpty || saving || validationProblem != nil)
+    private var unsavedChangesBar: some View {
+        let count = model.monadoSettingDrafts.count
+        let autoReload = model.monado?.isServiceRunning == false
+        return VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 12) {
+                if let problem = model.monadoDraftValidationProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .font(.callout)
+                } else {
+                    Label(
+                        "\(count) unsaved Monado \(count == 1 ? "change" : "changes")",
+                        systemImage: "circle.fill"
+                    )
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.primary)
                 }
-                if let problem = validationProblem {
-                    Text(problem).foregroundStyle(.red).font(.callout)
-                }
+                Spacer()
+                Button("Revert") { model.monadoSettingDrafts.removeAll() }
+                    .disabled(saving)
+                Button(autoReload ? "Save & Apply" : "Save Changes") { save(autoReload: autoReload) }
+                    .keyboardShortcut("s", modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(saving || model.monadoDraftValidationProblem != nil)
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(.bar)
         }
     }
 
@@ -160,25 +178,13 @@ struct SettingsView: View {
     }
 
     private func binding(for id: String) -> Binding<DraftChange?> {
-        Binding(get: { drafts[id] }, set: { drafts[id] = $0 })
-    }
-
-    private var validationProblem: String? {
-        for (id, change) in drafts {
-            guard case let .set(value) = change, let descriptor = SettingsCatalog.descriptor(id: id) else { continue }
-            if let problem = descriptor.validate(value) { return problem }
-        }
-        return nil
+        Binding(get: { model.monadoSettingDrafts[id] }, set: { model.monadoSettingDrafts[id] = $0 })
     }
 
     private func save(autoReload: Bool = false) {
         saving = true
-        let changes = drafts.mapValues { change -> SettingValue? in
-            if case let .set(value) = change { return value }
-            return nil
-        }
         Task {
-            if await model.saveMonadoSettings(changes, reload: autoReload) { drafts.removeAll() }
+            _ = await model.saveMonadoSettingDrafts(autoReload: autoReload)
             saving = false
         }
     }
@@ -195,7 +201,7 @@ struct SettingsView: View {
         } header: {
             Text("Stacks").font(.title3.weight(.semibold))
         } footer: {
-            Text("Experimental stacks pass automated checks but have no headset sign-off. Developer options show GitHub Builds, Shared Builds, single-component installs, launch-stack selection and detection paths in Components. Hiding them changes nothing they set up.")
+            Text("Experimental stacks pass automated checks but have no headset sign-off. Developer options expose Local Build Overrides, build snapshots, and component tools in Components.")
                 .foregroundStyle(.secondary)
         }
     }

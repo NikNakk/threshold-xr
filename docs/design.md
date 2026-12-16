@@ -287,7 +287,7 @@ from Steam". Someone who only uses native apps never sees them.
 
 **Installing a curated stack also activates it.** In §5.8, installing makes files
 available and changes nothing that runs. That stays true for single components and
-for **Install Stack from File…**. A stack installed from the assistant or from a stable or
+for **Install Stack from Manifest…**. A stack installed from the assistant or from a stable or
 experimental stack release instead installs and activates in one operation:
 
 1. Download and verify every component (unchanged from §5.8). Nothing is activated
@@ -303,9 +303,9 @@ Updating to a newer stable stack works the same way. It is offered, never automa
 the previous stack stays installed for rollback.
 
 **Developer controls are hidden by default.** A **Show developer options** preference
-(default off) shows GitHub Builds, per-component installs, experimental prereleases,
-Shared Builds, path overrides and local derived stacks (§5.5). Turning it off hides
-these controls without removing anything they set up.
+(default off) shows Local Build Overrides, Component Releases, Build Snapshots and
+Advanced Setup in Components. Component details also show the search path and saved
+versions. Turning developer options off keeps existing selections and saved versions.
 
 **Decisions (6 December 2026).** These were open questions in the first draft.
 
@@ -345,9 +345,10 @@ published yet.
   release asset, whose ID or channel differs from its tag, or which is stable without evidence.
 - Install and activate: `CuratedStackSetup` reuses an installed stack with the same ID only
   if its pins are identical, otherwise installs it, then activates it with
-  `StackActivation`. Activation no longer requires a NotProton composition: without one,
-  the Windows plugin is left as it is, and the receipt records that, so the assistant asks
-  for a new composition when an older plugin is still installed.
+  `StackActivation`. An installed Threshold XR plugin requires a matching composition
+  on release changes. Automatic composition errors stop the switch before service changes.
+  A first-time native setup can proceed without a configured NotProton runner. See the
+  [shared-stack baseline and remaining work](shared-stack-consolidation.md).
 - The assistant opens at launch when a required step needs attention (unless developer
   options are on), and from **Set Up…** in the toolbar. It replaces the old first-run
   Windows requirements sheet. `threshold-xr --snapshot DIR --snapshot-setup [--windows]`

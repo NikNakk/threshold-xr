@@ -96,7 +96,7 @@ public struct LaunchStack: Codable, Sendable {
         home.appending(path: "Library/Application Support/Threshold XR/selected-launch-stack.json")
     }
 
-    /// Revalidates every saved release manifest against the stack pin before exposing paths.
+    /// Checks pinned manifests and installed file inventories before exposing paths.
     public static func resolve(_ installed: InstalledReleaseStack, root: URL) throws -> LaunchStack {
         try installed.stack.validate()
         let fm = FileManager.default
@@ -113,6 +113,7 @@ public struct LaunchStack: Codable, Sendable {
             }
             let release = try JSONDecoder().decode(ComponentRelease.self, from: bytes)
             try release.validate(pin: pin)
+            try ReleaseInstaller.verifyInstalledRelease(directory, release: release, pin: pin)
             for artifact in release.artifacts {
                 directories["\(pin.component)/\(artifact.platform)"] = directory.appending(path: artifact.platform)
             }
@@ -169,12 +170,43 @@ public struct LaunchStack: Codable, Sendable {
                            artifacts: directories.mapValues(\.path), provenance: provenance, frameworkRunner: frameworkRunner)
     }
 
-    /// Published stacks carry no threshold-runtime, which has no release yet. Keep the hosts
+    /// Prepared Steam profiles are independent of the managed NotProton plugin.
+    /// Carry only the verified route, never the old stack's native paths or pins.
+    mutating func keepPreparedRoute(from selection: URL) throws {
+        guard FileProbe.exists(selection) else { return }
+        let data = try Data(contentsOf: selection)
+        guard let rootFields = try? JSONDecoder().decode([String: StackJSON].self, from: data) else { return }
+        let routeLayer: [String: StackJSON]
+        let routeData: Data
+        if rootFields["windows_xr"] != nil || rootFields["steam_play"] != nil {
+            routeLayer = rootFields
+            routeData = data
+        } else if case let .object(baseFields)? = rootFields[LocalBuildOverrides.baseKey],
+                  baseFields["windows_xr"] != nil || baseFields["steam_play"] != nil {
+            // A temporary local Monado override hides the route in local_build_base.
+            routeLayer = baseFields
+            routeData = try JSONEncoder().encode(baseFields)
+        } else {
+            return
+        }
+        guard routeLayer["monado_build_tag"] == .string(monadoBuildTag) else {
+            throw ReleaseError.invalid("The prepared Steam profile requires another Monado version. In Developer → Advanced Setup → Standalone Wine and Legacy Steam, clear the prepared Windows XR profile before switching stacks.")
+        }
+        let profile = try PreparedWindowsXRProfile(data: routeData)
+        let key = profile.integration == .windowsSteam ? "windows_xr" : "steam_play"
+        extra["windows_xr"] = nil
+        extra["steam_play"] = nil
+        extra[key] = routeLayer[key]
+        extra["native_stack_id"] = .string(id)
+    }
+
+    /// Older releases omit threshold-runtime. Keep the hosts
     /// and runner of the selection being replaced, when they still exist, so a developer's
     /// runtime profiles keep resolving after a published stack is activated.
     mutating func keepRuntimeHosts(from selection: URL) {
         guard frameworkRunner == nil, let data = try? Data(contentsOf: selection),
-              let previous = try? JSONDecoder().decode(LaunchStack.self, from: data) else { return }
+              let current = try? JSONDecoder().decode(LaunchStack.self, from: data),
+              let previous = try? LocalBuildOverrides.baseStack(current) else { return }
         let fm = FileManager.default
         for (guest, components) in previous.native.guestComponents {
             guard native.guestComponents[guest]?["host"] == nil, let host = components["host"],

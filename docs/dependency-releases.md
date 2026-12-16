@@ -30,7 +30,7 @@ application providers.
 - `ThresholdCore/Releases` decodes `threshold-xr/stack-1` and `threshold-xr/release-1`.
   The public components plus the legacy private integration repository are explicitly allowed; unknown components, path-like IDs,
   duplicate pins/platforms, malformed checksums and mismatched release identities fail.
-- Components → **Developer → Install Stack from File…** imports a local stack JSON and downloads its pinned
+- Components → **Developer → Install Stack from Manifest…** imports a local stack JSON and downloads its pinned
   release manifests with URLSession. Every manifest must match the stack's SHA-256
   before any archive is downloaded. Every archive must match its declared size and
   SHA-256 before extraction. Downloads enforce size limits and require HTTPS success.
@@ -142,7 +142,7 @@ python3 release/make-stack.py --id psvr2-experimental-2026-11 \
 Include all seven manifests to create the full dependency stack, or a subset when
 installing a component independently. `--channel stable` also requires `--evidence`
 pointing to recorded hardware results. Publish reviewed stack JSON in threshold-xr,
-then import it in Components → Developer → Install Stack from File…. The local import is the current trust
+then import it in Components → Developer → Install Stack from Manifest…. The local import is the current trust
 boundary: hashes pin content but are not a detached signature or a trusted catalog.
 Only import a stack obtained from a trusted maintainer.
 

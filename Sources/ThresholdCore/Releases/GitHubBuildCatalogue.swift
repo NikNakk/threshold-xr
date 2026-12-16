@@ -31,7 +31,9 @@ public struct ComponentBuildCheck: Sendable {
     public var component: String
     public var build: AvailableComponentBuild?
     public var error: String?
-    public init(component: String, build: AvailableComponentBuild?, error: String?) {
+    public var recentTags: [String]
+    public init(component: String, build: AvailableComponentBuild?, error: String?, recentTags: [String] = []) {
+        self.recentTags = recentTags
         self.component = component; self.build = build; self.error = error
     }
 }
@@ -41,14 +43,27 @@ public struct GitHubBuildCatalogue: Sendable {
     private let downloader: any ReleaseDownloading
     public init(downloader: any ReleaseDownloading = GitHubReleaseDownloader(timeoutInterval: 30)) { self.downloader = downloader }
 
-    public func check(component: String) async -> ComponentBuildCheck {
+    public func check(component: String, tag: String? = nil) async -> ComponentBuildCheck {
         do {
             guard let repository = ReleaseRepository.repositories[component] else {
                 throw ReleaseError.invalid("Unsupported component.")
             }
-            let url = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=20")!
-            let data = try await bytes(url, limit: 4 * 1024 * 1024)
-            let releases = try JSONDecoder().decode([GitHubPublishedRelease].self, from: data)
+            let endpoint = "https://api.github.com/repos/\(repository)/releases"
+            let releases: [GitHubPublishedRelease]
+            if let tag {
+                guard tag.hasPrefix("threshold-"), ReleaseRepository.token(tag) else {
+                    throw ReleaseError.invalid("Enter a release tag beginning with threshold-.")
+                }
+                let data = try await bytes(URL(string: endpoint + "/tags/" + tag)!, limit: 4 * 1024 * 1024)
+                let release = try JSONDecoder().decode(GitHubPublishedRelease.self, from: data)
+                guard release.tagName == tag, !release.draft else {
+                    throw ReleaseError.invalid("GitHub did not return the requested published release.")
+                }
+                releases = [release]
+            } else {
+                let data = try await bytes(URL(string: endpoint + "?per_page=20")!, limit: 4 * 1024 * 1024)
+                releases = try JSONDecoder().decode([GitHubPublishedRelease].self, from: data)
+            }
             // ISO 8601 timestamps from GitHub sort chronologically. Include experimental prereleases.
             let candidates = releases.filter { !$0.draft && $0.tagName.hasPrefix("threshold-") &&
                 ReleaseRepository.token($0.tagName) && $0.assets.contains(where: { $0.name == "threshold-release.json" })
@@ -74,11 +89,11 @@ public struct GitHubBuildCatalogue: Sendable {
                     }
                     return ComponentBuildCheck(component: component,
                         build: AvailableComponentBuild(release: release, pin: pin),
-                        error: failures.isEmpty ? nil : "A newer release is incomplete: " + failures.joined(separator: "; "))
+                        error: failures.isEmpty ? nil : "A newer release is incomplete: " + failures.joined(separator: "; "), recentTags: candidates.map(\.tagName))
                 } catch { failures.append(error.localizedDescription) }
             }
             return ComponentBuildCheck(component: component, build: nil,
-                                       error: failures.isEmpty ? nil : failures.joined(separator: "; "))
+                                       error: failures.isEmpty ? nil : failures.joined(separator: "; "), recentTags: candidates.map(\.tagName))
         } catch {
             return ComponentBuildCheck(component: component, build: nil, error: error.localizedDescription)
         }

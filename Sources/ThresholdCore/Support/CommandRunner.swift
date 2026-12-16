@@ -50,7 +50,8 @@ extension CommandRunning {
 
 /// Runs commands with `Process`, collecting output and enforcing a timeout.
 public struct ProcessCommandRunner: CommandRunning {
-    public init() {}
+    private let onStderr: (@Sendable (String) -> Void)?
+    public init(onStderr: (@Sendable (String) -> Void)? = nil) { self.onStderr = onStderr }
 
     public func run(_ executable: String, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
         try await withCheckedThrowingContinuation { continuation in
@@ -69,7 +70,9 @@ public struct ProcessCommandRunner: CommandRunning {
                 collector.appendOut(handle.availableData)
             }
             stderr.fileHandleForReading.readabilityHandler = { handle in
-                collector.appendErr(handle.availableData)
+                let data = handle.availableData
+                collector.appendErr(data)
+                if !data.isEmpty { onStderr?(String(decoding: data, as: UTF8.self)) }
             }
 
             let box = ProcessBox(process)
@@ -78,7 +81,9 @@ public struct ProcessCommandRunner: CommandRunning {
                 stdout.fileHandleForReading.readabilityHandler = nil
                 stderr.fileHandleForReading.readabilityHandler = nil
                 collector.appendOut(stdout.fileHandleForReading.readDataToEndOfFile())
-                collector.appendErr(stderr.fileHandleForReading.readDataToEndOfFile())
+                let remaining = stderr.fileHandleForReading.readDataToEndOfFile()
+                collector.appendErr(remaining)
+                if !remaining.isEmpty { onStderr?(String(decoding: remaining, as: UTF8.self)) }
                 continuation.resume(returning: collector.result(exitCode: finished.terminationStatus))
             }
 

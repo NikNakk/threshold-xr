@@ -16,6 +16,7 @@ public struct StackActivation: Sendable {
         public let active: Receipt?
         public let canRollBack: Bool
         public let needsRecovery: Bool
+        public let xrizerCheckout: URL?
     }
 
     private struct Snapshot: Codable {
@@ -27,15 +28,27 @@ public struct StackActivation: Sendable {
         var packages: [String: [String: String]]
     }
 
+    private struct WindowsOverrides: Codable {
+        let base: URL
+        let descriptors: [Data?]
+        let paths: [NotProtonComponentStore.Role: URL]
+    }
+
     private struct Previous: Codable {
         var receipt: Receipt?
         var snapshot: Snapshot
+        var windows: WindowsOverrides?
+        var xrizer: XrizerOverride?
     }
 
     private struct Journal: Codable {
         var active: Receipt?
         var previous: Previous?
         var pending: Snapshot?
+        var windows: WindowsOverrides?
+        var xrizer: XrizerOverride?
+        // Retain the original JSON key for recovery across upgrades.
+        var pendingXrizer: OverrideFiles?
         /// Package references retained by package_store.py, even if selection changes.
         var retainedPackages: [[String: [String: String]]] = []
     }
@@ -70,8 +83,8 @@ public struct StackActivation: Sendable {
 
     public func status() throws -> Status {
         let journal = try readJournal()
-        return Status(active: journal.active, canRollBack: journal.previous != nil || journal.pending != nil,
-                      needsRecovery: journal.pending != nil)
+        return Status(active: journal.active, canRollBack: journal.previous != nil || journal.pending != nil || journal.pendingXrizer != nil,
+                      needsRecovery: journal.pending != nil || journal.pendingXrizer != nil, xrizerCheckout: journal.xrizer?.checkout)
     }
 
     public func activate(localStackID: String, composition: URL?) async throws -> Receipt {
@@ -88,10 +101,13 @@ public struct StackActivation: Sendable {
         }
     }
 
-    /// With no composition, the Windows plugin is left as it is: only Monado, the client
-    /// environment and the native selection change.
+    /// A release must replace any existing Threshold XR Windows descriptors together.
     public func activate(release: InstalledReleaseStack, composition: URL?) async throws -> Receipt {
         try await activate(composition: composition) {
+            // Recheck under the plugin lock in case installation raced preparation.
+            if composition == nil, try plugin.descriptorSnapshot().contains(where: { $0 != nil }) {
+                throw ReleaseError.invalid("Prepare a matching Windows plugin before switching releases. The active stack has not changed.")
+            }
             var stack = try LaunchStack.resolve(release, root: ReleaseInstaller.defaultRoot(home: context.homeDirectory))
             if stack.frameworkRunner == nil {
                 stack.keepRuntimeHosts(from: selection)
@@ -104,32 +120,172 @@ public struct StackActivation: Sendable {
         }
     }
 
-    private func activate(composition: URL?, load: () async throws -> LaunchStack) async throws -> Receipt {
+    public func localBuildOverrides() throws -> LocalBuildOverrides? {
+        guard FileProbe.exists(selection) else { return nil }
+        let data = try Data(contentsOf: selection)
+        let stack = try JSONDecoder().decode(LaunchStack.self, from: data)
+        var overrides = LocalBuildOverrides(stack: stack)
+        if let state = try readJournal().windows, (try? plugin.descriptorSnapshot()) == state.descriptors {
+            overrides.windows = state.paths
+        }
+        return overrides
+    }
+
+    /// Replaces the complete set of overrides in one operation.
+    public func applyLocalBuildOverrides(_ paths: [LocalBuildOverrides.Component: URL],
+                                         windows: [NotProtonComponentStore.Role: URL]? = nil,
+                                         uevr: URL? = nil, log: (@Sendable (String) -> Void)? = nil) async throws {
+        try await withActivationLocks {
+            let journal = try readJournal()
+            try requireNoPendingSwitch(journal)
+            guard FileProbe.exists(selection), FileProbe.symlinkDestination(selection) == nil else {
+                throw ReleaseError.invalid("Activate a native stack before applying local builds.")
+            }
+            let current = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: selection))
+            let previous = LocalBuildOverrides(stack: current).paths
+            var stack = try LocalBuildOverrides.apply(paths, to: current)
+            let switchesMonado = previous[.monado] != paths[.monado] ||
+                current.monadoBuildTag != stack.monadoBuildTag
+            let switchesDriver = previous[.kosmickrisp] != paths[.kosmickrisp]
+            if switchesMonado, previous[.monado] == nil {
+                // Make sure the stack can reinstall its service when the override is removed.
+                _ = try serviceFiles(for: current)
+            }
+            var prepared: NotProtonPluginInstaller.PreparedPlugin?
+            var completed = journal
+            if let windows {
+                log?("Checking installed NotProton components…\n")
+                let descriptors = try plugin.descriptorSnapshot()
+                let active = try plugin.activeComposition(descriptors: descriptors)
+                let prior = journal.windows.flatMap { $0.descriptors == descriptors ? $0 : nil }
+                let base = prior?.base ?? active
+                if prior != nil {
+                    guard try ReleaseInstaller.fileDigest(base.appending(path: "threshold-notproton.json")) == base.lastPathComponent else {
+                        throw ReleaseError.invalid("The saved plugin manifest changed.")
+                    }
+                    _ = try plugin.prepare(from: base, checkRuntimeDescriptor: true)
+                }
+                let composition: URL
+                if windows.isEmpty {
+                    guard prior != nil else {
+                        throw ReleaseError.invalid("The active plugin has changed. Reopen Local Build Overrides.")
+                    }
+                    composition = base
+                    completed.windows = nil
+                } else {
+                    composition = try await LocalBuildFolder.compose(base: base, paths: windows, tag: stack.monadoBuildTag,
+                                                                     context: context, uevr: uevr, log: log)
+                }
+                log?("Verifying plugin and Monado clients…\n")
+                let next = try preparePlugin(composition, tag: stack.monadoBuildTag)
+                prepared = next
+                if !windows.isEmpty {
+                    completed.windows = WindowsOverrides(base: base, descriptors: next.descriptors.map(Optional.some), paths: windows)
+                }
+                if !switchesMonado && !switchesDriver {
+                    log?("Applying native and Windows choices…\n")
+                    try publishOverrides(stack: stack, prepared: next, descriptors: descriptors,
+                                         journal: journal, completed: completed)
+                    return
+                }
+            }
+            guard switchesMonado || switchesDriver else {
+                try stack.write(to: selection)
+                return
+            }
+
+            // Record both driver variables so reverting restores an explicit driver setting as well.
+            let driverKey = LocalBuildOverrides.driverKey
+            let driverNames = ["VK_DRIVER_FILES", "VK_ICD_FILENAMES"]
+            let agent = try LaunchAgentDefinition.load(from: servicePlist)
+            let savedDriver: [String: StackJSON]
+            if case let .object(saved)? = current.extra[driverKey] {
+                savedDriver = saved
+            } else {
+                savedDriver = Dictionary(uniqueKeysWithValues: driverNames.map { name in
+                    (name, agent.environment[name].map(StackJSON.string) ?? .null)
+                })
+            }
+            var driver: [String: StackJSON]?
+            if let icd = paths[.kosmickrisp] {
+                driver = ["VK_DRIVER_FILES": .string(icd.standardizedFileURL.path), "VK_ICD_FILENAMES": .null]
+                stack.extra[driverKey] = .object(savedDriver)
+            } else if previous[.kosmickrisp] != nil {
+                driver = savedDriver
+                stack.extra[driverKey] = nil
+            }
+            log?("Applying service and component changes…\n")
+            _ = try await activateLocked(stack, composition: nil, journal: journal, developerOverride: true,
+                                         reinstallService: switchesMonado, driverOverride: driver, overridePlugin: prepared, overrideState: completed.windows)
+        }
+    }
+
+    private func withActivationLocks<T>(operation: () async throws -> T) async throws -> T {
         let lock = try LocalPackageManager.acquireMutationLock(root: packageRoot)
         defer { LocalPackageManager.releaseMutationLock(lock) }
         let pluginLock = try plugin.acquireLock()
         defer { plugin.releaseLock(pluginLock) }
-        let journal = try readJournal()
-        guard journal.pending == nil else {
+        return try await operation()
+    }
+
+    private func requireNoPendingSwitch(_ journal: Journal) throws {
+        guard journal.pending == nil, journal.pendingXrizer == nil else {
             throw ReleaseError.invalid("Recover the interrupted stack switch before activating another stack.")
         }
-        let stack = try await load()
-        let (executable, helper) = try serviceFiles(for: stack)
+    }
+
+    private func activate(composition: URL?, load: () async throws -> LaunchStack) async throws -> Receipt {
+        try await withActivationLocks {
+            let journal = try readJournal()
+            try requireNoPendingSwitch(journal)
+            var stack = try await load()
+            try stack.keepPreparedRoute(from: selection)
+            return try await activateLocked(stack, composition: composition, journal: journal)
+        }
+    }
+
+    private func publishOverrides(stack: LaunchStack, prepared: NotProtonPluginInstaller.PreparedPlugin,
+                                  descriptors: [Data?], journal: Journal, completed: Journal) throws {
+        let before = OverrideFiles(selection: try Data(contentsOf: selection), descriptors: descriptors)
+        var pending = journal
+        pending.pendingXrizer = before
+        try writeJournal(pending)
+        do {
+            try plugin.publish(prepared, originals: descriptors)
+            try stack.write(to: selection)
+            try writeJournal(completed)
+        } catch {
+            try restoreOverrideFiles(before)
+            try writeJournal(journal)
+            throw error
+        }
+    }
+
+    private func preparePlugin(_ composition: URL, tag: String) throws -> NotProtonPluginInstaller.PreparedPlugin {
+        try plugin.prepare(from: composition, checkRuntimeDescriptor: true) { library, arm64 in
+            try MonadoInstallation.requireBuildTag(tag, binary: library, cpu: arm64 ? CPU_TYPE_ARM64 : CPU_TYPE_X86_64,
+                                                   role: arm64 ? "NotProton arm64 Monado client" : "NotProton x86_64 Monado client")
+        }
+    }
+
+    private func activateLocked(_ stack: LaunchStack, composition: URL?, journal: Journal,
+                                developerOverride: Bool = false, reinstallService: Bool = true,
+                                driverOverride: [String: StackJSON]? = nil,
+                                overridePlugin: NotProtonPluginInstaller.PreparedPlugin? = nil,
+                                overrideState: WindowsOverrides? = nil) async throws -> Receipt {
+        let serviceFiles = try reinstallService ? self.serviceFiles(for: stack) : nil
         let runtime = stack.native.runtimeJSON
         guard runtime.hasPrefix("/"), !runtime.contains(where: \.isNewline),
               let library = OpenXRRuntimeManifest.load(URL(fileURLWithPath: runtime))?.libraryURL else {
             throw ReleaseError.invalid("The stack’s native OpenXR runtime manifest is missing or invalid.")
         }
-        try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: executable, cpu: CPU_TYPE_ARM64, role: "Monado service")
-        try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: CPU_TYPE_ARM64, role: "Native Monado client")
-        let clientAgent = try clientDefinition(runtime: runtime)
-        let descriptors = try plugin.descriptorSnapshot()
-        let prepared = try composition.map { composition in
-            try plugin.prepare(from: composition, checkRuntimeDescriptor: true) { library, arm64 in
-                try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: arm64 ? CPU_TYPE_ARM64 : CPU_TYPE_X86_64,
-                                                       role: arm64 ? "NotProton arm64 Monado client" : "NotProton x86_64 Monado client")
-            }
+        if let (executable, _) = serviceFiles {
+            try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: executable, cpu: CPU_TYPE_ARM64, role: "Monado service")
         }
+        try MonadoInstallation.requireBuildTag(stack.monadoBuildTag, binary: library, cpu: CPU_TYPE_ARM64, role: "Native Monado client")
+        let clientAgent = try reinstallService ? clientDefinition(runtime: runtime) : nil
+        let descriptors = try plugin.descriptorSnapshot()
+        let prepared = try overridePlugin ?? composition.map { try preparePlugin($0, tag: stack.monadoBuildTag) }
         let previousEnvironment = FileProbe.exists(servicePlist) ? try LaunchAgentDefinition.load(from: servicePlist).environment : [:]
         let before = try await capture(descriptors: descriptors)
         var transaction = journal
@@ -138,34 +294,54 @@ public struct StackActivation: Sendable {
         transaction.retainedPackages += [before.packages, packages]
         try writeJournal(transaction)
         do {
-            try await run(helper.path, ["install"], action: "Installing the Monado service", timeout: 45)
+            if let (executable, helper) = serviceFiles {
+                try await run(helper.path, ["install"], action: "Installing the Monado service", timeout: 45)
+                let installed = try LaunchAgentDefinition.load(from: servicePlist)
+                let job = try await service.status()
+                guard installed.program == executable.path, job.isLoaded, job.program == executable.path else {
+                    throw ReleaseError.invalid("launchd did not register the selected Monado executable.")
+                }
+                guard previousEnvironment.allSatisfy({ $0.key == "XRT_NO_STDIN" || installed.environment[$0.key] == $0.value }) else {
+                    throw ReleaseError.invalid("The Monado installer changed saved service settings.")
+                }
+            }
             var installed = try LaunchAgentDefinition.load(from: servicePlist)
-            let job = try await service.status()
-            guard installed.program == executable.path, job.isLoaded, job.program == executable.path else {
-                throw ReleaseError.invalid("launchd did not register the selected Monado executable.")
+            var driverEnvironment = installed.environment
+            if let driverOverride {
+                for (name, value) in driverOverride {
+                    if case let .string(path) = value { driverEnvironment[name] = path }
+                    else { driverEnvironment[name] = nil }
+                }
+            } else if !developerOverride {
+                driverEnvironment = try monadoDriverEnvironment(installed.environment, for: stack, previousSelection: before.files[2])
             }
-            guard previousEnvironment.allSatisfy({ $0.key == "XRT_NO_STDIN" || installed.environment[$0.key] == $0.value }) else {
-                throw ReleaseError.invalid("The Monado installer changed saved service settings.")
-            }
-            let driverEnvironment = try monadoDriverEnvironment(installed.environment, for: stack, previousSelection: before.files[2])
             if driverEnvironment != installed.environment {
                 installed.environment = driverEnvironment
                 try installed.serialized().write(to: servicePlist, options: .atomic)
-                try await service.reload(plist: servicePlist)
+                if reinstallService || before.serviceLoaded { try await service.reload(plist: servicePlist) }
             }
-            try clientAgent.serialized().write(to: clientPlist, options: .atomic)
-            try await client.reload(plist: clientPlist)
-            try await waitForClientAgent(clientAgent)
-            var environment = before.sessionEnvironment
-            environment.updateValue(runtime, forKey: "XR_RUNTIME_JSON")
-            try await setSessionEnvironment(environment)
+            if let clientAgent {
+                try clientAgent.serialized().write(to: clientPlist, options: .atomic)
+                try await client.reload(plist: clientPlist)
+                try await waitForClientAgent(clientAgent)
+                var environment = before.sessionEnvironment
+                environment.updateValue(runtime, forKey: "XR_RUNTIME_JSON")
+                try await setSessionEnvironment(environment)
+            }
             if let prepared { try plugin.publish(prepared, originals: descriptors) }
             try stack.write(to: selection)
             if before.serviceRunning { try await service.start() }
             let receipt = Receipt(stackID: stack.id, buildTag: stack.monadoBuildTag,
                                   composition: prepared?.directory, activatedAt: Date())
-            try writeJournal(Journal(active: receipt, previous: Previous(receipt: journal.active, snapshot: before),
-                                     retainedPackages: [packages, before.packages]))
+            if developerOverride {
+                var completed = journal
+                completed.windows = overrideState
+                completed.retainedPackages = [packages] + (journal.previous.map { [$0.snapshot.packages] } ?? [])
+                try writeJournal(completed)
+            } else {
+                try writeJournal(Journal(active: receipt, previous: Previous(receipt: journal.active, snapshot: before, windows: journal.windows, xrizer: journal.xrizer),
+                                         retainedPackages: [packages, before.packages]))
+            }
             return receipt
         } catch {
             try await recoverAfterFailure(before, journal: journal, cause: error)
@@ -181,9 +357,17 @@ public struct StackActivation: Sendable {
         defer { plugin.releaseLock(pluginLock) }
         var journal = try readJournal()
         let descriptors = try plugin.descriptorSnapshot()
+        if let interrupted = journal.pendingXrizer {
+            try restoreOverrideFiles(interrupted)
+            journal.pendingXrizer = nil
+            try writeJournal(journal)
+            return journal.active
+        }
         if let interrupted = journal.pending {
             try await restore(interrupted)
             journal.pending = nil
+            // A recovered switch no longer needs to pin the abandoned candidate.
+            journal.retainedPackages = [interrupted.packages] + (journal.previous.map { [$0.snapshot.packages] } ?? [])
             try writeJournal(journal)
             return journal.active
         }
@@ -191,10 +375,12 @@ public struct StackActivation: Sendable {
         let before = try await capture(descriptors: descriptors)
         var transaction = journal
         transaction.pending = before
+        // A developer may have selected different packages since the last activation.
+        transaction.retainedPackages.append(before.packages)
         try writeJournal(transaction)
         do {
             try await restore(previous.snapshot)
-            try writeJournal(Journal(active: previous.receipt, retainedPackages: [previous.snapshot.packages]))
+            try writeJournal(Journal(active: previous.receipt, windows: previous.windows, xrizer: previous.xrizer, retainedPackages: [previous.snapshot.packages]))
             return previous.receipt
         } catch {
             try await recoverAfterFailure(before, journal: journal, cause: error)
@@ -326,7 +512,7 @@ public struct StackActivation: Sendable {
         return updated
     }
 
-    private static func usableVulkanICD(_ path: String) -> Bool {
+    static func usableVulkanICD(_ path: String) -> Bool {
         guard path.hasPrefix("/") else { return false }
         let manifest = FileProbe.resolved(URL(fileURLWithPath: path))
         guard let bytes = try? Data(contentsOf: manifest),
@@ -416,5 +602,75 @@ public struct StackActivation: Sendable {
             guard case let .object(ref) = value, case let .string(id)? = ref["id"] else { return nil }
             return ["id": id]
         }
+    }
+}
+
+extension StackActivation {
+    // Older versions stored a separate restore point for the xrizer builder.
+    private struct XrizerOverride: Codable {
+        var checkout: URL
+        var stackID: String
+        var previousNative: URL?
+        var installedNative: URL?
+        var previousDescriptors: [Data?]?
+        var installedDescriptors: [Data?]?
+    }
+
+    struct OverrideFiles: Codable, Sendable {
+        var selection: Data?
+        var descriptors: [Data?]?
+    }
+
+    public func restoreXrizer() async throws {
+        try await withActivationLocks {
+            let journal = try readJournal()
+            try requireNoPendingSwitch(journal)
+            guard let state = journal.xrizer else {
+                throw ReleaseError.invalid("There is no xrizer build to restore.")
+            }
+            guard FileProbe.symlinkDestination(selection) == nil else {
+                throw ReleaseError.invalid("Cannot replace a symbolic link to the selected stack.")
+            }
+            let data = try Data(contentsOf: selection)
+            let stack = try JSONDecoder().decode(LaunchStack.self, from: data)
+            var paths = LocalBuildOverrides(stack: stack).paths
+            var updated: LaunchStack?
+            if state.stackID == stack.id, let installed = state.installedNative,
+               paths[.xrizer]?.path == installed.path {
+                paths[.xrizer] = state.previousNative
+                updated = try LocalBuildOverrides.apply(paths, to: stack)
+            }
+            // Leave any later, independently selected plugin in place.
+            let descriptors = try state.installedDescriptors == nil ? nil : plugin.descriptorSnapshot()
+            let restorePlugin = descriptors != nil && descriptors == state.installedDescriptors
+            let before = OverrideFiles(selection: updated == nil ? nil : data, descriptors: restorePlugin ? descriptors : nil)
+            var pending = journal
+            pending.pendingXrizer = before
+            try writeJournal(pending)
+            do {
+                if restorePlugin { try restoreOverrideFiles(.init(descriptors: state.previousDescriptors)) }
+                try updated?.write(to: selection)
+                var completed = journal
+                completed.xrizer = nil
+                try writeJournal(completed)
+            } catch {
+                try restoreOverrideFiles(before)
+                try writeJournal(journal)
+                throw error
+            }
+        }
+    }
+
+    private func restoreOverrideFiles(_ files: OverrideFiles) throws {
+        if let descriptors = files.descriptors {
+            guard descriptors.count == plugin.descriptorURLs.count else {
+                throw ReleaseError.invalid("The local override recovery receipt is incomplete.")
+            }
+            for (url, data) in zip(plugin.descriptorURLs, descriptors) {
+                if let data { try data.write(to: url, options: .atomic) }
+                else if FileProbe.exists(url) { try FileManager.default.removeItem(at: url) }
+            }
+        }
+        try files.selection?.write(to: selection, options: .atomic)
     }
 }

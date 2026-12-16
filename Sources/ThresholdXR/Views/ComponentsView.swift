@@ -8,6 +8,7 @@ struct ComponentsView: View {
     @State private var showGitHubBuilds = false
     @State private var showSteamBridgeBuild = false
     @State private var showLocalBuilds = false
+    @State private var showLocalBuildOverrides = false
     @State private var showStackActivation = false
 
     var body: some View {
@@ -54,15 +55,16 @@ struct ComponentsView: View {
             }
             Button("Not Now", role: .cancel) {}
         } message: { _ in
-            Text("Apps can use this stack once Monado runs its version. Activating switches the Monado service and the shared native selection to it; the Windows plugin is left as it is. Running XR sessions will be interrupted. You can go back with More → Roll Back or Switch Stack.")
+            Text("This switches Monado and the shared native selection. If Windows integration is enabled and configured, its plugin switches with the stack. Running XR sessions will be interrupted. You can go back with More → Roll Back or Switch Stack.")
         }
         // The stack sheet shows its own errors while it is open.
         .alert(item: Binding(
-            get: { showStackActivation ? nil : model.stackActivationError },
+            get: { showStackActivation || showLocalBuildOverrides || showGitHubBuilds ? nil : model.stackActivationError },
             set: { model.stackActivationError = $0 }
         )) { error in
             Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
         }
+        .sheet(isPresented: $showLocalBuildOverrides) { LocalBuildOverridesView().environment(model) }
         .sheet(isPresented: $showLocalBuilds) { LocalBuildsView().environment(model) }
         .sheet(isPresented: $showGitHubBuilds) { GitHubBuildsView().environment(model) }
         .sheet(isPresented: $showSteamBridgeBuild) { WineSetupView().environment(model) }
@@ -72,7 +74,8 @@ struct ComponentsView: View {
     private var actionBar: some View {
         StackHeader(
             showStackActivation: $showStackActivation, showGitHubBuilds: $showGitHubBuilds,
-            showLocalBuilds: $showLocalBuilds, showSteamBridgeBuild: $showSteamBridgeBuild)
+            showLocalBuilds: $showLocalBuilds, showSteamBridgeBuild: $showSteamBridgeBuild,
+            showLocalBuildOverrides: $showLocalBuildOverrides)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,7 +92,9 @@ private struct StackHeader: View {
     @Binding var showGitHubBuilds: Bool
     @Binding var showLocalBuilds: Bool
     @Binding var showSteamBridgeBuild: Bool
+    @Binding var showLocalBuildOverrides: Bool
     @State private var confirmInstall: PublishedStack?
+    @State private var confirmReset = false
 
     private var activeID: String? { model.stackActivationStatus?.active?.stackID }
     private var channel: PublishedStack.Channel { model.followExperimentalStacks ? .experimental : .stable }
@@ -107,6 +112,11 @@ private struct StackHeader: View {
             VStack(alignment: .leading, spacing: 10) { summary; controls }
         }
         .task { await model.checkRecommendedStack() }
+        .confirmationDialog("Reset Shared Launch Selection?", isPresented: $confirmReset) {
+            Button("Reset Selection", role: .destructive) { Task { await model.clearLaunchStack() } }
+        } message: {
+            Text("Future launches will use app-profile defaults. This clears shared native overrides and any prepared Windows XR profile. Installed builds, the Monado service and the NotProton plugin stay in place.")
+        }
         .confirmationDialog("Install and activate \(confirmInstall?.id ?? "")?", isPresented: Binding(
             get: { confirmInstall != nil }, set: { if !$0 { confirmInstall = nil } }
         ), presenting: confirmInstall) { stack in
@@ -123,6 +133,19 @@ private struct StackHeader: View {
                 .font(.title3.weight(.semibold))
                 .textSelection(.enabled)
                 .help(activeID ?? "No release stack installed")
+            if activeID?.hasPrefix("trial-") == true {
+                Button("Temporary stack • Roll Back…") { showStackActivation = true }
+                    .buttonStyle(.link).disabled(busy)
+            }
+            if let overrides = model.localBuildOverrides, !overrides.paths.isEmpty || !overrides.windows.isEmpty {
+                Button {
+                    showLocalBuildOverrides = true
+                } label: {
+                    Label("\(overrides.paths.count + overrides.windows.count) local build overrides", systemImage: "hammer")
+                }
+                .buttonStyle(.link)
+                .disabled(busy)
+            }
             HStack(spacing: 6) {
                 if model.isCheckingRecommendedStack { ProgressView().controlSize(.mini) }
                 Text(status).font(.callout).foregroundStyle(.secondary)
@@ -243,10 +266,9 @@ private struct StackHeader: View {
 
     private var developerMenu: some View {
         Menu {
-            Button("GitHub Builds…", systemImage: "arrow.down.circle") { showGitHubBuilds = true }
-            Button("Shared Builds…", systemImage: "shippingbox.circle") { showLocalBuilds = true }
-            Button("Set Up Wine…", systemImage: "shippingbox") { showSteamBridgeBuild = true }
-            Button("Install Stack from File…", systemImage: "doc.badge.arrow.up") {
+            Button("Local Build Overrides…", systemImage: "hammer") { showLocalBuildOverrides = true }
+            Button("Component Releases…", systemImage: "arrow.down.circle") { showGitHubBuilds = true }
+            Button("Install Stack from Manifest…", systemImage: "doc.badge.arrow.up") {
                 let panel = NSOpenPanel()
                 panel.allowedContentTypes = [.json]
                 panel.message = "Choose a pinned Threshold XR release stack from a trusted source."
@@ -254,32 +276,25 @@ private struct StackHeader: View {
                     Task { await model.installReleaseStack(url) }
                 }
             }
-            .disabled(busy)
-            Button("Show Installed Releases", systemImage: "folder") {
-                NSWorkspace.shared.open(ReleaseInstaller.defaultRoot())
-            }
-            .disabled(model.buildCatalogue.installed.isEmpty)
-            Section("Client dependencies") {
-                Button("Select Windows XR Profile…", systemImage: "person.crop.rectangle") {
-                    let panel = NSOpenPanel()
-                    panel.allowedContentTypes = [.json]
-                    panel.message = "Choose a prepared Windows Steam or private native Steam launch-stack profile."
-                    if panel.runModal() == .OK, let url = panel.url {
-                        Task { await model.selectWindowsXRProfile(url) }
-                    }
-                }
-                ForEach(model.installedReleaseStacks) { installed in
-                    Button("Use \(installed.id)") { Task { await model.selectLaunchStack(installed) } }
-                }
-                Button("Use Profile Dependencies") { Task { await model.clearLaunchStack() } }
-            }
+            Button("Build Snapshots…", systemImage: "shippingbox.circle") { showLocalBuilds = true }
+            Divider()
+            advancedSetupMenu
         } label: {
             let updates = model.buildCatalogue.updateCount
             Label(updates > 0 ? "Developer (\(updates))" : "Developer", systemImage: "hammer")
         }
         .fixedSize()
-        .disabled(model.isInstallingRelease || model.buildCatalogue.installing != nil)
-        .help("Component builds, Wine setup and launch dependencies for development.")
+        .disabled(busy || model.isManagingPackages)
+        .help("Local overrides, component releases, stack manifests and build snapshots.")
+    }
+
+    private var advancedSetupMenu: some View {
+        Menu("Advanced Setup", systemImage: "gearshape") {
+            Button("Reset Shared Launch Selection…", systemImage: "arrow.counterclockwise") {
+                confirmReset = true
+            }
+            Button("Standalone Wine and Legacy Steam…", systemImage: "shippingbox") { showSteamBridgeBuild = true }
+        }
     }
 }
 
@@ -362,30 +377,30 @@ private struct ComponentDetail: View {
         .onAppear { overrideText = currentOverride }
     }
 
-    @ViewBuilder private var detectionPath: some View {
-            Section {
-                HStack {
-                    TextField(component.id.overrideHint, text: $overrideText)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.body, design: .monospaced))
-                        .onSubmit(applyOverride)
-                    Button("Choose…", action: choosePath)
-                }
-                HStack {
-                    Button("Apply", action: applyOverride)
-                        .disabled(overrideText == currentOverride)
-                    Button("Clear Override") {
-                        overrideText = ""
-                        model.setOverride(nil, for: component.id)
-                    }
-                    .disabled(currentOverride.isEmpty)
-                }
-            } header: {
-                Text("Detection path")
-            } footer: {
-                Text("An override is checked before any other location. Leave it empty to use automatic detection. Threshold XR only reads these locations.")
-                    .foregroundStyle(.secondary)
+    private var detectionPath: some View {
+        Section {
+            HStack {
+                TextField(component.id.overrideHint, text: $overrideText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
+                    .onSubmit(applyOverride)
+                Button("Choose…", action: choosePath)
             }
+            HStack {
+                Button("Save Search Path", action: applyOverride)
+                    .disabled(overrideText == currentOverride)
+                Button("Use Automatic Detection") {
+                    overrideText = ""
+                    model.setOverride(nil, for: component.id)
+                }
+                .disabled(currentOverride.isEmpty)
+            }
+        } header: {
+            Text("Component Search Path")
+        } footer: {
+            Text("Changes where Threshold XR looks when detecting this component. To run a compiled build, use Developer → Local Build Overrides.")
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder private var installedVersions: some View {
@@ -397,12 +412,12 @@ private struct ComponentDetail: View {
                 ForEach(external) { registration in
                     let available = registration.isAvailable
                     VStack(alignment: .leading, spacing: 3) {
-                        LabeledContent("External", value: registration.version ?? "Version unknown")
+                        LabeledContent("Saved external build", value: registration.version ?? "Version unknown")
                         PathText(path: registration.path, exists: available)
                         if !available {
                             Text("Path unavailable").font(.caption).foregroundStyle(.secondary)
                         }
-                        Button("Forget Registration") { model.forgetExternalComponent(registration) }
+                        Button("Remove Saved Entry") { model.forgetExternalComponent(registration) }
                     }
                 }
                 ForEach(managed, id: \.directory) { release in
@@ -413,7 +428,7 @@ private struct ComponentDetail: View {
                 }
                 if let candidate {
                     let previous = external.first { $0.id == candidate.id }
-                    Button(previous == nil ? "Register Detected Install" : "Update Registration") {
+                    Button(previous == nil ? "Save Detected Version" : "Update Saved Version") {
                         model.registerExternalComponent(component.id)
                     }
                     .disabled(previous == candidate || model.isDiscoveringComponents)
@@ -421,7 +436,7 @@ private struct ComponentDetail: View {
             } header: {
                 Text("Installed Versions")
             } footer: {
-                Text("External registrations remember the detected version and path for comparison.")
+                Text("Save an external version and path for future comparison.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -445,7 +460,6 @@ private struct ComponentDetail: View {
         panel.message = "Choose the location of \(component.id.displayName): \(component.id.overrideHint)"
         if panel.runModal() == .OK, let url = panel.url {
             overrideText = url.path
-            applyOverride()
         }
     }
 }

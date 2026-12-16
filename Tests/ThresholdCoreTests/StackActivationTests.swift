@@ -20,6 +20,178 @@ struct StackActivationTests {
         #expect(try !fixture.activation.status().canRollBack)
     }
 
+    @Test func discoversDevelopmentOutputsWithoutDebugSymbols() throws {
+        let home = try TemporaryDirectory()
+        let host = try home.write("Code/threshold-runtime/build/test/quest-host/quest_host", "host", executable: true)
+        _ = try home.write("Code/threshold-runtime/build/test/quest_host.dSYM/Contents/Resources/DWARF/quest_host", "symbols", executable: true)
+        let xrizer = try home.write("Code/xrizer/target/debug/libxrizer.dylib", "lib")
+        let found = LocalBuildOverrides.candidates(in: home.context())
+        #expect(found[.questHost]?.map { FileProbe.resolved($0).path } == [FileProbe.resolved(host).path])
+        #expect(found[.xrizer]?.map(\.path) == [xrizer.path])
+    }
+
+    @Test func trialUsesCachedPinAndRestoresLocalOverrides() async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        let host = try fixture.home.write("build/quest_host", "host", executable: true)
+        try await fixture.activation.applyLocalBuildOverrides([.questHost: host])
+        let original = try Data(contentsOf: fixture.selection)
+        var base = fixture.release
+        let index = try #require(base.stack.releases.firstIndex { $0.component == "xrizer" })
+        let replacement = base.stack.releases[index]
+        base.stack.releases[index].tag = "threshold-other"
+        base.stack.releases[index].manifestSHA256 = String(repeating: "b", count: 64)
+        let trial = try base.stack.trial(replacing: replacement)
+        #expect(trial.releases == fixture.release.stack.releases)
+        #expect(trial.channel == "local")
+        #expect(trial.verified == nil)
+        #expect(throws: ReleaseError.self) { try trial.trial(replacing: replacement) }
+        let receipt = try await fixture.curated().activateTrial(base: base, replacing: replacement,
+                                                                updatePlugin: false, uevr: nil)
+        #expect(receipt.stackID == trial.id)
+        #expect(try fixture.activation.localBuildOverrides()?.paths.isEmpty == true)
+        try await fixture.activation.rollback()
+        #expect(try Data(contentsOf: fixture.selection) == original)
+        await #expect(throws: ReleaseError.self) {
+            try await fixture.curated().activateTrial(base: base, replacing: replacement, updatePlugin: true, uevr: nil)
+        }
+        #expect(try Data(contentsOf: fixture.selection) == original)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["THRESHOLD_TEST_OVERRIDE_PLUGIN"] != nil))
+    func localBuildFolderWithInstalledComponents() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let source = URL(fileURLWithPath: try #require(env["THRESHOLD_TEST_OVERRIDE_PLUGIN"]))
+        let folder = URL(fileURLWithPath: try #require(env["THRESHOLD_TEST_OVERRIDE_FOLDER"]))
+        let support = source.deletingLastPathComponent().deletingLastPathComponent()
+        let home = try TemporaryDirectory()
+        let context = home.context()
+        let activation = StackActivation(context: context)
+        try NotProtonPluginInstallerTests().configureNotProton(home)
+        let plugin = NotProtonPluginInstaller(context: context)
+        _ = try plugin.install(from: source)
+        let descriptors = try plugin.descriptorSnapshot()
+        let original = try Data(contentsOf: support.appending(path: "selected-launch-stack.json"))
+        let target = LaunchStack.selectedURL(home: home.url)
+        try original.write(to: target)
+        let inputs = support.appending(path: "NotProton/ComponentVersions")
+        let store = context.home("Library/Application Support/Threshold XR/NotProton/ComponentVersions")
+        let fm = FileManager.default
+        try fm.createDirectory(at: store, withIntermediateDirectories: true)
+        try fm.copyItem(at: inputs.appending(path: "store.json"), to: store.appending(path: "store.json"))
+        let manifest = try #require(FileProbe.readJSONObject(source.appending(path: "threshold-notproton.json")))
+        let refs = try #require(manifest["component_versions"] as? [String: [String: String]])
+        for (role, ref) in refs {
+            let relative = "packages/\(role)/" + (try #require(ref["id"]))
+            let dest = store.appending(path: relative)
+            try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: inputs.appending(path: relative), to: dest)
+        }
+        let found = try await LocalBuildFolder.scan(folder, context: context)
+        let native = try #require(found.native[.xrizer]?.first)
+        let dll = try #require(found.windows[.xrizer]?.first)
+        let previous = try #require(try activation.localBuildOverrides()).paths
+        var paths = previous
+        paths[.xrizer] = native
+        try await activation.applyLocalBuildOverrides(paths, windows: [.xrizer: dll])
+        let restarted = StackActivation(context: context)
+        #expect(try restarted.localBuildOverrides()?.windows[.xrizer]?.path == dll.path)
+        #expect(try restarted.localBuildOverrides()?.paths[.xrizer]?.path == native.path)
+        #expect(try plugin.descriptorSnapshot() != descriptors)
+        try await restarted.applyLocalBuildOverrides(previous, windows: [:])
+        #expect(try plugin.descriptorSnapshot() == descriptors)
+        #expect(try Data(contentsOf: target) == original)
+    }
+
+    @Test func invalidWindowsInputLeavesBothSelectionsAlone() async throws {
+        let f = try Fixture()
+        _ = try await f.activate()
+        let descriptors = try NotProtonPluginInstaller(context: f.home.context()).descriptorSnapshot()
+        let original = try Data(contentsOf: f.selection)
+        let library = try f.home.write("new/libxrizer.dylib", "native")
+        let dll = try f.home.write("new/vrclient_x64.dll", "not a DLL")
+        await #expect(throws: ReleaseError.self) {
+            try await f.activation.applyLocalBuildOverrides([.xrizer: library], windows: [.xrizer: dll])
+        }
+        #expect(try Data(contentsOf: f.selection) == original)
+        #expect(try NotProtonPluginInstaller(context: f.home.context()).descriptorSnapshot() == descriptors)
+        #expect(try f.activation.localBuildOverrides()?.windows.isEmpty == true)
+    }
+
+    @Test func restoresLegacyXrizerReceiptWithoutDiscardingStackRollback() async throws {
+        let f = try Fixture()
+        let receipt = try await f.activate()
+        let old = try f.home.write("old/libxrizer.dylib", "old")
+        try await f.activation.applyLocalBuildOverrides([.xrizer: old])
+        let original = try Data(contentsOf: f.selection)
+        let plugin = NotProtonPluginInstaller(context: f.home.context())
+        let previous = try plugin.descriptorSnapshot()
+        let library = try f.home.write("new/libxrizer.dylib", "new")
+        try await f.activation.applyLocalBuildOverrides([.xrizer: library])
+        var descriptor = try Data(contentsOf: f.plugin)
+        descriptor.append(Data("\n# local xrizer".utf8))
+        try descriptor.write(to: f.plugin)
+        let journal = f.home.url.appending(path: "Library/Application Support/Threshold XR/Backups/StackActivation/receipt.json")
+        var fields = try #require(FileProbe.readJSONObject(journal))
+        fields["xrizer"] = [
+            "checkout": f.home.url.absoluteString, "stackID": receipt.stackID,
+            "previousNative": old.absoluteString, "installedNative": library.absoluteString,
+            "previousDescriptors": previous.compactMap { $0?.base64EncodedString() },
+            "installedDescriptors": try plugin.descriptorSnapshot().compactMap { $0?.base64EncodedString() }
+        ] as [String: Any]
+        try JSONSerialization.data(withJSONObject: fields).write(to: journal)
+        try await f.activation.restoreXrizer()
+        #expect(try Data(contentsOf: f.selection) == original)
+        #expect(try plugin.descriptorSnapshot() == previous)
+        #expect(try f.activation.status().xrizerCheckout == nil)
+        try await f.activation.rollback()
+        try await f.expectRestored()
+    }
+
+    @Test func localBuildsApplyTogetherAndRevertIndividually() async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        let baseline = try Data(contentsOf: fixture.selection)
+        let host = try fixture.home.write("build/bin/quest_host", "host", executable: true)
+        let icd = try fixture.home.write("build/icd.json", #"{"ICD":{"library_path":"driver.dylib"}}"#)
+        _ = try fixture.home.write("build/driver.dylib", "driver")
+
+        try await fixture.activation.applyLocalBuildOverrides([.questHost: host, .kosmickrisp: icd])
+        let selected = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: fixture.selection))
+        #expect(selected.native.guestComponents["android"]?["host"] == host.path)
+        #expect(selected.native.components["kk_icd"] == icd.path)
+        #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).environment["VK_DRIVER_FILES"] == icd.path)
+
+        try await fixture.activation.applyLocalBuildOverrides([.questHost: host])
+        #expect(try fixture.activation.localBuildOverrides()?.paths[.questHost]?.path == host.path)
+        #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).environment["VK_DRIVER_FILES"] != icd.path)
+        try await fixture.activation.applyLocalBuildOverrides([:])
+        #expect(try Data(contentsOf: fixture.selection) == baseline)
+        #expect(await fixture.runner.installCalls == 1)
+        try await fixture.activation.rollback()
+        try await fixture.expectRestored()
+    }
+
+    @Test func localMonadoSwitchesAndRestoresTheSessionRuntime() async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        let base = fixture.executable.deletingLastPathComponent().deletingLastPathComponent()
+        let local = fixture.home.url.appending(path: "local-prefix")
+        try FileManager.default.copyItem(at: base, to: local)
+        let tag = "v25.1.0-2-gabcdef2"
+        let executable = local.appending(path: "bin/monado-service")
+        try Fixture.binary(tag: tag, cpu: CPU_TYPE_ARM64, type: MH_EXECUTE).write(to: executable)
+        try Fixture.binary(tag: tag, cpu: CPU_TYPE_ARM64, type: MH_DYLIB)
+            .write(to: local.appending(path: "lib/libopenxr_monado.dylib"))
+
+        try await fixture.activation.applyLocalBuildOverrides([.monado: local])
+        #expect(await fixture.runner.runtime == local.appending(path: "share/openxr/1/openxr_monado.json").path)
+        #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).program == executable.path)
+        try await fixture.activation.applyLocalBuildOverrides([:])
+        #expect(await fixture.runner.runtime == fixture.runtime.path)
+        #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).program == fixture.executable.path)
+    }
+
     @Test func failedSessionUpdateRestoresOriginalFilesAndLoadedService() async throws {
         let fixture = try Fixture()
         await fixture.runner.failSettingRuntime()
@@ -37,6 +209,151 @@ struct StackActivationTests {
         try await fixture.activation.rollback()
         try await fixture.expectRestored()
         #expect(try !fixture.activation.status().needsRecovery)
+    }
+
+    @Test func compatiblePreparedRoutesSurviveActivationAndRollback() async throws {
+        for native in [false, true] {
+            let fixture = try Fixture()
+            var document = try PreparedWindowsXRProfileTests.fixture(fixture.home, native: native)
+            document["monado_build_tag"] = fixture.tag
+            let bytes = try JSONSerialization.data(withJSONObject: document)
+            try bytes.write(to: fixture.selection)
+            let key = native ? "steam_play" : "windows_xr"
+            let original = try JSONDecoder().decode([String: StackJSON].self, from: bytes)
+            _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+            let selected = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: fixture.selection))
+            #expect(selected.extra[key] == original[key])
+            #expect(selected.extra["native_stack_id"] == .string(fixture.release.id))
+            #expect(selected.native.runtimeJSON == fixture.runtime.path)
+            try await fixture.activation.rollback()
+            #expect(try Data(contentsOf: fixture.selection) == bytes)
+        }
+    }
+
+    @Test func invalidPreparedRoutesStopBeforeServiceChanges() async throws {
+        let fixture = try Fixture()
+        var document = try PreparedWindowsXRProfileTests.fixture(fixture.home)
+        for tampered in [false, true] {
+            if tampered {
+                document["monado_build_tag"] = fixture.tag
+                try fixture.home.write("wine/bin/wine", "changed")
+            }
+            let bytes = try JSONSerialization.data(withJSONObject: document)
+            try bytes.write(to: fixture.selection)
+            await #expect(throws: ReleaseError.self) {
+                try await fixture.activation.activate(release: fixture.release, composition: nil)
+            }
+            #expect(await fixture.runner.installCalls == 0)
+            #expect(try Data(contentsOf: fixture.selection) == bytes)
+            #expect(try !fixture.activation.status().canRollBack)
+        }
+    }
+
+    @Test func preparedRouteHiddenInLocalBuildBaseSurvivesCompatibleSwitchAndBlocksMismatch() async throws {
+        let fixture = try Fixture()
+        var base = try PreparedWindowsXRProfileTests.fixture(fixture.home)
+        base["monado_build_tag"] = "v25.1.0-other"
+        let incompatible = try JSONSerialization.data(withJSONObject: [
+            "schema": "threshold-xr/launch-stack-1",
+            "id": "overridden",
+            "monado_build_tag": fixture.tag,
+            "local_build_base": base,
+        ])
+        try incompatible.write(to: fixture.selection)
+        await #expect(throws: ReleaseError.self) {
+            try await fixture.activation.activate(release: fixture.release, composition: nil)
+        }
+        #expect(await fixture.runner.installCalls == 0)
+
+        base["monado_build_tag"] = fixture.tag
+        let originalBase = try JSONDecoder().decode([String: StackJSON].self, from: try JSONSerialization.data(withJSONObject: base))
+        let compatible = try JSONSerialization.data(withJSONObject: [
+            "schema": "threshold-xr/launch-stack-1",
+            "id": "overridden",
+            "monado_build_tag": "v25.1.0-local-override",
+            "local_build_base": base,
+        ])
+        try compatible.write(to: fixture.selection)
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        let selected = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: fixture.selection))
+        #expect(selected.extra["windows_xr"] == originalBase["windows_xr"])
+        #expect(selected.extra["native_stack_id"] == .string(fixture.release.id))
+    }
+
+    @Test func failureAfterPluginPublicationRestoresBothDescriptors() async throws {
+        let fixture = try Fixture()
+        let installer = NotProtonPluginInstaller(context: fixture.home.context())
+        _ = try installer.install(from: fixture.composition)
+        for url in installer.descriptorURLs {
+            var data = try Data(contentsOf: url)
+            data.append(Data("\n# prior configuration".utf8))
+            try data.write(to: url)
+        }
+        let originals = try installer.descriptorSnapshot()
+        await fixture.runner.simulateRunningService(failingStarts: 1)
+        await #expect(throws: ReleaseError.self) { try await fixture.activate() }
+        #expect(await fixture.runner.startCalls == 2)
+        #expect(await fixture.runner.serviceRunning)
+        #expect(try installer.descriptorSnapshot() == originals)
+        #expect(try String(contentsOf: fixture.selection, encoding: .utf8) == "previous")
+        #expect(try !fixture.activation.status().needsRecovery)
+    }
+
+    @Test func interruptedRecoveryCanResumeFromDiskAfterPublication() async throws {
+        let fixture = try Fixture()
+        await fixture.runner.simulateRunningService(failingStarts: 2)
+        await #expect(throws: ReleaseError.self) { try await fixture.activate() }
+        let restarted = StackActivation(context: fixture.home.context(), runner: fixture.runner)
+        #expect(try restarted.status().needsRecovery)
+        await #expect(throws: ReleaseError.self) {
+            try await restarted.activate(release: fixture.release, composition: fixture.composition)
+        }
+        #expect(await fixture.runner.installCalls == 1)
+        try await restarted.rollback()
+        try await fixture.expectRestored()
+        #expect(await fixture.runner.serviceRunning)
+        #expect(try !restarted.status().canRollBack)
+    }
+
+    @Test func restartedAppRecoversBetweenDescriptorWritesAndReleasesCandidatePins() async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.activate()
+        let installer = NotProtonPluginInstaller(context: fixture.home.context())
+        let journal = fixture.selection.deletingLastPathComponent().appending(path: "Backups/StackActivation/receipt.json")
+        let published = try #require(FileProbe.readJSONObject(journal))
+        let prior = try #require(published["previous"] as? [String: Any])
+        let snapshot = try #require(prior["snapshot"] as? [String: Any])
+        // Model a process exit after writing variants but before publishing the plugin.
+        try FileManager.default.removeItem(at: fixture.plugin)
+        let pending: [String: Any] = [
+            "pending": snapshot, "retainedPackages": [["host": ["id": "abandoned-candidate"]]]
+        ]
+        try JSONSerialization.data(withJSONObject: pending).write(to: journal, options: .atomic)
+        let restarted = StackActivation(context: fixture.home.context(), runner: fixture.runner)
+        #expect(try restarted.status().needsRecovery)
+        #expect(try installer.descriptorSnapshot()[0] != nil)
+        try await restarted.rollback()
+        try await fixture.expectRestored()
+        #expect(try !restarted.status().needsRecovery)
+        #expect(try !String(contentsOf: journal, encoding: .utf8).contains("abandoned-candidate"))
+    }
+
+    @Test func failedRollbackRestoresActiveStackAndCanBeRetried() async throws {
+        let fixture = try Fixture()
+        let receipt = try await fixture.activate()
+        let selection = try Data(contentsOf: fixture.selection)
+        let installer = NotProtonPluginInstaller(context: fixture.home.context())
+        let descriptors = try installer.descriptorSnapshot()
+        await fixture.runner.failSettingRuntime()
+        await #expect(throws: ReleaseError.self) { try await fixture.activation.rollback() }
+        let status = try fixture.activation.status()
+        #expect(status.active?.stackID == receipt.stackID)
+        #expect(status.canRollBack && !status.needsRecovery)
+        #expect(try Data(contentsOf: fixture.selection) == selection)
+        #expect(try installer.descriptorSnapshot() == descriptors)
+        #expect(await fixture.runner.runtime == fixture.runtime.path)
+        try await fixture.activation.rollback()
+        try await fixture.expectRestored()
     }
 
     @Test func rejectsDifferentWindowsTagBeforeChangingAgents() async throws {
@@ -142,6 +459,7 @@ struct StackActivationTests {
         release.stack.releases.append(.init(component: "threshold-runtime", repository: manifest.repository,
             tag: "threshold-test", manifestSHA256: ReleaseRepository.digest(bytes)))
 
+        try LaunchStackTests.recordInventories(release.stack, root: root)
         _ = try await fixture.activation.activate(release: release, composition: nil)
         let profiles = fixture.home.url.appending(path: "Library/Application Support/Threshold XR/Profiles")
         #expect(FileManager.default.fileExists(atPath: profiles.appending(path: "demo.json").path))
@@ -150,15 +468,119 @@ struct StackActivationTests {
         #expect(ApplicationEditing.profileDirectory(context: fixture.home.context()).path == profiles.path)
     }
 
+    /// Exercise the real installer and activation journal without touching the user's launchd domain.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["THRESHOLD_TEST_INSTALL_STACK"] != nil))
+    func cleanPublishedInstallAndRollback() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let path = try #require(environment["THRESHOLD_TEST_INSTALL_STACK"])
+        let stack = try JSONDecoder().decode(ReleaseStack.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+        let home = try TemporaryDirectory()
+        let context = home.context()
+        let service = context.home("Library/LaunchAgents/\(MonadoInstallation.serviceLabel).plist")
+        let client = context.home("Library/LaunchAgents/\(MonadoInstallation.clientEnvironmentLabel).plist")
+        let selection = LaunchStack.selectedURL(home: home.url)
+        let runner = Runner(serviceAgent: service, clientAgent: client, clean: true)
+        let installer = ReleaseInstaller(root: ReleaseInstaller.defaultRoot(home: home.url))
+        let activation = StackActivation(context: context, runner: runner)
+        let setup = CuratedStackSetup(context: context, installer: installer, activation: activation)
+        let channel = try #require(PublishedStack.Channel(rawValue: stack.channel))
+        let published = PublishedStack(stack: stack, channel: channel, publishedAt: nil)
+        let outcome = try await setup.installAndActivate(published)
+        #expect(outcome.downloaded)
+        #expect(!outcome.windowsPluginUpdated)
+        let original = try Data(contentsOf: selection)
+        let selected = try JSONDecoder().decode(LaunchStack.self, from: original)
+        #expect(selected.id == stack.id)
+        #expect(await runner.runtime == selected.native.runtimeJSON)
+        #expect(try LaunchAgentDefinition.load(from: service).environment["VK_DRIVER_FILES"] == selected.native.components["kk_icd"])
+        if let bin = environment["THRESHOLD_TEST_HOST_BIN"] {
+            let directory = URL(fileURLWithPath: bin)
+            try await activation.applyLocalBuildOverrides([.questHost: directory.appending(path: "quest_host"),
+                                                          .alyxHost: directory.appending(path: "alyx_host")])
+            let updated = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: selection))
+            #expect(updated.native.guestComponents["android"]?["host"] == directory.appending(path: "quest_host").path)
+            #expect(updated.native.guestComponents["linux"]?["host"] == directory.appending(path: "alyx_host").path)
+            try await activation.applyLocalBuildOverrides([:])
+            #expect(try Data(contentsOf: selection) == original)
+        }
+        let profile = try home.write("Library/Application Support/Threshold XR/Profiles/saved.json", "user data")
+        for attempt in 0...1 {
+            if attempt == 1 {
+                let reinstall = try await setup.installAndActivate(published)
+                #expect(!reinstall.downloaded)
+                #expect(try Data(contentsOf: selection) == original)
+            }
+            let restarted = StackActivation(context: context, runner: runner)
+            #expect(try restarted.status().canRollBack)
+            #expect(try await restarted.rollback() == nil)
+            #expect(try !restarted.status().needsRecovery)
+            #expect(try !restarted.status().canRollBack)
+            for path in [service, client, selection] { #expect(!FileProbe.exists(path)) }
+            #expect(await runner.runtime == "")
+            #expect(await !runner.serviceLoaded)
+            #expect(await !runner.clientLoaded)
+            #expect(try Data(contentsOf: profile) == Data("user data".utf8))
+        }
+    }
+
+    @Test func cachedStackRejectsChangedFilesBeforeSwitching() async throws {
+        let fixture = try Fixture()
+        try fixture.recordInstalledStack(fixture.release.stack)
+        let root = ReleaseInstaller.defaultRoot(home: fixture.home.url)
+        let library = root.appending(path: "xrizer/test/macos-arm64/libxrizer.dylib")
+        try Data("changed".utf8).write(to: library)
+        await #expect(throws: ReleaseError.self) {
+            try await fixture.curated().installAndActivate(
+                PublishedStack(stack: fixture.release.stack, channel: .experimental, publishedAt: nil))
+        }
+        #expect(await fixture.runner.installCalls == 0)
+        #expect(try !fixture.activation.status().canRollBack)
+        try await fixture.expectRestored()
+    }
+
     @Test func curatedSetupActivatesAnInstalledStackWithoutDownloading() async throws {
         let fixture = try Fixture()
         try fixture.recordInstalledStack(fixture.release.stack)
         let outcome = try await fixture.curated().installAndActivate(
             PublishedStack(stack: fixture.release.stack, channel: .stable, publishedAt: nil))
         #expect(!outcome.downloaded)
-        #expect(!outcome.windowsPluginNeedsRebuild)
+        #expect(!outcome.windowsPluginUpdated)
         #expect(outcome.receipt.buildTag == fixture.tag)
         #expect(try fixture.activation.status().canRollBack)
+        try await fixture.activation.rollback()
+        try await fixture.expectRestored()
+    }
+
+    @Test func requestedWindowsCompositionFailureDoesNotSwitchNativeStack() async throws {
+        let fixture = try Fixture()
+        try fixture.recordInstalledStack(fixture.release.stack)
+        // The configured runner is present, but this release lacks the Windows bridge.
+        await #expect(throws: ReleaseError.self) {
+            try await fixture.curated().installAndActivate(
+                PublishedStack(stack: fixture.release.stack, channel: .stable, publishedAt: nil),
+                autoComposeWindowsPlugin: true)
+        }
+        #expect(await fixture.runner.installCalls == 0)
+        #expect(try !fixture.activation.status().canRollBack)
+        try await fixture.expectRestored()
+    }
+
+    @Test func existingPluginPreventsNativeOnlyReleaseSwitchAndPreservesRollback() async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.activate()
+        let before = try Data(contentsOf: fixture.plugin)
+        let selected = try Data(contentsOf: fixture.selection)
+        // A stale UI preference must not let a previously installed plugin fall behind.
+        await #expect(throws: ReleaseError.self) {
+            try await fixture.curated().activateInstalled(fixture.release, autoComposeWindowsPlugin: false, uevr: nil)
+        }
+        // Direct callers must also respect the check under the activation lock.
+        await #expect(throws: ReleaseError.self) {
+            try await fixture.activation.activate(release: fixture.release, composition: nil)
+        }
+        #expect(try Data(contentsOf: fixture.plugin) == before)
+        #expect(try Data(contentsOf: fixture.selection) == selected)
+        #expect(await fixture.runner.installCalls == 1)
         try await fixture.activation.rollback()
         try await fixture.expectRestored()
     }
@@ -213,6 +635,7 @@ struct StackActivationTests {
             runtime = monadoURL.appending(path: "share/openxr/1/openxr_monado.json")
             try Self.binary(tag: tag, cpu: CPU_TYPE_ARM64, type: MH_DYLIB)
                 .write(to: monadoURL.appending(path: "lib/libopenxr_monado.dylib"))
+            try LaunchStackTests.recordInventories(release.stack, root: rootURL)
             let pluginFixture = NotProtonPluginInstallerTests()
             try pluginFixture.configureNotProton(home)
             composition = try pluginFixture.makeComposition(home)
@@ -234,11 +657,11 @@ struct StackActivationTests {
             clientAgent = try home.write(agentPrefix + "org.freedesktop.monado.client-environment.plist", oldClient)
             selection = try home.write("Library/Application Support/Threshold XR/selected-launch-stack.json", "previous")
             plugin = home.url.appending(path: "Library/Application Support/notproton/plugins/threshold-xr.conf")
-            runner = Runner(serviceAgent: serviceAgent, clientAgent: clientAgent, executable: executable)
+            runner = Runner(serviceAgent: serviceAgent, clientAgent: clientAgent)
             activation = StackActivation(context: home.context(), runner: runner)
         }
 
-        private static func binary(tag: String, cpu: cpu_type_t, type: Int32) -> Data {
+        static func binary(tag: String, cpu: cpu_type_t, type: Int32) -> Data {
             var header = mach_header_64(magic: MH_MAGIC_64, cputype: cpu, cpusubtype: 0,
                                         filetype: UInt32(type), ncmds: 0, sizeofcmds: 0, flags: 0, reserved: 0)
             var data = withUnsafeBytes(of: &header) { Data($0) }
@@ -273,6 +696,7 @@ struct StackActivationTests {
             #expect(try String(contentsOf: clientAgent, encoding: .utf8) == oldClient)
             #expect(try String(contentsOf: selection, encoding: .utf8) == "previous")
             #expect(!FileProbe.exists(plugin))
+            #expect(try NotProtonPluginInstaller(context: home.context()).descriptorSnapshot() == [nil, nil])
             #expect(await runner.runtime == "/prior/session-override.json")
             #expect(await runner.serviceLoaded)
             #expect(await runner.clientLoaded)
@@ -282,17 +706,28 @@ struct StackActivationTests {
     private actor Runner: CommandRunning {
         let serviceAgent: URL
         let clientAgent: URL
-        let executable: URL
         var runtime = "/prior/session-override.json"
         var installCalls = 0
+        var serviceRunning = false
+        var startCalls = 0
+        private var startFailures = 0
+
+        func simulateRunningService(failingStarts: Int) {
+            serviceRunning = true
+            startFailures = failingStarts
+        }
         var serviceLoaded = true
         var clientLoaded = true
         private var setenvFailures = 0
 
-        init(serviceAgent: URL, clientAgent: URL, executable: URL) {
+        init(serviceAgent: URL, clientAgent: URL, clean: Bool = false) {
+            if clean {
+                serviceLoaded = false
+                clientLoaded = false
+                runtime = ""
+            }
             self.serviceAgent = serviceAgent
             self.clientAgent = clientAgent
-            self.executable = executable
         }
 
         func failSettingRuntime(times: Int = 1) { setenvFailures = times }
@@ -300,7 +735,10 @@ struct StackActivationTests {
         func run(_ command: String, arguments: [String], timeout: TimeInterval) async throws -> CommandResult {
             if arguments == ["install"] {
                 installCalls += 1
-                var plist = try LaunchAgentDefinition.load(from: serviceAgent)
+                try FileManager.default.createDirectory(at: serviceAgent.deletingLastPathComponent(), withIntermediateDirectories: true)
+                var plist = try FileProbe.exists(serviceAgent) ? LaunchAgentDefinition.load(from: serviceAgent)
+                    : LaunchAgentDefinition(url: serviceAgent, raw: ["Label": .string(MonadoInstallation.serviceLabel)])
+                let executable = URL(fileURLWithPath: command).deletingLastPathComponent().appending(path: "monado-service")
                 plist.raw["Program"] = .string(executable.path)
                 try plist.serialized().write(to: serviceAgent)
                 serviceLoaded = true
@@ -317,13 +755,15 @@ struct StackActivationTests {
                     \(arguments[1]) = {
                         path = \(path.path)
                         program = \(program)
-                        state = not running
+                        \(service && serviceRunning ? "state = running\npid = 1234" : "state = not running")
                         runs = 1
                         last exit code = 0
                     }
                     """)
             case "getenv":
                 return .init(exitCode: 0, standardOutput: arguments[1] == "XR_RUNTIME_JSON" ? runtime + "\n" : "0\n")
+            case "unsetenv":
+                if arguments[1] == "XR_RUNTIME_JSON" { runtime = "" }
             case "setenv":
                 guard arguments[1] == "XR_RUNTIME_JSON" else { return .init(exitCode: 0) }
                 if setenvFailures > 0 {
@@ -331,8 +771,15 @@ struct StackActivationTests {
                     return .init(exitCode: 1, standardError: "Injected failure")
                 }
                 runtime = arguments[2]
+            case "kickstart":
+                startCalls += 1
+                if startFailures > 0 {
+                    startFailures -= 1
+                    return .init(exitCode: 1, standardError: "Injected service start failure")
+                }
+                serviceRunning = true
             case "bootout":
-                if service { serviceLoaded = false }
+                if service { serviceLoaded = false; serviceRunning = false }
                 if client { clientLoaded = false }
             case "bootstrap":
                 if arguments[2] == serviceAgent.path { serviceLoaded = true }

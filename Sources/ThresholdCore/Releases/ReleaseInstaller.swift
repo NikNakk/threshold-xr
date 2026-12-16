@@ -50,6 +50,11 @@ public struct InstalledReleaseStack: Identifiable, Sendable {
 }
 
 public struct InstalledComponentRelease: Sendable {
+    public var pin: ReleaseStack.Pin {
+        .init(component: release.component, repository: release.repository,
+              tag: "threshold-" + release.version, manifestSHA256: manifestSHA256)
+    }
+
     public var release: ComponentRelease
     public var manifestSHA256: String
     public var directory: URL
@@ -159,12 +164,8 @@ public actor ReleaseInstaller {
                       (try? Data(contentsOf: savedManifest)) == manifest else {
                     throw ReleaseError.invalid("\(release.component) \(release.version) already exists with different or missing provenance.")
                 }
-                if let inventoryType = Self.fileType(inventoryURL) {
-                    guard inventoryType == .typeRegular,
-                          let data = try? Data(contentsOf: inventoryURL),
-                          let expected = try? JSONDecoder().decode(InstalledInventory.self, from: data),
-                          expected.manifestSHA256 == pin.manifestSHA256 else { throw changedPayload }
-                    try verifyInstalledPayload(destination, release: release, expected: expected, error: changedPayload)
+                if Self.fileType(inventoryURL) != nil {
+                    try Self.verifyInstalledRelease(destination, release: release, pin: pin)
                     continue
                 }
                 // Older installs have no inventory. Re-extract the pinned archives to
@@ -197,10 +198,10 @@ public actor ReleaseInstaller {
                     }
                 }
             }
-            let inventory = try installedInventory(componentStage, release: release, manifestSHA256: pin.manifestSHA256)
+            let inventory = try Self.installedInventory(componentStage, release: release, manifestSHA256: pin.manifestSHA256)
             let inventoryData = try JSONEncoder().encode(inventory)
             if alreadyInstalled {
-                try verifyInstalledPayload(destination, release: release, expected: inventory, error: changedPayload)
+                try Self.verifyInstalledPayload(destination, release: release, expected: inventory, error: changedPayload)
                 try inventoryData.write(to: inventoryURL, options: .atomic)
                 continue
             }
@@ -220,7 +221,7 @@ public actor ReleaseInstaller {
 
     private static let inventoryFilename = "threshold-installed-files.json"
 
-    private struct InstalledInventory: Codable, Equatable {
+    struct InstalledInventory: Codable, Equatable {
         enum Entry: Codable, Equatable {
             case directory
             case file(sha256: String, executable: Bool)
@@ -235,7 +236,35 @@ public actor ReleaseInstaller {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
     }
 
-    private func verifyInstalledPayload(
+    /// A cached receipt identifies the release. Verify the actual files before using it.
+    static func verifyInstalledRelease(_ directory: URL, release: ComponentRelease, pin: ReleaseStack.Pin) throws {
+        let url = directory.appending(path: inventoryFilename)
+        let error = ReleaseError.invalid(
+            "\(release.component) \(release.version) has modified or missing installed files. Move the installed version aside, then retry."
+        )
+        guard fileType(directory.deletingLastPathComponent()) == .typeDirectory,
+              fileType(directory) == .typeDirectory,
+              fileType(directory.appending(path: "threshold-release.json")) == .typeRegular,
+              fileType(url) == .typeRegular,
+              let data = try? Data(contentsOf: url),
+              let expected = try? JSONDecoder().decode(InstalledInventory.self, from: data),
+              expected.manifestSHA256 == pin.manifestSHA256 else { throw error }
+        try verifyInstalledPayload(directory, release: release, expected: expected, error: error)
+    }
+
+    /// Old caches have no inventory. Only the pinned archives can supply a trusted one.
+    func restoreMissingInventories(for stack: ReleaseStack) async throws {
+        try stack.validate()
+        for pin in stack.releases {
+            let version = pin.tag.dropFirst("threshold-".count)
+            let directory = root.appending(path: "\(pin.component)/\(version)")
+            if Self.fileType(directory.appending(path: Self.inventoryFilename)) == nil {
+                try await install(pin)
+            }
+        }
+    }
+
+    private static func verifyInstalledPayload(
         _ directory: URL, release: ComponentRelease, expected: InstalledInventory, error: ReleaseError
     ) throws {
         let actual: InstalledInventory
@@ -249,9 +278,10 @@ public actor ReleaseInstaller {
         guard actual == expected else { throw error }
     }
 
-    private func installedInventory(
+    static func installedInventory(
         _ directory: URL, release: ComponentRelease, manifestSHA256: String
     ) throws -> InstalledInventory {
+        let fm = FileManager.default
         var entries: [String: InstalledInventory.Entry] = [:]
         func record(_ path: URL, relative: String) throws {
             try Task.checkCancellation()

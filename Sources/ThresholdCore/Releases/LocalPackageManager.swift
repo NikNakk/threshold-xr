@@ -24,7 +24,12 @@ public actor LocalPackageManager {
         public var stacks: [Stack]
         public var selected: String?
         public var recipePackages: [String]
-        enum CodingKeys: String, CodingKey { case state, stacks, selected; case recipePackages = "recipe_packages" }
+        public var hasPreparedRoute: Bool?
+        enum CodingKeys: String, CodingKey {
+            case state, stacks, selected
+            case recipePackages = "recipe_packages"
+            case hasPreparedRoute = "has_prepared_route"
+        }
     }
     public struct PrunePlan: Decodable, Sendable {
         public struct Package: Decodable, Sendable {
@@ -112,6 +117,7 @@ public actor LocalPackageManager {
     public func useRelease(_ installed: InstalledComponentRelease) async throws {
         _ = try await command(["use-release", installed.directory.path, "--manifest-sha256", installed.manifestSHA256])
     }
+    public func clearPreparedRoute() async throws { _ = try await command(["clear-route"]) }
     public func clear() async throws { _ = try await command(["clear"]) }
     public func pin(_ id: String, name: String) async throws { _ = try await command(["pin", id, name]) }
     public func unpin(_ name: String) async throws { _ = try await command(["unpin", name]) }

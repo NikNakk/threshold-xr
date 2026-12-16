@@ -3,7 +3,7 @@ import XCTest
 @testable import ThresholdCore
 
 final class PreparedWindowsXRProfileTests: XCTestCase {
-    private func fixture(_ temporary: TemporaryDirectory, native: Bool = false) throws -> [String: Any] {
+    static func fixture(_ temporary: TemporaryDirectory, native: Bool = false) throws -> [String: Any] {
         let base = temporary.url
         let environment = [
             "MWXR_IN_PROCESS_WINE": base.appending(path: "wine").path,
@@ -45,7 +45,7 @@ final class PreparedWindowsXRProfileTests: XCTestCase {
 
     func testPublicProfileNeedsNoNativeSteamAndPreservesDocument() throws {
         let temporary = try TemporaryDirectory()
-        let bytes = try JSONSerialization.data(withJSONObject: fixture(temporary))
+        let bytes = try JSONSerialization.data(withJSONObject: Self.fixture(temporary))
         let profile = try PreparedWindowsXRProfile(data: bytes)
         XCTAssertEqual(profile.integration, .windowsSteam)
         let destination = temporary.url.appending(path: "selected.json")
@@ -56,13 +56,13 @@ final class PreparedWindowsXRProfileTests: XCTestCase {
 
     func testLegacyProfileRemainsPrivateNativeSteam() throws {
         let temporary = try TemporaryDirectory()
-        let bytes = try JSONSerialization.data(withJSONObject: fixture(temporary, native: true))
+        let bytes = try JSONSerialization.data(withJSONObject: Self.fixture(temporary, native: true))
         XCTAssertEqual(try PreparedWindowsXRProfile(data: bytes).integration, .nativeSteam)
     }
 
     func testMixedProfileAndTamperedHelperAreRejected() throws {
         let temporary = try TemporaryDirectory()
-        var document = try fixture(temporary)
+        var document = try Self.fixture(temporary)
         document["steam_play"] = [:]
         XCTAssertThrowsError(try PreparedWindowsXRProfile(data: JSONSerialization.data(withJSONObject: document)))
         document.removeValue(forKey: "steam_play")

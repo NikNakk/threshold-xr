@@ -486,9 +486,43 @@ def stack_at(root, identity):
     return read_json(Path(root) / 'stacks' / (identity + '.json'))
 
 
+def effective_local_build(value, profile):
+    """Validate the immutable base, then apply the selected live build paths."""
+    base = value['local_build_base']
+    if value.get('resolved_profile'):
+        if profile and profile != value['resolved_profile']:
+            raise ValueError('Resolved stack belongs to another application')
+        resolved = export_stack(Path(base['package_store']), value['packages'],
+                                tag=base['monado_build_tag'])
+    else:
+        resolved = effective_stack(base, profile)
+
+    def apply_paths(old, selected, target):
+        for key, path in selected.items():
+            if old.get(key) != path:
+                target[key] = path
+
+    original, selected, native = base['native'], value['native'], resolved['native']
+    apply_paths(original['components'], selected['components'], native['components'])
+    for guest, components in selected.get('guest_components', {}).items():
+        apply_paths(original.get('guest_components', {}).get(guest, {}), components,
+                    native.setdefault('guest_components', {}).setdefault(guest, {}))
+    if selected['runtime_json'] != original['runtime_json']:
+        native['runtime_json'] = selected['runtime_json']
+    result = {**value, 'native': native, 'packages': resolved['packages'],
+              'provenance': resolved['provenance']}
+    if 'app_package_overrides' in resolved:
+        result['app_package_overrides'] = resolved['app_package_overrides']
+    if profile:
+        result['resolved_profile'] = profile
+    return result
+
+
 def effective_stack(value, profile=None):
     if not value or not value.get('package_store'):
         return value
+    if value.get('local_build_overrides'):
+        return effective_local_build(value, profile)
     root = Path(value['package_store'])
     check_store(root)
     resolved = value.get('resolved_profile')
@@ -532,7 +566,16 @@ def installed_service():
     return {'tag': embedded_tag(executable), 'sha256': digest_file(executable)}
 
 
-def activate(root, identity, selection=None):
+def selection_without_service_overrides(selection):
+    if not Path(selection).exists():
+        return {}
+    value = read_json(selection)
+    if {'monado', 'kosmickrisp'} & value.get('local_build_overrides', {}).keys():
+        raise ValueError('Restore the local Monado or KosmicKrisp build in Threshold XR before changing client dependencies.')
+    return value
+
+
+def activate(root, identity, selection=None, *, prepared=None):
     selection = selection or DEFAULT_SELECTION
     with store_lock(root, exclusive=True):
         value = effective_stack(stack_at(root, identity))
@@ -545,14 +588,10 @@ def activate(root, identity, selection=None):
         expected = value.get('monado_service_snapshot')
         if service['tag'] != value['monado_build_tag'] or (expected and service['sha256'] not in (expected['sha256'], expected['source_sha256'])):
             raise ValueError('Activate a matching Monado service before selecting this stack; the service was not changed.')
-        if Path(selection).exists():
-            previous = read_json(selection)
-            routes = {k: previous[k] for k in ('windows_xr', 'steam_play') if k in previous}
-            if routes:
-                if previous['monado_build_tag'] != value['monado_build_tag']:
-                    raise ValueError('Clear the incompatible Windows selection before switching Monado versions')
-                value.update(routes)
-                value['native_stack_id'] = value['id']
+        previous = selection_without_service_overrides(selection)
+        route_source = previous if prepared is None else prepared
+        if any(key in route_source for key in ROUTE_KEYS):
+            value = with_prepared_route(value, route_source)
         atomic_json(selection, value)
         return value
 
@@ -730,13 +769,66 @@ def adopt_release(root, selection):
         return read_json(target)
 
 
+ROUTE_KEYS = ('windows_xr', 'steam_play')
+
+
 def validate_prepared_routes(value):
-    routes = [value[k] for k in ('windows_xr', 'steam_play') if value.get(k)]
-    if len(routes) != 1 or not routes[0].get('file_hashes'):
+    keys = [key for key in ROUTE_KEYS if key in value]
+    if len(keys) != 1 or not isinstance(value[keys[0]], dict):
         raise ValueError('Prepared selection needs one integration and its file inventory')
-    for path, sha in routes[0]['file_hashes'].items():
+    key = keys[0]
+    route = value[key]
+    expected = 'windows-steam' if key == 'windows_xr' else 'native-steam'
+    if route.get('integration', expected) != expected:
+        raise ValueError('Prepared selection has the wrong integration mode')
+    hashes = route.get('file_hashes')
+    if not isinstance(hashes, dict) or not hashes:
+        raise ValueError('Prepared selection needs one integration and its file inventory')
+    for path, sha in hashes.items():
         if not Path(path).is_absolute() or digest_file(path) != sha:
             raise ValueError('Prepared selection has changed files')
+    return key
+
+
+def with_prepared_route(native, prepared):
+    """Apply only a verified route to the authoritative native document."""
+    if not native.get('monado_build_tag') or native['monado_build_tag'] != prepared.get('monado_build_tag'):
+        raise ValueError('Prepared Windows and native selections need the same Monado service version')
+    key = validate_prepared_routes(prepared)
+    combined = {name: item for name, item in native.items() if name not in ROUTE_KEYS}
+    combined[key] = prepared[key]
+    combined['native_stack_id'] = native.get('native_stack_id', native['id'])
+    if native.get('local_build_base'):
+        # Removing a temporary host override must not resurrect a superseded route.
+        base = {name: item for name, item in native['local_build_base'].items() if name not in ROUTE_KEYS}
+        base[key] = prepared[key]
+        base['native_stack_id'] = combined['native_stack_id']
+        combined['local_build_base'] = base
+    return combined
+
+
+def clear_prepared_route(root, selection):
+    """Detach a Steam profile without changing native pins, overrides or services."""
+    with store_lock(root, exclusive=True):
+        if not selection.exists():
+            return False
+        value = read_json(selection)
+        changed = False
+        for layer in (value, value.get('local_build_base', {})):
+            if not any(key in layer for key in ROUTE_KEYS):
+                continue
+            changed = True
+            for key in ROUTE_KEYS:
+                layer.pop(key, None)
+            # Older combined selections used the Windows profile ID at the top.
+            if 'native_stack_id' in layer:
+                layer['id'] = layer.pop('native_stack_id')
+        if changed:
+            if value.get('native'):
+                atomic_json(selection, value)
+            else:
+                selection.unlink()
+        return changed
 
 
 def select_document(root, source, selection=None):
@@ -745,38 +837,24 @@ def select_document(root, source, selection=None):
     value = read_json(source)
     if value.get('schema') != 'threshold-xr/launch-stack-1' or not value.get('id'):
         raise ValueError('Unsupported launch stack')
-    routes = {k: value[k] for k in ('windows_xr', 'steam_play') if value.get(k)}
+    routes = any(key in value for key in ROUTE_KEYS)
     if value.get('package_store'):
-        if routes:
-            validate_prepared_routes(value)
-        selected_root = Path(value['package_store'])
-        selected = activate(selected_root, value.get('native_stack_id', value['id']), selection)
-        if routes:
-            selected.pop('windows_xr', None)
-            selected.pop('steam_play', None)
-            selected.update(routes)
-            selected['native_stack_id'] = selected['id']
-            with store_lock(selected_root, exclusive=True):
-                atomic_json(selection, selected)
-        return selected
+        # Validate the requested route against the resolved stack under the
+        # mutation lock and publish the combined selection in one atomic write.
+        return activate(Path(value['package_store']), value.get('native_stack_id', value['id']),
+                        selection, prepared=value if routes else None)
     if value.get('native') and not routes:
+        selection_without_service_overrides(selection)
         promoted = adopt_release(root, source)
         return activate(root, promoted['id'], selection)
-    if not (value.get('windows_xr') or value.get('steam_play')):
+    if not routes:
         raise ValueError('No supported launch integration')
-    validate_prepared_routes(value)
-    # Preserve native defaults when selecting a prepared Windows route.
     with store_lock(root, exclusive=True):
-        if Path(selection).exists():
-            previous = read_json(selection)
-            if previous.get('package_store'):
-                if value['monado_build_tag'] != previous['monado_build_tag']:
-                    raise ValueError('Prepared Windows and native selections need the same Monado service version')
-                base = effective_stack(previous)
-                for key in ('native', 'packages', 'package_store', 'provenance', 'monado_service_snapshot', 'created'):
-                    if key in base:
-                        value[key] = base[key]
-                value['native_stack_id'] = previous.get('native_stack_id', previous['id'])
+        previous = selection_without_service_overrides(selection)
+        if previous.get('native'):
+            value = with_prepared_route(effective_stack(previous), value)
+        else:
+            validate_prepared_routes(value)
         atomic_json(selection, value)
     return value
 
@@ -795,7 +873,7 @@ def use_component_release(root, directory, manifest_sha256):
     component = release['component']
     if release.get('schema') != 'threshold-xr/release-1' or component not in ('monado', 'kosmickrisp', 'xrizer', 'threshold-runtime'):
         raise ValueError('This component does not provide native application packages')
-    current = read_json(DEFAULT_SELECTION)
+    current = selection_without_service_overrides(DEFAULT_SELECTION)
     if not current.get('package_store') or Path(current['package_store']).resolve() != Path(root).resolve():
         raise ValueError('Select a complete native stack before applying a component update')
     arm = directory / 'macos-arm64'

@@ -52,6 +52,7 @@ def main(argv=None):
     release.add_argument('directory', type=Path)
     release.add_argument('--manifest-sha256', required=True)
     sub.add_parser('install-tools', help='Install the standalone package CLI alongside app support data')
+    sub.add_parser('clear-route', help='Detach only the prepared Steam profile from the current stack')
     sub.add_parser('clear', help='Clear selection; installed packages and pins remain')
     sub.add_parser('list')
     args = parser.parse_args(argv)
@@ -97,9 +98,12 @@ def main(argv=None):
                     value['retention'] = prune(Path(value['package_store']), apply=True, selection=args.selection)
                 except ValueError as error:
                     value['retention_deferred'] = str(error)
+        elif args.action == 'clear-route':
+            value = {'cleared': package_store.clear_prepared_route(root, selection)}
         elif args.action == 'clear':
-            from package_store import store_lock
+            from package_store import selection_without_service_overrides, store_lock
             with store_lock(root, exclusive=True):
+                selection_without_service_overrides(selection)
                 selection.unlink(missing_ok=True)
                 value = {'cleared': True}
         elif args.action == 'snapshot':
@@ -134,6 +138,8 @@ def main(argv=None):
                 value['recipe_packages'] = [p['name'] for p in read_json(root / 'recipe.json')['packages']]
             if selection.exists():
                 selected = read_json(selection)
+                value['has_prepared_route'] = any(key in layer for layer in
+                    (selected, selected.get('local_build_base', {})) for key in package_store.ROUTE_KEYS)
                 if selected.get('package_store') and Path(selected['package_store']).resolve() == root:
                     value['selected'] = selected.get('native_stack_id', selected.get('id'))
             for path in sorted((root / 'stacks').glob('*.json')):

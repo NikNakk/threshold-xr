@@ -47,6 +47,7 @@ enum ServiceAction: String, Sendable {
     case rollBackStack = "Restoring Stack"
     case installStack = "Installing Stack"
     case installWindowsPlugin = "Installing Windows Plugin"
+    case applyLocalBuilds = "Applying Local Builds"
     case applyMonadoPreset = "Applying Preset"
 }
 
@@ -85,10 +86,12 @@ final class AppModel {
     var installedReleaseStacks: [InstalledReleaseStack] = []
     var isInstallingRelease = false
     var stackActivationStatus: StackActivation.Status?
+    private(set) var localBuildOverrides: LocalBuildOverrides?
+    private var stackRevision = 0
     var stackActivationError: UserFacingError?
     var systemRuntimeError: UserFacingError?
     private(set) var isRegisteringSystemRuntime = false
-    var isSwitchingStack: Bool { [.activateStack, .rollBackStack, .installStack, .installWindowsPlugin].contains(busyAction) }
+    var isSwitchingStack: Bool { [.activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyLocalBuilds].contains(busyAction) }
 
     // MARK: Setup assistant (design §5.9)
 
@@ -167,11 +170,6 @@ final class AppModel {
     func refreshSetup() async {
         refreshStackActivation()
         await refreshStatus()
-        if let runtime = monado?.registration.sessionOverride, !runtime.isEmpty,
-           ProcessInfo.processInfo.environment["XR_RUNTIME_JSON"] != runtime {
-            setenv("XR_RUNTIME_JSON", runtime, 1)
-            await refreshStatus()
-        }
         installedReleaseStacks = await releaseInstaller.installedStacks()
         if wantsWindowsGames { await refreshWindowsRequirements() }
         else {
@@ -210,8 +208,6 @@ final class AppModel {
             var message = "\(outcome.downloaded ? "Installed and activated" : "Activated") \(published.id) (Monado \(outcome.receipt.buildTag))."
             if outcome.windowsPluginUpdated {
                 message += " Updated the Windows Steam plugin; restart Steam to load it."
-            } else if outcome.windowsPluginNeedsRebuild {
-                message += " Update the Windows plugin: the installed one was built for the previous stack."
             }
             return message
         }
@@ -224,10 +220,10 @@ final class AppModel {
         guard busyAction == nil else { return }
         let installed = await releaseInstaller.installedStacks().sorted { $0.id > $1.id }
         let activeID = stackActivationStatus?.active?.stackID
-        guard let targetStack = installed.first(where: { $0.id == activeID }) ?? installed.first else {
+        guard let targetStack = installed.first(where: { $0.id == activeID }) else {
             stackActivationError = UserFacingError(
-                "No release stack installed",
-                message: "Install a recommended stack first, or use Customize to build from external folders."
+                "No active release stack",
+                message: "Activate a release stack first, or use Customize to build from external folders."
             )
             return
         }
@@ -276,18 +272,83 @@ final class AppModel {
     }
 
     func refreshStackActivation() {
-        do { stackActivationStatus = try StackActivation(context: context).status() }
+        let activation = StackActivation(context: context)
+        do { stackActivationStatus = try activation.status() }
         catch { stackActivationError = UserFacingError("Could not read the stack receipt", error) }
+        windowsPluginInstalled = NotProtonPluginInstaller(context: context).isPluginInstalled
+        localBuildOverrides = try? activation.localBuildOverrides()
     }
 
     func activateStack(localID: String?, release: InstalledReleaseStack?, composition: URL?) async {
+        let context = context
+        let installer = releaseInstaller
+        let autoWindows = wantsWindowsGames
+        let uevr = savedUEVRFolder
         await switchStack(.activateStack) { activation in
             let receipt: StackActivation.Receipt
             if let localID { receipt = try await activation.activate(localStackID: localID, composition: composition) }
-            else if let release { receipt = try await activation.activate(release: release, composition: composition) }
+            else if let release, let composition {
+                receipt = try await activation.activate(release: release, composition: composition)
+            } else if let release {
+                receipt = try await CuratedStackSetup(context: context, installer: installer, activation: activation)
+                    .activateInstalled(release, autoComposeWindowsPlugin: autoWindows, uevr: uevr)
+            }
             else { throw ReleaseError.invalid("Choose an installed stack.") }
             return receipt.composition == nil ? "Activated Monado \(receipt.buildTag). The Windows plugin was not changed."
-                : "Activated Monado \(receipt.buildTag) and its NotProton plugin."
+                : "Activated Monado \(receipt.buildTag) and its NotProton plugin. Restart Steam to load it."
+        }
+    }
+
+    func tryComponent(base: InstalledReleaseStack, component: String, tag: String,
+                      knownPin: ReleaseStack.Pin?, updatePlugin: Bool) async -> String? {
+        let context = context, installer = releaseInstaller, uevr = savedUEVRFolder
+        let result = await switchStack(.installStack) { activation in
+            let pin: ReleaseStack.Pin
+            if let knownPin {
+                pin = knownPin
+            } else {
+                let check = await GitHubBuildCatalogue().check(component: component, tag: tag)
+                guard let build = check.build else {
+                    throw ReleaseError.invalid(check.error ?? "No complete release for \(tag).")
+                }
+                pin = build.pin
+            }
+            let receipt = try await CuratedStackSetup(context: context, installer: installer, activation: activation)
+                .activateTrial(base: base, replacing: pin, updatePlugin: updatePlugin, uevr: uevr)
+            return "Testing \(pin.component) \(pin.tag) on \(base.id)." +
+                (receipt.composition == nil ? "" : " Restart Steam to load the updated NotProton plugin.")
+        }
+        await refreshReleaseStacks()
+        return result
+    }
+
+    var componentLog = ""
+
+    private func startComponentLog(_ message: String) -> @Sendable (String) -> Void {
+        componentLog = message + "\n"
+        return { [weak self] chunk in
+            Task { @MainActor in
+                guard let self else { return }
+                self.componentLog = String((self.componentLog + chunk).suffix(32_768))
+            }
+        }
+    }
+
+    func restoreXrizer() async -> String? {
+        await switchStack(.applyLocalBuilds) { activation in
+            try await activation.restoreXrizer()
+            return "Restored the previous xrizer choices. Restart affected apps and Steam."
+        }
+    }
+
+    func applyLocalBuildOverrides(_ paths: [LocalBuildOverrides.Component: URL],
+                                  windows: [NotProtonComponentStore.Role: URL]?) async -> String? {
+        let output = startComponentLog("Checking local build paths…")
+        let uevr = savedUEVRFolder
+        return await switchStack(.applyLocalBuilds) { activation in
+            try await activation.applyLocalBuildOverrides(paths, windows: windows, uevr: uevr, log: output)
+            return windows == nil ? "Native choices applied. Relaunch affected apps." :
+                "Choices applied. Restart Steam to load the updated NotProton plugin."
         }
     }
 
@@ -303,6 +364,7 @@ final class AppModel {
                              operation: @escaping @Sendable (StackActivation) async throws -> String) async -> String? {
         guard busyAction == nil, !isManagingPackages, !isInstallingRelease, buildCatalogue.installing == nil else { return nil }
         busyAction = action
+        stackRevision += 1
         defer { busyAction = nil }
         let activation = StackActivation(context: context)
         var outcome: String?
@@ -317,54 +379,29 @@ final class AppModel {
             case .installStack: "Could not install the stack"
             case .installWindowsPlugin: "Could not install the Windows plugin"
             case .activateStack: "Could not activate stack"
+            case .applyLocalBuilds: "Could not apply local builds"
             default: "Could not restore stack"
             }
             stackActivationError = UserFacingError(title, error)
         }
+        stackRevision += 1
         refreshStackActivation()
-        await refreshStatus()
-        if let runtime = monado?.registration.sessionOverride, !runtime.isEmpty,
-           ProcessInfo.processInfo.environment["XR_RUNTIME_JSON"] != runtime {
-            setenv("XR_RUNTIME_JSON", runtime, 1)
-            await refreshStatus()
-        }
+        await refreshStatus(duringStackSwitch: true)
         await refreshLocalPackages()
         await discoverComponents()
         return outcome
     }
 
-    /// An installed stack the user is offered to activate: its Monado service differs from
-    /// the running one, so selecting its shared dependencies alone would be refused.
+    /// Switching the service or Windows integration requires confirmation.
     var stackToActivate: InstalledReleaseStack?
 
-    func selectLaunchStack(_ installed: InstalledReleaseStack) async {
-        do {
-            let root = ReleaseInstaller.defaultRoot(home: context.homeDirectory)
-            var selection = try await Task.detached {
-                try LaunchStack.resolve(installed, root: root)
-            }.value
-            let running = NotProtonComponentStore(context: context).activeMonadoTag
-            guard selection.monadoBuildTag == running else {
-                stackToActivate = installed
-                return
-            }
-            let runner = FrameworkCatalog.runner(context: context)
-            if selection.frameworkRunner == nil, FileProbe.isExecutableFile(runner) { selection.frameworkRunner = runner.path }
-            if selection.native.guestComponents["android"]?["host"] != nil {
-                try ApplicationEditing.ensureUserProfileDirectory(context: context)
-            }
-            let temporary = FileManager.default.temporaryDirectory.appending(path: "threshold-selection-\(UUID().uuidString).json")
-            defer { try? FileManager.default.removeItem(at: temporary) }
-            try selection.write(to: temporary)
-            try await packageManager.select(temporary)
-            await refreshLocalPackages()
-            await discoverComponents()
-            record(.info, "Selected shared dependencies from \(installed.id).")
-        } catch { self.error = UserFacingError("Could not select launch stack", error) }
-    }
-
-    func selectWindowsXRProfile(_ source: URL) async {
-        do {
+    func setPreparedWindowsProfile(_ source: URL?) async throws {
+        guard !isManagingPackages, !isSwitchingStack else {
+            throw ReleaseError.invalid("Wait for the current package or stack change to finish.")
+        }
+        isManagingPackages = true
+        defer { isManagingPackages = false }
+        if let source {
             let profile = try await Task.detached {
                 try PreparedWindowsXRProfile(data: Data(contentsOf: source))
             }.value
@@ -372,10 +409,13 @@ final class AppModel {
             defer { try? FileManager.default.removeItem(at: temporary) }
             try profile.write(to: temporary)
             try await packageManager.select(temporary)
-            await refreshLocalPackages()
-            await discoverComponents()
             record(.info, "Selected \(profile.integration.displayName) profile \(profile.id). Existing runtimes and prefixes were not changed.")
-        } catch { self.error = UserFacingError("Could not select Windows XR profile", error) }
+        } else {
+            try await packageManager.clearPreparedRoute()
+            record(.info, "Cleared the prepared Windows XR profile.")
+        }
+        await refreshLocalPackages()
+        await discoverComponents()
     }
 
     func clearLaunchStack() async {
@@ -389,6 +429,7 @@ final class AppModel {
     func refreshLocalPackages() async {
         do { localPackages = try await packageManager.list() }
         catch { record(.warning, "Could not read local packages: \(error.localizedDescription)") }
+        localBuildOverrides = try? StackActivation(context: context).localBuildOverrides()
     }
 
     func managePackages(_ message: String,
@@ -431,6 +472,7 @@ final class AppModel {
 
     var monadoSettings: [MonadoSettingValue] = []
     var monadoSettingsError: String?
+    var monadoSettingDrafts: [String: DraftChange] = [:]
     var lastBackup: URL?
     /// Threshold Home's catalog and threshold-runtime's applications, shared with Threshold Home.
     var applications = ApplicationCatalog()
@@ -458,7 +500,7 @@ final class AppModel {
         wantsWindowsGames = preferences.wantsWindowsGames
         followExperimentalStacks = preferences.followExperimentalStacks
         self.launches = LaunchCoordinator(
-            launcher: DirectLauncher(),
+            launcher: DirectLauncher(inheritsRuntimeEnvironment: false),
             crashFinder: CrashReportFinder(home: context.homeDirectory),
             logDirectory: LaunchLog.defaultDirectory(home: context.homeDirectory)
         )
@@ -516,9 +558,12 @@ final class AppModel {
 
     // MARK: Status
 
-    func refreshStatus(explicitQuery: Bool = false) async {
+    func refreshStatus(explicitQuery: Bool = false, duringStackSwitch: Bool = false) async {
+        guard duringStackSwitch || !isSwitchingStack else { return }
+        let revision = stackRevision
         let trackAudio = headsetAudioState.automaticRouting && preferences.automaticRuntimeQueries
-        let status = await controller.refresh(explicitQuery: explicitQuery, trackImmersiveSessions: trackAudio)
+        var status = await controller.refresh(explicitQuery: explicitQuery, trackImmersiveSessions: trackAudio)
+        guard revision == stackRevision else { return }
         headsetAudio.observeSession(active: trackAudio ? status.immersiveAudioSessionActive : false)
         noteTransitions(to: status)
         if !status.isServiceRunning { offerForceStop = false }
@@ -526,7 +571,9 @@ final class AppModel {
         do {
             if try SystemRuntimeRegistration.sync(status.installation.runtimeManifest, context: context) {
                 record(.info, "Applications outside Threshold XR now use the same Monado.")
-                monado = await controller.refresh(explicitQuery: false, trackImmersiveSessions: trackAudio)
+                status = await controller.refresh(explicitQuery: false, trackImmersiveSessions: trackAudio)
+                guard revision == stackRevision else { return }
+                monado = status
             }
         } catch {
             record(.warning, "Could not update the system OpenXR runtime: \(error.localizedDescription)")
@@ -579,13 +626,17 @@ final class AppModel {
         let context = self.context
         let installation = monado?.installation
         // Discovery reads and scans files; keep it off the main thread.
-        components = await Task.detached(priority: .userInitiated) {
+        let revision = stackRevision
+        let detected = await Task.detached(priority: .userInitiated) {
             ComponentDiscovery(context: context).discoverAll(monado: installation)
         }.value
         // threshold-run --list reads profiles and checks component files; off the main thread.
-        applications = await Task.detached(priority: .userInitiated) {
+        let catalog = await Task.detached(priority: .userInitiated) {
             ApplicationCatalog.load(context: context)
         }.value
+        guard revision == stackRevision else { return }
+        components = detected
+        applications = catalog
     }
 
     private func noteTransitions(to status: MonadoStatus) {
@@ -612,7 +663,7 @@ final class AppModel {
     // MARK: Service control
 
     func perform(_ action: ServiceAction) {
-        guard busyAction == nil, ![.activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyMonadoPreset].contains(action) else { return }
+        guard busyAction == nil, ![.activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyLocalBuilds, .applyMonadoPreset].contains(action) else { return }
         busyAction = action
         Task {
             defer { busyAction = nil }
@@ -624,7 +675,7 @@ final class AppModel {
                 case .restart: try await controller.restart()
                 case .load: try await controller.load()
                 case .reload: try await controller.reload()
-                case .query, .activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyMonadoPreset: break
+                case .query, .activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyLocalBuilds, .applyMonadoPreset: break
                 }
                 if action == .stop || action == .forceStop { offerForceStop = false }
                 if action != .query { record(.info, "\(action.rawValue) Monado succeeded.") }
@@ -673,6 +724,24 @@ final class AppModel {
         }
     }
 
+    var monadoDraftValidationProblem: String? {
+        for (id, change) in monadoSettingDrafts {
+            guard case let .set(value) = change, let descriptor = SettingsCatalog.descriptor(id: id) else { continue }
+            if let problem = descriptor.validate(value) { return problem }
+        }
+        return nil
+    }
+
+    func saveMonadoSettingDrafts(autoReload: Bool) async -> Bool {
+        let changes = monadoSettingDrafts.mapValues { change -> SettingValue? in
+            if case let .set(value) = change { return value }
+            return nil
+        }
+        guard await saveMonadoSettings(changes, reload: autoReload) else { return false }
+        monadoSettingDrafts.removeAll()
+        return true
+    }
+
     /// Writes staged Monado setting changes to the LaunchAgent (with a backup), and optionally reloads.
     func saveMonadoSettings(_ changes: [String: SettingValue?], reload: Bool = false) async -> Bool {
         guard let store = monadoSettingsStore, !changes.isEmpty, !isSwitchingStack else { return false }
@@ -708,11 +777,17 @@ final class AppModel {
 
     func launch(_ target: LaunchTarget) {
         Task {
+            let revision = stackRevision
+            guard !isSwitchingStack else { return }
             // Use fresh status for the preflight and the connection baseline.
             await refreshStatus()
+            guard !isSwitchingStack, revision == stackRevision else { return }
+            let current = applications.targets.first { $0.id == target.id } ?? target
             do {
-                try await launches.launch(target, monado: monado)
-                record(.info, "Launched \(target.title) directly (\(target.url.path)).")
+                let resolved = try await current.resolvedForLaunch(context: context)
+                guard !isSwitchingStack, revision == stackRevision else { return }
+                try await launches.launch(resolved, monado: monado)
+                record(.info, "Launched \(resolved.title) directly (\(resolved.url.path)).")
             } catch {
                 record(.error, "Launching \(target.title) failed: \(error.localizedDescription)")
                 self.error = UserFacingError("Could not launch \(target.title)", error)

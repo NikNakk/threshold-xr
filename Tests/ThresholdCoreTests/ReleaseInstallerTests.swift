@@ -117,7 +117,7 @@ final class ReleaseInstallerTests: XCTestCase {
         try FileManager.default.removeItem(at: inventory)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: library.path)
         do {
-            try await installer.install(stack.releases[0])
+            try await installer.restoreMissingInventories(for: stack)
             XCTFail("Recorded an inventory for a modified legacy installation")
         } catch {
             XCTAssertTrue(error.localizedDescription.contains("modified or missing installed files"))
@@ -125,8 +125,12 @@ final class ReleaseInstallerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: inventory.path))
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: library.path)
-        try await installer.install(stack)
+        try await installer.restoreMissingInventories(for: stack)
         XCTAssertTrue(FileManager.default.fileExists(atPath: inventory.path))
+        let offline = ReleaseInstaller(root: temporary.url, downloader: FixtureDownloader(assets: [:]))
+        try await offline.restoreMissingInventories(for: stack)
+        let receipts = await offline.installedStacks()
+        XCTAssertTrue(receipts.isEmpty)
     }
 
     func testManifestTamperingDoesNotInstall() async throws {

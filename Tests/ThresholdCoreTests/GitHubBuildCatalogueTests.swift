@@ -35,11 +35,27 @@ final class GitHubBuildCatalogueTests: XCTestCase {
         "https://github.com/NikNakk/Klepton/releases/download/threshold-\(version)/threshold-release.json"
     }
 
+    func testExactTagRequiresMatchingPublishedMetadata() async throws {
+        let (_, data, metadata) = try fixture()
+        let endpoint = "https://api.github.com/repos/NikNakk/Klepton/releases/tags/"
+        let listing = try JSONSerialization.data(withJSONObject: metadata)
+        let catalogue = GitHubBuildCatalogue(downloader: CatalogueDownloader(responses: [
+            endpoint + "threshold-v1": listing, endpoint + "threshold-v2": listing, url("v1"): data
+        ]))
+        let match = await catalogue.check(component: "klepton", tag: "threshold-v1")
+        XCTAssertEqual(match.build?.pin.manifestSHA256, ReleaseRepository.digest(data))
+        let wrong = await catalogue.check(component: "klepton", tag: "threshold-v2")
+        XCTAssertNil(wrong.build)
+        let invalid = await catalogue.check(component: "klepton", tag: "threshold-../bad")
+        XCTAssertNil(invalid.build)
+    }
+
     func testDiscoversPrereleaseAndSkipsDraft() async throws {
         let (_, data, metadata) = try fixture()
         var draft = metadata; draft["draft"] = true; draft["published_at"] = "2026-11-18T10:00:00Z"
         let result = await (try catalogue([draft, metadata], manifests: [url("v1"): data])).check(component: "klepton")
         XCTAssertEqual(result.build?.release.version, "v1")
+        XCTAssertEqual(result.recentTags, ["threshold-v1"])
         XCTAssertNil(result.error)
         XCTAssertEqual(result.build?.pin.manifestSHA256, ReleaseRepository.digest(data))
     }
