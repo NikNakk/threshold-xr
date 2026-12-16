@@ -13,6 +13,9 @@ enum ThresholdXRService {
             if action == "dev" {
                 exit(try await DeveloperCommands.run(args))
             }
+            if action == "notproton" {
+                exit(try await notProton(args))
+            }
             if action == "status" && args.isEmpty {
                 print(try service.current().title)
                 return
@@ -54,9 +57,30 @@ enum ThresholdXRService {
         }
     }
 
+    /// Local Build Overrides → Windows · NotProton, without the app.
+    private static func notProton(_ args: [String]) async throws -> Int32 {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let command: NotProtonOverrideCommand
+        do {
+            command = try NotProtonOverrideCommand.parse(args, directory: cwd, home: home)
+        } catch let error as NotProtonOverrideCommand.UsageError where error.message == NotProtonOverrideCommand.usage {
+            print(error.message)
+            return args.contains("--help") || args.contains("-h") ? 0 : 2
+        }
+        let context = command.options.home.map {
+            DiscoveryContext(homeDirectory: $0, userID: getuid(), environment: ProcessInfo.processInfo.environment)
+        } ?? .current()
+        return try await command.run(context: context, output: { text in
+            FileHandle.standardOutput.write(Data(text.utf8))
+        }, log: { text in
+            FileHandle.standardError.write(Data(text.utf8))
+        })
+    }
+
     private struct Usage: LocalizedError {
         var errorDescription: String? {
-            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH] | dev --help"
+            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH] | notproton --help | dev --help"
         }
     }
 }

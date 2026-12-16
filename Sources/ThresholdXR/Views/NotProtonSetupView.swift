@@ -87,7 +87,7 @@ struct NotProtonSetupView: View {
 
             GroupBox("3. Enable VR for a Game in Steam") {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("1. Restart Steam after installing or updating the plugin.")
+                    Text("1. Restart Steam after installing the plugin for the first time. Updates need no restart; the next Windows game launch uses them.")
                     Text("2. Right-click a game → Properties → Compatibility, and select your NotProton tool.")
                     Text("3. Under Developer, turn on OpenXR (Threshold XR). Monado starts automatically when you press Play.")
                 }

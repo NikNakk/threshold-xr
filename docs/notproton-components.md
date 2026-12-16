@@ -13,7 +13,8 @@ complete folder for changes spanning multiple binaries or to add a missing compo
 Use bridge, DXMT and rebuilt Wine inputs compiled for your current CrossOver build.
 The plugin keeps the configured tools and optional features subject to the new components’
 compatibility. **Reapply Windows Builds** refreshes the plugin snapshots after a rebuild.
-Restart Steam after applying or restoring plugin changes.
+NotProton reads the updated plugin at the next game launch, so Steam does not need a restart
+after applying or restoring overrides.
 
 ### Compose a plugin
 

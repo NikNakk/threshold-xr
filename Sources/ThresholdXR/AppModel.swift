@@ -187,13 +187,7 @@ final class AppModel {
     }
 
     /// Any UEVR release folder previously saved by the composer, if still valid.
-    var savedUEVRFolder: URL? {
-        struct Choices: Decodable { var uevr: String? }
-        guard let data = UserDefaults.standard.data(forKey: "NotProtonComposerChoices"),
-              let path = (try? JSONDecoder().decode(Choices.self, from: data))?.uevr else { return nil }
-        let url = URL(fileURLWithPath: path)
-        return FileProbe.exists(url.appending(path: "UEVRBackend.dll")) ? url : nil
-    }
+    var savedUEVRFolder: URL? { NotProtonOverrideCommand.savedUEVRFolder(.standard) }
 
     /// Downloads, verifies and activates a published stack in one operation.
     /// Automatically updates the Windows Steam plugin alongside Monado when NotProton is configured.
@@ -207,7 +201,7 @@ final class AppModel {
                 .installAndActivate(published, autoComposeWindowsPlugin: autoWindows, uevr: uevr)
             var message = "\(outcome.downloaded ? "Installed and activated" : "Activated") \(published.id) (Monado \(outcome.receipt.buildTag))."
             if outcome.windowsPluginUpdated {
-                message += " Updated the Windows Steam plugin; restart Steam to load it."
+                message += " Updated the Windows Steam plugin; the next Windows game launch uses it."
             }
             return message
         }
@@ -295,7 +289,7 @@ final class AppModel {
             }
             else { throw ReleaseError.invalid("Choose an installed stack.") }
             return receipt.composition == nil ? "Activated Monado \(receipt.buildTag). The Windows plugin was not changed."
-                : "Activated Monado \(receipt.buildTag) and its NotProton plugin. Restart Steam to load it."
+                : "Activated Monado \(receipt.buildTag) and its NotProton plugin."
         }
     }
 
@@ -316,7 +310,7 @@ final class AppModel {
             let receipt = try await CuratedStackSetup(context: context, installer: installer, activation: activation)
                 .activateTrial(base: base, replacing: pin, updatePlugin: updatePlugin, uevr: uevr)
             return "Testing \(pin.component) \(pin.tag) on \(base.id)." +
-                (receipt.composition == nil ? "" : " Restart Steam to load the updated NotProton plugin.")
+                (receipt.composition == nil ? "" : " Updated the NotProton plugin.")
         }
         await refreshReleaseStacks()
         return result
@@ -348,7 +342,7 @@ final class AppModel {
         return await switchStack(.applyLocalBuilds) { activation in
             try await activation.applyLocalBuildOverrides(paths, windows: windows, uevr: uevr, log: output)
             return windows == nil ? "Native choices applied. Relaunch affected apps." :
-                "Choices applied. Restart Steam to load the updated NotProton plugin."
+                "Choices applied. The next Windows game launch uses the updated NotProton plugin."
         }
     }
 

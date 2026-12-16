@@ -790,3 +790,88 @@ struct StackActivationTests {
         }
     }
 }
+
+/// The `threshold-xr-service notproton` command drives the same activation as the app's Apply Changes.
+extension StackActivationTests {
+    private func command(_ args: [String], _ f: Fixture) throws -> NotProtonOverrideCommand {
+        try NotProtonOverrideCommand.parse(args, directory: f.home.url, home: f.home.url)
+    }
+
+    @Test func overrideCommandListsAndRefusesInvalidBuildsWithoutChangingAnything() async throws {
+        let f = try Fixture()
+        _ = try await f.activate()
+        let context = f.home.context()
+        let plugin = NotProtonPluginInstaller(context: context)
+        let descriptors = try plugin.descriptorSnapshot()
+        let original = try Data(contentsOf: f.selection)
+        let out = CommandOutput()
+        #expect(try await command(["list"], f).run(context: context, activation: f.activation,
+                                                   output: out.append, log: { _ in }) == 0)
+        #expect(out.value.hasPrefix("No Windows overrides"))
+        await #expect(throws: NotProtonOverrideCommand.UsageError.self) {
+            _ = try await command(["clear", "--all"], f).run(context: context, activation: f.activation, output: { _ in }, log: { _ in })
+        }
+        await #expect(throws: NotProtonOverrideCommand.UsageError.self) {
+            _ = try await command(["set", "bridge", "missing"], f).run(context: context, activation: f.activation, output: { _ in }, log: { _ in })
+        }
+
+        _ = try f.home.write("xrizer/bin/vrclient_x64.dll", "not a DLL")
+        let dry = CommandOutput(), notes = CommandOutput()
+        #expect(try await command(["set", "xrizer", "xrizer", "--dry-run"], f)
+            .run(context: context, activation: f.activation, output: dry.append, log: notes.append) == 0)
+        #expect(dry.value.contains("(dry run)") && dry.value.contains("xrizer"))
+        #expect(notes.value.contains("no bin/vrclient.dll"))
+
+        await #expect(throws: ReleaseError.self) {
+            _ = try await command(["set", "xrizer", "xrizer"], f).run(context: context, activation: f.activation, output: { _ in }, log: { _ in })
+        }
+        #expect(try Data(contentsOf: f.selection) == original)
+        #expect(try plugin.descriptorSnapshot() == descriptors)
+        #expect(try f.activation.localBuildOverrides()?.windows.isEmpty == true)
+    }
+
+    /// Run with the same variables as `localBuildFolderWithInstalledComponents`, plus
+    /// THRESHOLD_TEST_OVERRIDE_XRIZER: an xrizer folder holding bin/vrclient_x64.dll and bin/vrclient.dll.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["THRESHOLD_TEST_OVERRIDE_XRIZER"] != nil))
+    func overrideCommandSetsReappliesAndClearsWindowsBuilds() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let source = URL(fileURLWithPath: try #require(env["THRESHOLD_TEST_OVERRIDE_PLUGIN"]))
+        let xrizer = try #require(env["THRESHOLD_TEST_OVERRIDE_XRIZER"])
+        let support = source.deletingLastPathComponent().deletingLastPathComponent()
+        let home = try TemporaryDirectory()
+        let context = home.context()
+        try NotProtonPluginInstallerTests().configureNotProton(home)
+        let plugin = NotProtonPluginInstaller(context: context)
+        _ = try plugin.install(from: source)
+        let descriptors = try plugin.descriptorSnapshot()
+        try Data(contentsOf: support.appending(path: "selected-launch-stack.json")).write(to: LaunchStack.selectedURL(home: home.url))
+        let inputs = support.appending(path: "NotProton/ComponentVersions")
+        let store = context.home("Library/Application Support/Threshold XR/NotProton/ComponentVersions")
+        let fm = FileManager.default
+        try fm.createDirectory(at: store, withIntermediateDirectories: true)
+        try fm.copyItem(at: inputs.appending(path: "store.json"), to: store.appending(path: "store.json"))
+        let manifest = try #require(FileProbe.readJSONObject(source.appending(path: "threshold-notproton.json")))
+        for (role, ref) in try #require(manifest["component_versions"] as? [String: [String: String]]) {
+            let relative = "packages/\(role)/" + (try #require(ref["id"]))
+            try fm.createDirectory(at: store.appending(path: relative).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: inputs.appending(path: relative), to: store.appending(path: relative))
+        }
+        func run(_ args: [String]) async throws -> String {
+            let out = CommandOutput()
+            let parsed = try NotProtonOverrideCommand.parse(args + ["--home", home.url.path], directory: home.url, home: home.url)
+            #expect(try await parsed.run(context: context, output: out.append, log: { _ in }) == 0)
+            return out.value
+        }
+        _ = try await run(["set", "xrizer", xrizer])
+        let applied = try plugin.descriptorSnapshot()
+        #expect(applied != descriptors)
+        #expect(try StackActivation(context: context).localBuildOverrides()?.windows[.xrizer]?.path == URL(fileURLWithPath: xrizer).standardizedFileURL.path)
+        #expect(try await run(["list"]).contains("xrizer"))
+        let root = try plugin.activeComposition(descriptors: applied)
+        #expect(FileProbe.exists(root.appending(path: "openvr/bin/vrclient.dll")))
+        #expect(try await run(["reapply"]).hasPrefix("Reapplying 1 Windows override"))
+        _ = try await run(["clear", "xrizer"])
+        #expect(try plugin.descriptorSnapshot() == descriptors)
+        #expect(try StackActivation(context: context).localBuildOverrides()?.windows.isEmpty == true)
+    }
+}

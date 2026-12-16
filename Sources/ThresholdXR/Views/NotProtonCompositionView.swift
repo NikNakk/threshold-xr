@@ -362,7 +362,7 @@ struct NotProtonCompositionView: View {
                     let receipt = try await Task.detached { [context] in
                         try await StackActivation(context: context).activate(release: stack, composition: output)
                     }.value
-                    message = "Activated \(stack.id) (Monado \(receipt.buildTag)) with this plugin. Restart Steam to load it."
+                    message = "Activated \(stack.id) (Monado \(receipt.buildTag)) with this plugin."
                 } else if install {
                     let tools = try await Task.detached { [store, installer] in
                         guard store.activeMonadoTag == tag else {

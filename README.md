@@ -233,7 +233,7 @@ Enable **Settings → Stacks → Show developer options**. Start with an active 
     Choose a registered **Version**, an external component folder or a binary.
     For example, choose `vrclient_x64.dll` for Windows xrizer. See
     [Windows component layouts](docs/notproton-components.md) for companion files.
-    Click **Reapply Windows Builds** after rebuilding in place and restart Steam.
+    Click **Reapply Windows Builds** after rebuilding in place; Steam does not need a restart.
   - **Restore** removes a single override. **Restore All** clears both tabs.
     Click **Apply Changes** to confirm. Changing Monado or KosmicKrisp may
     interrupt running XR sessions. Windows Monado clients must match the service.
@@ -242,8 +242,8 @@ Enable **Settings → Stacks → Show developer options**. Start with an active 
   then select a version or paste an exact GitHub release tag such as `threshold-ci-35308e8160bc`.
   Enable **Update the NotProton plugin** for Windows games. An existing managed plugin
   always switches with the trial. **Download & Activate** verifies the files and
-  prepares the plugin before switching. This interrupts XR sessions. Restart Steam
-  after changing plugins.
+  prepares the plugin before switching. This interrupts XR sessions. Steam does not
+  need a restart; the next Windows game launch uses the new plugin.
 - **End a trial** with **Components → Temporary stack • Roll Back… → Roll Back…**.
   This restores the previous selection, including local overrides and plugin descriptors.
   Trials survive app restarts. Roll back before switching again to keep the original
@@ -266,7 +266,8 @@ only the native side, so check the Windows plugin before using Windows games.
 
 Threshold XR checks the service and native client build tags and verifies any
 composition and its Monado clients before asking launchd to switch. Confirming
-activation can interrupt XR sessions. Restart Steam after a plugin update.
+activation can interrupt XR sessions. Restart Steam after the first plugin install;
+plugin updates need no restart, as the next Windows game launch uses them.
 
 **Roll Back…** restores the two LaunchAgents, the session runtime, the shared
 selection and the prior NotProton descriptors. **Recover Interrupted Switch…**
@@ -283,6 +284,9 @@ actions for scripts. Steam applications have a **Windows XR → Record a Session
 action for Monado session marks and KosmicKrisp diagnostics.
 
 For a native OpenXR check without a headset, run the [developer smoke test](docs/developer-smoke.md).
+
+To point Windows components at local builds without the app, use
+`threshold-xr-service notproton` ([Windows build overrides from the command line](docs/notproton-overrides.md)).
 
 The [VR game catalogue](docs/vr-catalogue.md) (`catalogue/`) lists native VR games, flat-to-VR mods and injectors with their sources and licences. It also holds Threshold XR's own compatibility results. The app's VR Catalogue page matches it against the games in Steam's library on this Mac, read offline from Steam's own files, and against an imported list for games bought elsewhere.
 
