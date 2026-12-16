@@ -35,9 +35,7 @@ public struct ComponentDiscovery: Sendable {
     }
 
     private func applyingSharedSelection(to detected: [ComponentStatus]) -> [ComponentStatus] {
-        let path = context.environment["THRESHOLD_LAUNCH_STACK"].map(context.expand)
-            ?? LaunchStack.selectedURL(home: context.homeDirectory)
-        guard let selection = FileProbe.readJSONObject(path),
+        guard let selection = context.launchStackURL.flatMap(FileProbe.readJSONObject),
               let native = selection["native"] as? [String: Any] else { return detected }
         let common = native["components"] as? [String: String] ?? [:]
         let guests = native["guest_components"] as? [String: [String: String]] ?? [:]

@@ -62,18 +62,22 @@ public protocol ApplicationLaunching: Sendable {
 /// Chooses the launcher for a target's kind.
 public struct DirectLauncher: ApplicationLaunching {
     private var explicitEnvironment: [String: String]?
+    private let inheritsRuntimeEnvironment: Bool
 
     public var environment: [String: String] {
         get { explicitEnvironment ?? ProcessInfo.processInfo.environment }
         set { explicitEnvironment = newValue }
     }
 
-    public init(environment: [String: String]? = nil) {
+    public init(environment: [String: String]? = nil, inheritsRuntimeEnvironment: Bool = true) {
         self.explicitEnvironment = environment
+        self.inheritsRuntimeEnvironment = inheritsRuntimeEnvironment
     }
 
     public func launch(_ target: LaunchTarget, logDirectory: URL) async throws -> any LaunchedProcess {
-        let merged = environment.merging(target.environment) { _, override in override }
+        var base = environment
+        if !inheritsRuntimeEnvironment { base.removeValue(forKey: "XR_RUNTIME_JSON") }
+        let merged = base.merging(target.environment) { _, override in override }
         switch target.kind {
         case .executable:
             return try ExecutableProcess.start(target, environment: merged, logDirectory: logDirectory)
@@ -254,6 +258,12 @@ public enum LaunchLog {
         let url = folder.appending(path: "\(formatter.string(from: now)).log")
         var header = "# Threshold XR launch of \(target.title) at \(now.formatted(.iso8601))\n"
         header += "# \(([target.url.path] + target.arguments).joined(separator: " "))\n"
+        if let report = target.guestDependencies {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            let json = String(decoding: try encoder.encode(report), as: UTF8.self)
+            header += "# preflight dependency_resolution \(json)\n"
+        }
         for (key, value) in environment.sorted(by: { $0.key < $1.key }) {
             header += "# env \(key)=\(value)\n"
         }

@@ -37,10 +37,14 @@ public enum ApplicationEditing {
     }
 
     public static func profileDirectory(context: DiscoveryContext) -> URL {
+        profileDirectory(context: context, runner: FrameworkCatalog.runner(context: context))
+    }
+
+    static func profileDirectory(context: DiscoveryContext, runner: URL) -> URL {
         if let explicit = context.environment["THRESHOLD_PROFILES"].map(context.expand) { return explicit }
         let user = context.support("Profiles")
         if FileManager.default.fileExists(atPath: user.path) { return user }
-        return FrameworkCatalog.runner(context: context).deletingLastPathComponent().deletingLastPathComponent().appending(path: "profiles")
+        return runner.deletingLastPathComponent().deletingLastPathComponent().appending(path: "profiles")
     }
 
     /// Profiles are user data, never files inside an immutable runtime package.

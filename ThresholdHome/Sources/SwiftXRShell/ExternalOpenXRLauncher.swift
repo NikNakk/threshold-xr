@@ -82,14 +82,20 @@ final class ExternalOpenXRLauncher {
         currentApplication?.title
     }
 
+    private static func checkLaunch(_ target: LaunchTarget) throws {
+        let issues = LaunchPreflight.check(target, monado: nil, alreadyRunning: false)
+        if let blocking = issues.first(where: { $0.severity == .blocking }) {
+            throw ExternalOpenXRLauncherError.blocked(blocking.message)
+        }
+    }
+
     func launch(_ application: ShellApplication, external: ExternalOpenXRApplication) throws {
         guard currentApplication == nil else {
             throw ExternalOpenXRLauncherError.alreadyLaunching
         }
 
-        let issues = LaunchPreflight.check(external.target, monado: nil, alreadyRunning: false)
-        if let blocking = issues.first(where: { $0.severity == .blocking }) {
-            throw ExternalOpenXRLauncherError.blocked(blocking.message)
+        if external.target.kind != .frameworkProfile && external.target.kind != .nativeGame {
+            try Self.checkLaunch(external.target)
         }
 
         let monado = try monado ?? XRMonadoRuntimeControl()
@@ -113,10 +119,15 @@ final class ExternalOpenXRLauncher {
         stopGracePeriod = external.stopGracePeriod
         launchDeadline = Date().addingTimeInterval(external.openXRClientTimeout)
 
-        let target = external.target
         launchTask = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
+                let target = try await external.target.resolvedForLaunch(context: ExternalApplicationCatalog.context())
+                guard !Task.isCancelled, self.currentApplication?.id == application.id else { return }
+                if self.stopRequested { self.finishWithoutClient(); return }
+                if target.kind == .frameworkProfile || target.kind == .nativeGame {
+                    try Self.checkLaunch(target)
+                }
                 let process = try await self.launcher.launch(target, logDirectory: self.logDirectory)
                 guard self.currentApplication?.id == application.id, self.launchTask != nil else {
                     process.requestStop()
@@ -136,7 +147,7 @@ final class ExternalOpenXRLauncher {
                 }
                 self.startMonitoring()
             } catch {
-                guard self.currentApplication?.id == application.id else { return }
+                guard !Task.isCancelled, self.currentApplication?.id == application.id else { return }
                 self.fail(error)
             }
         }

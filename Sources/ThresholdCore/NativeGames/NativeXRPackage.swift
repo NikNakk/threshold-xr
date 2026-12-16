@@ -103,9 +103,7 @@ struct SelectedRuntime: Sendable, Equatable {
     var nativeXR: URL?
 
     static func read(context: DiscoveryContext) -> SelectedRuntime {
-        let path = context.environment["THRESHOLD_LAUNCH_STACK"].map(context.expand)
-            ?? LaunchStack.selectedURL(home: context.homeDirectory)
-        let native = FileProbe.readJSONObject(path)?["native"] as? [String: Any]
+        let native = context.launchStackURL.flatMap(FileProbe.readJSONObject)?["native"] as? [String: Any]
         let components = native?["components"] as? [String: String] ?? [:]
         func url(_ path: String?) -> URL? { path.map { URL(fileURLWithPath: $0) } }
         return SelectedRuntime(runtimeJSON: url(native?["runtime_json"] as? String), loader: url(components["openxr_loader"]),

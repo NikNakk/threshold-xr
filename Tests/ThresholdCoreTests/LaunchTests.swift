@@ -182,6 +182,17 @@ struct LaunchCoordinatorTests {
         #expect(customLog.contains("RT=/custom.json"))
     }
 
+    @Test func launcherDropsInheritedRuntimeWhenSessionSelectionIsRemoved() async throws {
+        let home = try TemporaryDirectory()
+        let script = try home.write("rt.sh", "#!/bin/sh\necho \"RT=${XR_RUNTIME_JSON-unset}\"\n", executable: true)
+        let launcher = DirectLauncher(environment: ["XR_RUNTIME_JSON": "/old/monado.json"], inheritsRuntimeEnvironment: false)
+        let target = LaunchTarget(id: "verify-runtime", title: "Verify Runtime", url: script)
+        let process = try await launcher.launch(target, logDirectory: home.url.appending(path: "logs"))
+        #expect(await process.waitForExit() == .exited(0))
+        let log = try String(contentsOf: try #require(process.logURL), encoding: .utf8)
+        #expect(log.contains("RT=unset"))
+    }
+
     @Test func nonZeroExitIsAFailure() async throws {
         let home = try TemporaryDirectory()
         let script = try home.write("app.sh", "#!/bin/sh\nexit 3\n", executable: true)

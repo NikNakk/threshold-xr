@@ -1,6 +1,35 @@
 import Darwin
 import Foundation
 
+/// The runtime's per-profile resolution. Older installed runners omit this field.
+public struct GuestDependencyResolution: Codable, Hashable, Sendable {
+    public struct Stack: Codable, Hashable, Sendable {
+        public let id: String
+        public let path: String?
+    }
+    public struct Runner: Codable, Hashable, Sendable {
+        public let path: String
+        public let frameworkRunner: String?
+        enum CodingKeys: String, CodingKey {
+            case path
+            case frameworkRunner = "framework_runner"
+        }
+
+        public var differsFromSelection: Bool {
+            guard let frameworkRunner else { return false }
+            return FileProbe.resolved(URL(fileURLWithPath: path)).path !=
+                FileProbe.resolved(URL(fileURLWithPath: frameworkRunner)).path
+        }
+    }
+    public struct Component: Codable, Hashable, Sendable {
+        public let path: String?
+        public let source: String
+    }
+    public let stack: Stack?
+    public let runner: Runner
+    public let components: [String: Component]
+}
+
 /// An application provided by the guest-app framework (threshold-runtime): one entry of
 /// `threshold-run --list --json`. Threshold XR launches it by id and knows nothing about
 /// how its guest loader works (docs/design.md §6).
@@ -19,6 +48,7 @@ public struct FrameworkProfile: Sendable, Equatable, Decodable, Identifiable {
     public var systemImage: String?
     /// The profile file.
     public var path: String
+    public var dependencyResolution: GuestDependencyResolution?
     public var componentSets: [String]
     public var components: [String: Component]
 
@@ -26,6 +56,7 @@ public struct FrameworkProfile: Sendable, Equatable, Decodable, Identifiable {
         case id, title, subtitle, guest, path, components
         case openXRApplicationName = "openxr_application_name"
         case systemImage = "system_image"
+        case dependencyResolution = "dependency_resolution"
         case componentSets = "component_sets"
     }
 
@@ -38,6 +69,7 @@ public struct FrameworkProfile: Sendable, Equatable, Decodable, Identifiable {
         openXRApplicationName = try c.decodeIfPresent(String.self, forKey: .openXRApplicationName)
         systemImage = try c.decodeIfPresent(String.self, forKey: .systemImage)
         path = try c.decode(String.self, forKey: .path)
+        dependencyResolution = try c.decodeIfPresent(GuestDependencyResolution.self, forKey: .dependencyResolution)
         componentSets = try c.decodeIfPresent([String].self, forKey: .componentSets) ?? []
         components = try c.decodeIfPresent([String: Component].self, forKey: .components) ?? [:]
     }
@@ -65,19 +97,50 @@ public enum FrameworkCatalogError: Error, LocalizedError, Sendable, Equatable {
     }
 }
 
-/// Finds threshold-run and asks it which applications it provides.
-public enum FrameworkCatalog {
-    /// `THRESHOLD_RUNTIME/bin/threshold-run`, default `~/Code/threshold-runtime`, as discovery uses.
-    public static func runner(context: DiscoveryContext) -> URL {
+/// Capture the runner and the paths passed to it together. Both listing and
+/// launching must use the same profile directory, selection and package backend.
+struct FrameworkConfiguration: Sendable, Equatable {
+    let runner: URL
+    // A live build override can change the selection without changing its base ID.
+    private let selectionData: Data?
+    let environment: [String: String]
+
+    init(context: DiscoveryContext) {
+        let selection = context.launchStackURL
+        selectionData = selection.flatMap { try? Data(contentsOf: $0) }
+        let document = selectionData.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         if let root = context.environment["THRESHOLD_RUNTIME"].map(context.expand) {
-            return root.appending(path: "bin/threshold-run")
+            runner = root.appending(path: "bin/threshold-run")
+        } else if let path = document?["framework_runner"] as? String {
+            runner = URL(fileURLWithPath: path)
+        } else {
+            runner = context.workspace("threshold-runtime").appending(path: "bin/threshold-run")
         }
-        let selection = context.environment["THRESHOLD_LAUNCH_STACK"].map(context.expand)
-            ?? LaunchStack.selectedURL(home: context.homeDirectory)
-        if let path = FileProbe.readJSONObject(selection)?["framework_runner"] as? String {
-            return URL(fileURLWithPath: path)
-        }
-        return context.workspace("threshold-runtime").appending(path: "bin/threshold-run")
+        var values = [
+            "THRESHOLD_PROFILES": ApplicationEditing.profileDirectory(context: context, runner: runner).path,
+            "THRESHOLD_PACKAGE_MANAGER": context.environment["THRESHOLD_PACKAGE_MANAGER"].map(context.expand)?.path
+                ?? LocalPackageManager.bundledHelper.path,
+        ]
+        values["THRESHOLD_LAUNCH_STACK"] = selection?.path
+        environment = values
+    }
+
+    func applying(to base: [String: String]) -> [String: String] {
+        var result = base.merging(environment) { _, current in current }
+        result["THRESHOLD_LAUNCH_STACK"] = environment["THRESHOLD_LAUNCH_STACK"]
+        return result
+    }
+
+    func target(_ profile: FrameworkProfile) -> LaunchTarget {
+        var target = LaunchTarget(profile: profile, runner: runner)
+        target.environment = environment
+        return target
+    }
+}
+
+public enum FrameworkCatalog {
+    public static func runner(context: DiscoveryContext) -> URL {
+        FrameworkConfiguration(context: context).runner
     }
 
     public static func decode(_ data: Data) throws -> [FrameworkProfile] {
@@ -86,19 +149,16 @@ public enum FrameworkCatalog {
 
     /// Runs `threshold-run --list --json`. It reads files only; it starts nothing.
     public static func load(context: DiscoveryContext) throws -> [FrameworkProfile] {
-        let runner = runner(context: context)
+        try load(context: context, configuration: FrameworkConfiguration(context: context))
+    }
+
+    static func load(context: DiscoveryContext, configuration: FrameworkConfiguration) throws -> [FrameworkProfile] {
+        let runner = configuration.runner
         guard FileProbe.isExecutableFile(runner) else { throw FrameworkCatalogError.runnerMissing(runner.path) }
         let process = Process()
         process.executableURL = runner
         process.arguments = ["--list", "--json"]
-        var environment = context.environment
-        environment["THRESHOLD_PROFILES"] = ApplicationEditing.profileDirectory(context: context).path
-        environment["THRESHOLD_PACKAGE_MANAGER"] = environment["THRESHOLD_PACKAGE_MANAGER"] ?? LocalPackageManager.bundledHelper.path
-        let selected = LaunchStack.selectedURL(home: context.homeDirectory)
-        if environment["THRESHOLD_LAUNCH_STACK"] == nil, FileProbe.exists(selected) {
-            environment["THRESHOLD_LAUNCH_STACK"] = selected.path
-        }
-        process.environment = environment
+        process.environment = configuration.applying(to: context.environment)
         let output = Pipe(), errors = Pipe()
         process.standardOutput = output
         process.standardError = errors

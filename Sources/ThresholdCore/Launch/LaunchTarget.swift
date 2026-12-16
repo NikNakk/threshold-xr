@@ -29,6 +29,10 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
     public var openXRApplicationName: String?
     /// The framework profile this target starts (kind `.frameworkProfile`).
     public var frameworkProfileID: String?
+    /// The profile file path recorded when this target was listed, so a shadowed
+    /// profile file under the same ID cannot launch silently.
+    public var frameworkProfilePath: String?
+    public var guestDependencies: GuestDependencyResolution?
     /// Reasons the target cannot start, known before launch (missing components).
     public var unavailableReasons: [String] = []
     /// The executable macOS names in crash reports, when it is not the target's own.
@@ -68,6 +72,46 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         self.openXRApplicationName = openXRApplicationName
     }
 
+    /// Update just the launch paths without running the framework catalog.
+    public func refreshingLaunchDependencies(context: DiscoveryContext) -> LaunchTarget {
+        if let nativeGame { return nativeGame.target(context: context) }
+        guard kind == .frameworkProfile else { return self }
+        var target = self
+        let configuration = FrameworkConfiguration(context: context)
+        target.url = configuration.runner
+        target.environment = configuration.applying(to: environment)
+        target.guestDependencies = nil
+        return target
+    }
+
+    /// Re-read the current profile before preflight. A stack change can replace
+    /// the host executable and repair (or introduce) missing components.
+    public func resolvedForLaunch(context: DiscoveryContext) async throws -> LaunchTarget {
+        guard nativeGame != nil || kind == .frameworkProfile else { return self }
+        return try await Task.detached(priority: .userInitiated) {
+            if let nativeGame { return nativeGame.target(context: context) }
+            let configuration = FrameworkConfiguration(context: context)
+            let profiles = try FrameworkCatalog.load(context: context, configuration: configuration)
+            guard let profile = profiles.first(where: { $0.id == frameworkProfileID }) else {
+                throw FrameworkCatalogError.listFailed("The selected profile for \(title) is no longer available.")
+            }
+            if let expectedPath = frameworkProfilePath {
+                let expected = FileProbe.resolved(URL(fileURLWithPath: expectedPath)).path
+                let actual = FileProbe.resolved(URL(fileURLWithPath: profile.path)).path
+                guard expected == actual else {
+                    throw FrameworkCatalogError.listFailed("The selected profile for \(title) changed files (\(profile.path)). Refresh Applications and try again.")
+                }
+            }
+            guard configuration == FrameworkConfiguration(context: context) else {
+                throw FrameworkCatalogError.listFailed("The runtime changed during preparation. Try launching again.")
+            }
+            var target = configuration.target(profile)
+            target.arguments = arguments
+            target.environment = configuration.applying(to: environment)
+            return target
+        }.value
+    }
+
     /// A target for an entry in Threshold Home's catalog, so both use one list.
     public init(entry: ShellAppEntry, context: DiscoveryContext) {
         self.init(
@@ -95,6 +139,8 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
             openXRApplicationName: profile.openXRApplicationName
         )
         frameworkProfileID = profile.id
+        frameworkProfilePath = profile.path
+        guestDependencies = profile.dependencyResolution
         unavailableReasons = profile.missingComponents.map { "missing \($0)" }
         hostProcessName = profile.hostProcessName
         // Guest hosts load a whole game before connecting to Monado.

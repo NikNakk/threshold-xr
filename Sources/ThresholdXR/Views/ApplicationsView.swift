@@ -385,6 +385,28 @@ private struct ApplicationRow: View {
         if let id = target.frameworkProfileID {
             Text("Profile \(id)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
         }
+        if let report = target.guestDependencies {
+            Text(report.stack.map { "Stack \($0.id)" } ?? "Profile defaults")
+                .font(.caption.monospaced()).textSelection(.enabled)
+            if report.runner.differsFromSelection {
+                Text("The runner differs from the one selected by the stack.")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            DisclosureGroup("Resolved components") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(report.components.keys.sorted(), id: \.self) { name in
+                            if let component = report.components[name] {
+                                Text("\(name) · \(component.source.replacingOccurrences(of: "_", with: " "))")
+                                    .font(.caption.weight(.medium))
+                                Text(component.path ?? "Unresolved").font(.caption.monospaced())
+                                    .foregroundStyle(.secondary).textSelection(.enabled)
+                            }
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: 230)
+            }
+        }
         if let folder = target.steamInstallFolder {
             // The target's URL is steam://... (or the game's app), so show where Steam installed it.
             PathText(path: folder.path, exists: FileManager.default.fileExists(atPath: folder.path))
@@ -456,7 +478,7 @@ private struct ApplicationRow: View {
                     Label("Launch", systemImage: "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!LaunchPreflight.canLaunch(issues))
+                .disabled(model.isSwitchingStack || !LaunchPreflight.canLaunch(issues))
             }
         }
     }

@@ -48,15 +48,16 @@ public struct ApplicationCatalog: Sendable, Equatable {
 
     /// Reads the application sources off the main thread.
     public static func load(context: DiscoveryContext) -> ApplicationCatalog {
-        merge(
+        let configuration = FrameworkConfiguration(context: context)
+        return merge(
             shell: Result { try ShellAppCatalog.load(context: context) },
-            framework: Result { try FrameworkCatalog.load(context: context) },
+            framework: Result { try FrameworkCatalog.load(context: context, configuration: configuration) },
             native: Result {
                 guard let package = try NativeXRPackage.locate(context: context) else { return [] }
                 return try NativeGame.installed(package, context: context)
             },
             steam: Result { try SteamLibrary.scan(context: context) },
-            context: context
+            context: context, configuration: configuration
         )
     }
 
@@ -69,7 +70,7 @@ public struct ApplicationCatalog: Sendable, Equatable {
         framework: Result<[FrameworkProfile], Error>,
         native: Result<[NativeGame], Error> = .success([]),
         steam: Result<SteamLibrary.Scan, Error> = .success(.init()),
-        context: DiscoveryContext
+        context: DiscoveryContext, configuration: FrameworkConfiguration? = nil
     ) -> ApplicationCatalog {
         var catalog = ApplicationCatalog()
         switch shell {
@@ -80,19 +81,9 @@ public struct ApplicationCatalog: Sendable, Equatable {
         }
         switch framework {
         case let .success(profiles):
-            let runner = FrameworkCatalog.runner(context: context)
+            let configuration = configuration ?? FrameworkConfiguration(context: context)
             let taken = Set(catalog.targets.map(\.id))
-            catalog.targets += profiles.map { profile in
-                var target = LaunchTarget(profile: profile, runner: runner)
-                target.environment["THRESHOLD_PROFILES"] = ApplicationEditing.profileDirectory(context: context).path
-                target.environment["THRESHOLD_PACKAGE_MANAGER"] = context.environment["THRESHOLD_PACKAGE_MANAGER"] ?? LocalPackageManager.bundledHelper.path
-                let selected = context.environment["THRESHOLD_LAUNCH_STACK"].map(context.expand)
-                    ?? LaunchStack.selectedURL(home: context.homeDirectory)
-                if context.environment["THRESHOLD_LAUNCH_STACK"] != nil || FileProbe.exists(selected) {
-                    target.environment["THRESHOLD_LAUNCH_STACK"] = selected.path
-                }
-                return target
-            }.filter { !taken.contains($0.id) }
+            catalog.targets += profiles.map(configuration.target).filter { !taken.contains($0.id) }
         case let .failure(error):
             catalog.problems.append(Problem(source: .framework, message: error.localizedDescription))
         }

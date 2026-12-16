@@ -61,6 +61,14 @@ public struct DiscoveryContext: Sendable {
         )
     }
 
+    /// An explicit selection stays authoritative even if it is missing, so the
+    /// runner can diagnose it instead of silently using the default stack.
+    var launchStackURL: URL? {
+        if let path = environment["THRESHOLD_LAUNCH_STACK"], !path.isEmpty { return expand(path) }
+        let saved = LaunchStack.selectedURL(home: homeDirectory)
+        return FileProbe.exists(saved) ? saved : nil
+    }
+
     public var launchdDomain: String { "gui/\(userID)" }
 
     /// A system-wide location, such as `system("/opt/homebrew/bin/monado-service")`.
