@@ -103,6 +103,17 @@ copies their native dependencies into the version so later builds in a source
 checkout cannot change the registered runtime. Registration and composition
 use Python 3.9 or later and the macOS command-line developer tools.
 
+A bridge release may carry per-game Wine DLL fixes under
+`windows-x86_64/game-fixes/` (see threshold-wine-xr's `release/game-fixes.json`).
+Registration keeps them with the bridge version. Composition stages each fix as a
+runner variant named `threshold-xr-<id>`, with `apps` limited to its games:
+
+- **Rosetta runners:** the x86_64 build only.
+- **FEX compositions:** also the ARM64X build and the FEX runner's build.
+
+The plugin never asks for these variants, so other games cannot get them; pick
+the variant in the game's **Developer** section.
+
 ## Per-game presets
 
 **Windows XR → Edit Preset…** in the Steam application list saves a preset for that

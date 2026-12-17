@@ -121,6 +121,45 @@ class NotProtonComponentTests(unittest.TestCase):
         self.assertIsNone(packages.read_json(Path(composer.compose(self.root, plain, 'notproton-26.3', build, tag, False)['path'])
                                              / 'threshold-notproton.json')['fex'])
 
+    def test_bridge_game_fixes_become_app_scoped_variants(self):
+        build, fex_build, tag = '26.3.0.39832', '27.0.0.41303-fex', 'v25.1.0-1-gabcdef1'
+        tools = ('notproton-fex-41303', 'notproton-fex-rosetta-41303')
+        bridge = self.input('bridge', fex=True)
+        fixes = bridge / 'windows-x86_64/game-fixes'
+        packages.atomic_json(fixes / 'game-fixes.json', {'schema': 'threshold-wine-xr/game-fixes-1', 'fixes': [
+            {'id': 'earth-vr-wininet', 'label': 'Earth VR WinINet fix', 'variant': 'WinINet', 'apps': [348250],
+             'modules': ['wininet'], 'patches': ['0001-wininet-lock-child-handle-lists.patch'], 'dst': 'lib/wine'}]})
+        for arch in ('x86_64-windows', 'aarch64-windows'):
+            (fixes / 'earth-vr-wininet' / arch).mkdir(parents=True)
+            (fixes / 'earth-vr-wininet' / arch / 'wininet.dll').write_bytes(b'\0' * 64 + b'Wine builtin DLL' + arch.encode())
+        with patch.object(packages, 'command', return_value=''):
+            selection = {role: composer.register(self.root, role, self.input(role, fex=role == 'dxmt'), 'v', build)['id']
+                         for role in ('monado', 'dxmt', 'xrizer')}
+            registered = composer.register(self.root, 'bridge', bridge, 'v', build)
+            self.assertEqual(registered['game_fixes'], ['earth-vr-wininet'])
+            selection['bridge'] = registered['id']
+            selection['monado-arm64'] = composer.register(self.root, 'monado-arm64', self.input('monado-arm64'), 'arm64')['id']
+        folder = Path(composer.compose(self.root, selection, 'notproton-26.3', build, tag, True,
+                                       fex_build=fex_build, fex_tools=tools)['path'])
+        manifest = packages.read_json(folder / 'threshold-notproton.json')
+        self.assertEqual(manifest['game_fixes'], {'threshold-xr-earth-vr-wininet': [348250]})
+        for arch in ('x86_64-windows', 'aarch64-windows'):
+            self.assertTrue((folder / 'variants/game-earth-vr-wininet' / arch / 'wininet.dll').read_bytes().endswith(arch.encode()))
+        conf = (folder / 'notproton/variants/threshold-xr.conf').read_text()
+        record = conf.split('[threshold-xr-earth-vr-wininet]\n')[1].split('\n\n')[0].splitlines()
+        self.assertEqual(record, ['label = Earth VR WinINet fix', 'variant = WinINet',
+                                  f'src = {folder}/variants/game-earth-vr-wininet', 'dst = lib/wine',
+                                  f'build = {build}', f'build = {fex_build}', 'apps = 348250'])
+        # Only the games' panel offers it: the plugin never asks for it, even with its variants field.
+        self.assertNotIn('earth-vr-wininet', (folder / 'notproton/plugins/threshold-xr.conf').read_text())
+        # Without FEX only the x86_64 files are staged and only the main build is named.
+        plain = dict(selection)
+        del plain['monado-arm64']
+        folder = Path(composer.compose(self.root, plain, 'notproton-26.3', build, tag, True)['path'])
+        self.assertFalse((folder / 'variants/game-earth-vr-wininet/aarch64-windows').exists())
+        record = (folder / 'notproton/variants/threshold-xr.conf').read_text().split('[threshold-xr-earth-vr-wininet]\n')[1]
+        self.assertNotIn(fex_build, record)
+
     def test_preview_rosetta_tool_can_be_served_alone(self):
         build, tag = '27.0.0.41303-fex', 'v25.1.0-1-gabcdef1'
         with patch.object(packages, 'command', return_value=''):

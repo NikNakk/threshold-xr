@@ -114,6 +114,13 @@ def register(root, role, source, label, build=None, release_pin=None, external_s
             if all((source / part).is_file() for part in parts):
                 files.update({part: require_file(source / part) for part in parts})
                 provides[key] = True
+    # Per-game Wine DLL fixes ride in the bridge's Windows half, both architectures each.
+    if role == 'bridge' and (source / 'windows-x86_64' / plugin.GAME_FIXES).is_file():
+        descriptor = 'windows-x86_64/' + plugin.GAME_FIXES
+        fixes = plugin.read_game_fixes(packages.read_json(source / descriptor))
+        files.update({part: require_file(source / part) for part in
+                      [descriptor, *('windows-x86_64/' + path for path in plugin.game_fix_files(fixes))]})
+        provides['game_fixes'] = [fix['id'] for fix in fixes]
     # A Zink that hands its textures over through the bridge's Vulkan layer, so OpenGL
     # needs no rebuilt Vulkan Wine.
     if role == 'zink' and plugin.ZINK_LAYER_EXPORT in Path(files['libgallium_wgl.dll']).read_bytes():

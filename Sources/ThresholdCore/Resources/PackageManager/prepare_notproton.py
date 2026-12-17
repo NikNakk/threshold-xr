@@ -56,6 +56,14 @@ ZINK_LAYER_EXPORT=(0x5458524d544c5458).to_bytes(8,'little')
 # Our UEVR injector and the guard it loads into the game, from scripts/build-uevr-injector.zsh.
 UEVR_FILES=('mwxr-uevr-inject.exe','mwxr-uevr-exit-guard.dll')
 BUILD_ID=re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+# Per-game Wine DLL fixes a bridge release carries (threshold-wine-xr release/game-fixes.json):
+# game-fixes/<id>/x86_64-windows for Rosetta runners, aarch64-windows (ARM64X) for FEX ones,
+# whose arm64 Wine reads builtins only from that slot. Each becomes a runner variant offered
+# only for its games; the plugin does not ask for it, so other games never get it.
+GAME_FIXES='game-fixes/game-fixes.json'
+GAME_FIX_SCHEMA='threshold-wine-xr/game-fixes-1'
+GAME_FIX_ID=re.compile(r'[a-z0-9][a-z0-9_-]{0,47}\Z')
+GAME_FIX_ARCHES=('x86_64-windows','aarch64-windows')
 TOOL_NAME=re.compile(r'[A-Za-z0-9._-]+\*?\Z')
 MACHO_MAGIC={b'\xcf\xfa\xed\xfe',b'\xca\xfe\xba\xbe'}
 
@@ -79,7 +87,36 @@ def render(records):
     if any(len(line.encode())>=2048 for line in lines):raise ValueError('Descriptor line too long for NotProton')
     return text
 
-def variant_records(root,build,dxmt_removes=(),vulkan=False,fex_build=None,layer=False,layer_fex=False):
+def read_game_fixes(descriptor):
+    if descriptor.get('schema')!=GAME_FIX_SCHEMA:raise ValueError('Unsupported game-fixes descriptor')
+    fixes=descriptor.get('fixes')
+    if not isinstance(fixes,list) or len({f.get('id') for f in fixes})!=len(fixes):raise ValueError('Invalid game fixes')
+    for fix in fixes:
+        apps=fix.get('apps')
+        if (not GAME_FIX_ID.fullmatch(str(fix.get('id'))) or fix.get('dst')!='lib/wine' or not fix.get('modules') or
+            not all(GAME_FIX_ID.fullmatch(str(m)) for m in fix['modules']) or not isinstance(apps,list) or not 0<len(apps)<=16 or
+            not all(type(a) is int and 0<a<2**32 for a in apps)):
+            raise ValueError('Invalid game fix: '+str(fix.get('id')))
+        conf_value(fix['label']);conf_value(fix['variant'])
+    return fixes
+
+def game_fix_files(fixes,arches=GAME_FIX_ARCHES):
+    return [f'game-fixes/{fix["id"]}/{arch}/{module}.dll' for fix in fixes for module in fix['modules'] for arch in arches]
+
+def game_fix_variant(fix):
+    return 'threshold-xr-'+fix['id']
+
+def stage_game_fixes(windows_bridge,stage,fex):
+    descriptor=Path(windows_bridge)/GAME_FIXES
+    if not descriptor.is_file():return []
+    fixes=read_game_fixes(json.loads(descriptor.read_text()))
+    for fix in fixes:
+        for relative in game_fix_files([fix],GAME_FIX_ARCHES if fex else GAME_FIX_ARCHES[:1]):
+            _,_,arch,name=relative.split('/')
+            copy(Path(windows_bridge)/relative,stage/'variants'/('game-'+fix['id'])/arch/name)
+    return fixes
+
+def variant_records(root,build,dxmt_removes=(),vulkan=False,fex_build=None,layer=False,layer_fex=False,game_fixes=()):
     # The bridge and DXMT carry arm64 native halves when FEX is prepared, so they serve that
     # runner too. The Vulkan variant replaces Wine's own modules, built from one runner's source.
     # A CrossOver Preview build's Rosetta and FEX tools share one runner install, so the
@@ -100,6 +137,10 @@ def variant_records(root,build,dxmt_removes=(),vulkan=False,fex_build=None,layer
         *([(VULKAN_LAYER_VARIANT,[('label','Threshold XR Vulkan (unmodified Wine)'),('variant','Vulkan loader for OpenXR'),
             ('src',root/'variants/vulkan-layer'),('dst','lib/wine'),
             *(builds if layer_fex else [('build',build)])])] if layer else []),
+        # A FEX build is named only when the ARM64X files were staged beside the x86_64 ones.
+        *[(game_fix_variant(fix),[('label',fix['label']),('variant',fix['variant']),
+            ('src',root/'variants'/('game-'+fix['id'])),('dst',fix['dst']),*builds,
+            *[('apps',app) for app in fix['apps']]]) for fix in game_fixes],
     ]
 
 def opengl_records(root,scope):
@@ -612,6 +653,7 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
                 raise ValueError('This Zink cannot export through the Vulkan layer: choose a newer KosmicKrisp release or the Vulkan Wine build')
         if uevr_injector is not None:
             for name in UEVR_FILES:copy(Path(uevr_injector).expanduser()/name,stage/'uevr'/name)
+        game_fixes=stage_game_fixes(windows_bridge,stage,fex)
         for dll in sorted((stage/'variants').glob('*/*-windows/*.dll')):require_builtin(dll)
         # xrizer loads openxr_loader.dll by name, so it goes in system32 beside the manifest.
         copy(windows_loader,stage/'stage/openxr_loader.dll')
@@ -621,7 +663,7 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
         # Descriptors name final paths; the folder is renamed into place only when complete.
         (stage/'notproton/variants').mkdir(parents=True)
         (stage/'notproton/plugins').mkdir(parents=True)
-        (stage/'notproton/variants'/CONF_NAME).write_text(render(variant_records(output,build,dxmt_removes,vulkan_wine is not None,fex_build if fex else None,layer,layer_fex)))
+        (stage/'notproton/variants'/CONF_NAME).write_text(render(variant_records(output,build,dxmt_removes,vulkan_wine is not None,fex_build if fex else None,layer,layer_fex,game_fixes)))
         (stage/'notproton/plugins'/CONF_NAME).write_text(render(plugin_records(output,runtime_json,tools,variants_field,foveation,vulkan,opengl,uevr_dir,uevr_profiles,
                                      fex_tools,fex_runtime_json,foveation and fex_foveation,vulkan_wine is not None,layer,layer_fex,win32)))
         hashes={str(path.relative_to(stage)):hashlib.sha256(path.read_bytes()).hexdigest()
@@ -631,6 +673,7 @@ def prepare(stack_path,bridge,windows_loader,output,build=DEFAULT_BUILD,tools=DE
             'win32':win32,'xrizer_win32':win32 and (stage/'openvr/bin/vrclient.dll').is_file(),
             'dxmt_i386':'removed' if dxmt_removes else 'replaced',
             'dxmt_foveation':foveation,'dxmt_libraries':dxmt_libraries,'vulkan':vulkan,'vulkan_wine':vulkan_wine is not None,'vulkan_layer':layer,'vulkan_fex':layer_fex,'opengl':opengl,'uevr':uevr_dir is not None,
+            'game_fixes':{game_fix_variant(fix):fix['apps'] for fix in game_fixes},
             'fex':{'crossover_build':fex_build,'tools':list(fex_tools),'native_runtime_json':str(fex_runtime_json),
                    'dxmt_foveation':fex_foveation} if fex else None,
             'native_runtime_json':str(runtime_json),'file_hashes':hashes,
