@@ -181,6 +181,15 @@ def foveation_records(scope):
         ('NOTPROTON_ENV_KK_IMPLICIT_SINGLE',[('label','Single-sample eye targets'),
             ('description','Vulkan games through KosmicKrisp: also foveate eye targets without multisampling, as The Talos Principle VR renders.'),
             ('type','choice'),('depends',PLUGIN+'_FOVEATION'),('choice','1 = Foveate them'),*scope]),
+        # KosmicKrisp moves a foveated target to a new gaze map only at a pass that discards it.
+        # HL2 VR loads its eye target every pass and never clears colour, so without this the
+        # map stays where the eyes were in the first frame. Only for games that redraw their
+        # whole eye image each frame: a game that reads the previous frame's would show it warped.
+        (PLUGIN+'_FOVEATION_FRAMES',[('label','Gaze follows in frame-redrawn games'),
+            ('description','Vulkan games through KosmicKrisp: let each frame take the latest gaze map at its first pass, for games that redraw their whole eye image every frame.'),
+            ('depends',PLUGIN+'_FOVEATION'),('env','KK_IMPLICIT_FRAME_DISCARD=1'),
+            ('improves','658920 Eye-tracked foveation follows your gaze instead of staying where you first looked.'),
+            *scope]),
         ('NOTPROTON_ENV_MWXR_GAZE_FOVEATION_FIXED',[('label','Foveation centre'),
             ('description','Where the full-rate area sits. Eye tracked follows the gaze.'),
             ('type','choice'),('depends',PLUGIN+'_FOVEATION'),('choice','1 = Fixed straight ahead'),*scope]),
