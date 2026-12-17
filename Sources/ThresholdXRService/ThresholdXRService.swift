@@ -16,6 +16,9 @@ enum ThresholdXRService {
             if action == "notproton" {
                 exit(try await notProton(args))
             }
+            if action == "native" {
+                exit(try await native(args))
+            }
             if action == "status" && args.isEmpty {
                 print(try service.current().title)
                 return
@@ -57,6 +60,27 @@ enum ThresholdXRService {
         }
     }
 
+    /// Local Build Overrides → native components (the Monado service and its driver), without the app.
+    private static func native(_ args: [String]) async throws -> Int32 {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let command: NativeOverrideCommand
+        do {
+            command = try NativeOverrideCommand.parse(args, directory: cwd, home: home)
+        } catch let error as NativeOverrideCommand.UsageError where error.message == NativeOverrideCommand.usage {
+            print(error.message)
+            return args.contains("--help") || args.contains("-h") ? 0 : 2
+        }
+        let context = command.options.home.map {
+            DiscoveryContext(homeDirectory: $0, userID: getuid(), environment: ProcessInfo.processInfo.environment)
+        } ?? .current()
+        return try await command.run(context: context, output: { text in
+            FileHandle.standardOutput.write(Data(text.utf8))
+        }, log: { text in
+            FileHandle.standardError.write(Data(text.utf8))
+        })
+    }
+
     /// Local Build Overrides → Windows · NotProton, without the app.
     private static func notProton(_ args: [String]) async throws -> Int32 {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -80,7 +104,7 @@ enum ThresholdXRService {
 
     private struct Usage: LocalizedError {
         var errorDescription: String? {
-            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH] | notproton --help | dev --help"
+            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH] | native --help | notproton --help | dev --help"
         }
     }
 }
