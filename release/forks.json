@@ -6,7 +6,7 @@
       {
         "platform": "macos-arm64",
         "extra_platform": "macos-x86_64",
-        "os": "macos-26",
+        "os": "xcode-27",
         "role": "service",
         "extra_role": "wine-client"
       }
@@ -19,7 +19,7 @@
       {
         "platform": "macos-arm64",
         "extra_platform": "macos-x86_64",
-        "os": "macos-26",
+        "os": "xcode-27",
         "role": "vulkan-driver"
       },
       {
@@ -35,7 +35,7 @@
     "artifacts": [
       {
         "platform": "macos-arm64",
-        "os": "macos-26",
+        "os": "xcode-27",
         "role": "openvr-runtime"
       },
       {
@@ -51,7 +51,7 @@
     "artifacts": [
       {
         "platform": "macos-arm64",
-        "os": "macos-26",
+        "os": "xcode-27",
         "role": "guest-loader"
       }
     ]
@@ -94,7 +94,7 @@
     "artifacts": [
       {
         "platform": "macos-arm64",
-        "os": "macos-26",
+        "os": "xcode-27",
         "role": "native-hosts"
       }
     ]
