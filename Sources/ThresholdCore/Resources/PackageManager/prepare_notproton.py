@@ -231,8 +231,12 @@ register() {
 if [ -f "$drive/windows/system32/wineopenxr64.json" ]; then
     register 64 'C:\windows\system32\wineopenxr64.json'
 fi
-if ! cmp -s "$src/../../variants/bridge/i386-windows/wineopenxr.dll" "$wow/wineopenxr.dll"; then
-    echo 'Threshold XR: Win32 bridge is missing or stale. Select the matching bridge variant.' >&2
+# Wine loads the builtin bridge from the runner, and refreshes the prefix's SysWOW64
+# copy only when the prefix is updated, so check the runner's copy.
+runner=$(dirname "$WINELOADER")
+while [ "$runner" != / ] && [ ! -d "$runner/i386-windows" ]; do runner=$(dirname "$runner"); done
+if ! cmp -s "$src/../../variants/bridge/i386-windows/wineopenxr.dll" "$runner/i386-windows/wineopenxr.dll"; then
+    echo 'Threshold XR: the runner'"'"'s Win32 bridge is missing or stale. Select the matching bridge variant.' >&2
     exit 1
 fi
 # Only refresh files we previously installed. Wine variants own the builtin
