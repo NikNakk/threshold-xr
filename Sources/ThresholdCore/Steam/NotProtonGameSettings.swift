@@ -33,18 +33,39 @@ public struct NotProtonGameSettings: Sendable {
         }
     }
 
+    public enum ASW: String, CaseIterable, Identifiable, Sendable {
+        case `default`, off, depth, auto, force
+        public var id: Self { self }
+        public var title: String {
+            switch self {
+            case .default: "Runtime default"
+            case .off: "Off (ATW only)"
+            case .depth: "Depth only (ASW 2.0)"
+            case .auto: "Auto (ASW 1.0 + 2.0)"
+            case .force: "Force half-rate"
+            }
+        }
+        public var envValue: String? {
+            self == .default ? nil : rawValue
+        }
+    }
+
     public struct Preset: Sendable, Equatable {
         public var graphics: Graphics
         public var openVR: Bool
         public var foveation: Foveation
         public var fixedCentre: Bool
+        public var asw: ASW
+        public var autoDepth: Bool
 
         public init(graphics: Graphics = .dxmt, openVR: Bool = false, foveation: Foveation = .off,
-                    fixedCentre: Bool = false) {
+                    fixedCentre: Bool = false, asw: ASW = .default, autoDepth: Bool = false) {
             self.graphics = graphics
             self.openVR = openVR
             self.foveation = foveation
             self.fixedCentre = fixedCentre
+            self.asw = asw
+            self.autoDepth = autoDepth
         }
     }
 
@@ -107,8 +128,11 @@ public struct NotProtonGameSettings: Sendable {
         let profile = values["NOTPROTON_ENV_MWXR_GAZE_FOVEATION_PROFILE"]
         let foveation: Foveation = values[key + "_FOVEATION"] == "1"
             ? Foveation.allCases.first { $0.profile != nil && $0.profile == profile } ?? .balanced : .off
+        let asw = values["NOTPROTON_ENV_XRT_ASW"].flatMap(ASW.init(rawValue:)) ?? .default
+        let autoDepth = values["NOTPROTON_ENV_TXR_VK_AUTO_DEPTH"] == "1" || values["NOTPROTON_ENV_DXMT_AUTO_DEPTH"] == "1"
         return Preset(graphics: graphics, openVR: values[key + "_OPENVR"] == "1",
-                      foveation: foveation, fixedCentre: values["NOTPROTON_ENV_MWXR_GAZE_FOVEATION_FIXED"] == "1")
+                      foveation: foveation, fixedCentre: values["NOTPROTON_ENV_MWXR_GAZE_FOVEATION_FIXED"] == "1",
+                      asw: asw, autoDepth: autoDepth)
     }
 
     public func save(_ preset: Preset?, appID: UInt32) throws {
@@ -145,6 +169,10 @@ public struct NotProtonGameSettings: Sendable {
                 "NOTPROTON_ENV_MWXR_GAZE_FOVEATION_FIXED=\(foveates && preset.fixedCentre ? 1 : 0)",
             ]
             if let profile = preset.foveation.profile { lines.append("NOTPROTON_ENV_MWXR_GAZE_FOVEATION_PROFILE=\(profile)") }
+            if let asw = preset.asw.envValue { lines.append("NOTPROTON_ENV_XRT_ASW=\(asw)") }
+            if preset.autoDepth {
+                lines.append(usesVulkan ? "NOTPROTON_ENV_TXR_VK_AUTO_DEPTH=1" : "NOTPROTON_ENV_DXMT_AUTO_DEPTH=1")
+            }
         }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: file, options: .atomic)

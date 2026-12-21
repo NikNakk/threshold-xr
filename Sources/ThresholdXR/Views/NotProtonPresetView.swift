@@ -33,6 +33,10 @@ struct NotProtonPresetView: View {
                             }
                             .disabled(!features.foveation)
                             if preset.foveation != .off { Toggle("Fixed foveation centre", isOn: $preset.fixedCentre) }
+                            Picker("ASW", selection: $preset.asw) {
+                                ForEach(NotProtonGameSettings.ASW.allCases) { Text($0.title).tag($0) }
+                            }
+                            Toggle("Auto-depth capture (ASW 2.0)", isOn: $preset.autoDepth)
                         }
                     }
                     .disabled(!features.gameSettings)
@@ -54,7 +58,7 @@ struct NotProtonPresetView: View {
             }
         }
         .padding(20)
-        .frame(width: 520, height: 465)
+        .frame(width: 520, height: 520)
         .task {
             let settings = settings, id = appID
             features = await Task.detached { settings.capabilities }.value

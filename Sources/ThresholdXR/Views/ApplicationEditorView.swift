@@ -38,6 +38,7 @@ struct ApplicationEditorView: View {
     @State private var identifier: String
     @State private var arguments: String
     @State private var environment: String
+    @State private var asw: NotProtonGameSettings.ASW
     @State private var components: String
     @State private var additional: String
     @State private var error: String?
@@ -58,7 +59,10 @@ struct ApplicationEditorView: View {
         } else {
             _arguments = State(initialValue: Self.pretty(object.removeValue(forKey: "arguments") ?? []))
         }
-        _environment = State(initialValue: Self.pretty(object.removeValue(forKey: "environment") ?? [:]))
+        var envDict = object.removeValue(forKey: "environment") as? [String: String] ?? [:]
+        let initialASW = envDict.removeValue(forKey: "XRT_ASW").flatMap(NotProtonGameSettings.ASW.init(rawValue:)) ?? .default
+        _asw = State(initialValue: initialASW)
+        _environment = State(initialValue: Self.pretty(envDict))
         _components = State(initialValue: Self.pretty(object.removeValue(forKey: "components") ?? [:]))
         _additional = State(initialValue: Self.pretty(object))
     }
@@ -76,6 +80,9 @@ struct ApplicationEditorView: View {
                     TextField("ID", text: $identifier).disabled(runtime)
                     TextField("Symbol name", text: $icon)
                     TextField("OpenXR application name", text: $clientName)
+                    Picker("ASW motion reprojection", selection: $asw) {
+                        ForEach(NotProtonGameSettings.ASW.allCases) { Text($0.title).tag($0) }
+                    }
                     if !runtime {
                         HStack {
                             TextField("Application or executable path", text: $path)
@@ -119,7 +126,7 @@ struct ApplicationEditorView: View {
     }
 
     private func jsonEditor(_ text: Binding<String>, height: CGFloat) -> some View {
-        TextEditor(text: text).font(.system(.caption, design: .monospaced))
+        JSONTextEditor(text: text)
             .frame(height: height).border(.secondary.opacity(0.3))
     }
 
@@ -131,8 +138,13 @@ struct ApplicationEditorView: View {
     private func save() {
         do {
             guard let args = try JSONSerialization.jsonObject(with: Data(arguments.utf8)) as? [String],
-                  let env = try JSONSerialization.jsonObject(with: Data(environment.utf8)) as? [String: String] else {
+                  var env = try JSONSerialization.jsonObject(with: Data(environment.utf8)) as? [String: String] else {
                 throw ApplicationEditingError.invalid("Arguments must be an array of strings; environment must be an object of string values.")
+            }
+            if let aswValue = asw.envValue {
+                env["XRT_ASW"] = aswValue
+            } else {
+                env.removeValue(forKey: "XRT_ASW")
             }
             var object: [String: Any] = [:]
             if runtime {
@@ -163,5 +175,42 @@ struct ApplicationEditorView: View {
             Task { await model.discoverComponents() }
             dismiss()
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct JSONTextEditor: NSViewRepresentable {
+    @Binding var text: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSTextView.scrollableTextView()
+        let editor = scrollView.documentView as! NSTextView
+        editor.isRichText = false
+        editor.allowsUndo = true
+        editor.font = .monospacedSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .regular)
+        editor.isAutomaticQuoteSubstitutionEnabled = false
+        editor.isAutomaticDashSubstitutionEnabled = false
+        editor.isAutomaticTextReplacementEnabled = false
+        editor.isAutomaticSpellingCorrectionEnabled = false
+        editor.delegate = context.coordinator
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.text = $text
+        let editor = scrollView.documentView as! NSTextView
+        if editor.string != text { editor.string = text }
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var text: Binding<String>
+
+        init(text: Binding<String>) { self.text = text }
+
+        func textDidChange(_ notification: Notification) {
+            guard let editor = notification.object as? NSTextView else { return }
+            text.wrappedValue = editor.string
+        }
     }
 }
