@@ -433,7 +433,7 @@
       "appid": 8870,
       "key": "8870",
       "listed": true,
-      "name": "BioShock Infinite",
+      "name": "BioShock Infinite: Legacy Edition",
       "platforms": [
         "linux",
         "macos",
@@ -2006,7 +2006,7 @@
       "appid": 409710,
       "key": "409710",
       "listed": true,
-      "name": "BioShock™ Remastered",
+      "name": "BioShock: Legacy Edition",
       "platforms": [
         "macos",
         "windows"
@@ -2017,7 +2017,7 @@
       "appid": 409720,
       "key": "409720",
       "listed": true,
-      "name": "BioShock™ 2 Remastered",
+      "name": "BioShock 2: Legacy Edition",
       "platforms": [
         "macos",
         "windows"
