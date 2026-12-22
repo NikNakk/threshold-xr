@@ -8,6 +8,10 @@ enum DeveloperCommands {
         Usage:
           threshold-xr-service dev smoke --output DIRECTORY [--runtime MANIFEST] [--sdk-prefix DIRECTORY]
           threshold-xr-service dev compare BASELINE CANDIDATE
+          threshold-xr-service dev probe {metal,vulkan,d3d11,openbrush,talos,hl2vr,earth,alyx-input} --output DIRECTORY [--replay FILE]
+          threshold-xr-service dev probe compare-game BASELINE CANDIDATE
+          threshold-xr-service dev stack {save,list,diff,activate} --help
+          threshold-xr-service dev test {list,run,compare} --help
 
         Smoke uses the installed Monado LaunchAgent and temporarily selects its simulator.
         The output directory must be new. Compare accepts report directories or report.json files.
@@ -18,6 +22,16 @@ enum DeveloperCommands {
         case "--help":
             print(usage)
             return 0
+        case "stack", "test", "probe":
+            let isProbe = arguments.first == "probe"
+            guard let script = probeSource()?.deletingLastPathComponent().appending(path: isProbe ? "Regression/probe.py" : "Regression/suite.py"),
+                  let helper = Bundle.main.executableURL else { throw CommandError("Regression resources missing.") }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+            process.arguments = ["-I", "-B", script.path] + (isProbe ? Array(arguments.dropFirst()) : [helper.path] + arguments)
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus
         case "smoke":
             let options = try SmokeOptions(Array(arguments.dropFirst()), usage: usage)
             let run = Task { try await smoke(options) }

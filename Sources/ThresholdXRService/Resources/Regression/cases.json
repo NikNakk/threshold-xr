@@ -1,0 +1,65 @@
+{
+  "hl2vr": {
+    "title": "Half-Life 2 VR Mod", "route": "Win32 / D3D9 / DXVK / KosmicKrisp / xrizer",
+    "components": ["bridge","dxvk","kosmickrisp","xrizer"],
+    "scene": "Load a fixed save before a level transition with a weapon equipped.",
+    "actions": "Turn slowly, aim, fire, reload, walk the same route. After measurement cross the level boundary.",
+    "expect": "Weapon aligns with tracked hand, inputs work and the next level renders in stereo."
+  },
+  "talos": {
+    "title": "The Talos Principle VR", "route": "Win64 / Vulkan / KosmicKrisp / xrizer",
+    "components": ["bridge","kosmickrisp","xrizer"],
+    "scene": "Load the same puzzle entrance facing the gate.",
+    "actions": "Pan across the courtyard, move to the first object, pick it up and put it down.",
+    "expect": "Outdoor shading is stable in both eyes and interaction follows the controller."
+  },
+  "earth": {
+    "title": "Google Earth VR", "route": "Windows / OpenGL / Zink / KosmicKrisp / xrizer",
+    "components": ["bridge","zink","kosmickrisp","xrizer"],
+    "scene": "Open a saved landmark at a fixed altitude. Wait for tiles to settle.",
+    "actions": "Orbit, zoom to street level, then return to the saved view.",
+    "expect": "Terrain stays correctly oriented with no stale eye textures. Record network or tile delays separately."
+  },
+  "alyx": {
+    "title": "Half-Life Alyx Native", "route": "Klepton / native Vulkan / KosmicKrisp / native xrizer",
+    "components": ["klepton","xrizer","kosmickrisp"],
+    "scene": "Load a fixed balcony save with a loose object in reach.",
+    "actions": "Look over the railing, lean, pick up the object, rotate and release it.",
+    "expect": "Correct depth, lit geometry and tracked hands. Object interaction works."
+  },
+  "sourcevr": {
+    "title": "Quest SourceVR", "route": "Klepton / GLES / Zink / KosmicKrisp",
+    "components": ["klepton","zink","kosmickrisp"],
+    "scene": "Load a fixed map and spawn facing a textured wall.",
+    "actions": "Turn, move through a doorway, use an object and open the pause menu.",
+    "expect": "Correct textures, orientation, controls and readable menu in both eyes."
+  },
+  "stray": {
+    "title": "Stray", "route": "macOS / Metal / VR mod",
+    "components": ["metal","mod"],
+    "scene": "Load a fixed checkpoint with foreground and distant geometry.",
+    "actions": "Walk a fixed route, look around and trigger a jump.",
+    "expect": "Camera follows the mod correctly, stereo depth survives the jump and UI remains readable."
+  },
+  "openbrush": {
+    "title": "Open Brush", "route": "macOS / Metal / OpenXR",
+    "components": ["metal"],
+    "scene": "Start with an empty sketch and the same brush and colour.",
+    "actions": "Draw a figure eight, move around it, undo and redo.",
+    "expect": "Stroke remains world locked and the tool follows the tracked hand."
+  },
+  "exd": {
+    "title": "EXD", "route": "Windows / D3D11 / DXMT / OpenXR",
+    "components": ["bridge","dxmt"],
+    "scene": "Start the same level from the menu. Record first-load shader stalls.",
+    "actions": "Move and turn in the starting area. Reload the level after measurement.",
+    "expect": "Both loads complete without a swapchain timeout or exit. Check the bridge log."
+  },
+  "turing": {
+    "title": "The Turing Test", "route": "Windows / UEVR / D3D11 / DXMT",
+    "components": ["bridge","dxmt","uevr"],
+    "scene": "Inject the pinned UEVR profile and load the same puzzle room.",
+    "actions": "Turn towards the door, aim, interact with a puzzle element and open the menu.",
+    "expect": "Injection succeeds, stereo is aligned, aiming works and UI remains visible."
+  }
+}

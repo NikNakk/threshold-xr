@@ -53,7 +53,7 @@ let desktopTargets: [Target] = [
     .target(name: "CThresholdArchive", linkerSettings: [.linkedLibrary("archive")]),
     .executableTarget(name: "ThresholdXR", dependencies: ["ThresholdCore"]),
     .executableTarget(name: "ThresholdXRService", dependencies: ["ThresholdCore"],
-                      resources: [.copy("Resources/OpenXRSmoke.m")]),
+                      resources: [.copy("Resources/OpenXRSmoke.m"), .copy("Resources/Regression")]),
     .testTarget(name: "ThresholdCoreTests", dependencies: ["ThresholdCore"]),
 ]
 

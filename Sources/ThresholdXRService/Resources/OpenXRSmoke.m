@@ -1,13 +1,35 @@
 // A bounded native OpenXR client for Threshold's simulator smoke test.
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#if defined(TXR_VULKAN)
+#define XR_USE_GRAPHICS_API_VULKAN
+#include <vulkan/vulkan.h>
+#include <unistd.h>
+#define POOL
+#define pauseBriefly() usleep(10000)
+#elif defined(TXR_D3D11)
+#define XR_USE_GRAPHICS_API_D3D11
+#define COBJMACROS
+#include <windows.h>
+#include <d3d11.h>
+#define POOL
+#define pauseBriefly() Sleep(10)
+#else
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
-
 #define XR_USE_GRAPHICS_API_METAL
+#define POOL @autoreleasepool
+#define pauseBriefly() [NSThread sleepForTimeInterval:0.01]
+#endif
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
 #include <time.h>
 
-enum { eyeCount = 2, framesToSubmit = 120 };
+#ifndef TXR_FRAME_COUNT
+#define TXR_FRAME_COUNT 120
+#endif
+enum { eyeCount = 2, framesToSubmit = TXR_FRAME_COUNT };
 
 static void stage(const char *name)
 {
@@ -30,9 +52,33 @@ static void check(XrResult result, const char *operation)
 
 #define CHECK(call) check((call), #call)
 
+#ifdef TXR_VULKAN
+#include "Regression/VulkanSmoke.h"
+#elif defined(TXR_D3D11)
+#include "Regression/D3D11Smoke.h"
+#else
+typedef XrSwapchainImageMetalKHR SmokeImage;
+typedef id<MTLCommandQueue> SmokeQueue;
+#define SMOKE_IMAGE_TYPE XR_TYPE_SWAPCHAIN_IMAGE_METAL_KHR
+#define SMOKE_EXTENSION XR_KHR_METAL_ENABLE_EXTENSION_NAME
+#endif
+
+static unsigned long long nowNs(void)
+{
+#ifdef TXR_D3D11
+    LARGE_INTEGER ticks, frequency;
+    QueryPerformanceCounter(&ticks);
+    QueryPerformanceFrequency(&frequency);
+    return ticks.QuadPart / frequency.QuadPart * 1000000000ULL +
+           ticks.QuadPart % frequency.QuadPart * 1000000000ULL / frequency.QuadPart;
+#else
+    return clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+#endif
+}
+
 typedef struct {
     XrSwapchain handle;
-    XrSwapchainImageMetalKHR *images;
+    SmokeImage *images;
     XrExtent2Di extent;
 } Eye;
 
@@ -45,14 +91,24 @@ static int64_t colorFormat(XrSession session)
     CHECK(xrEnumerateSwapchainFormats(session, count, &count, formats));
     for (uint32_t i = 0; i < count; i++) {
         switch (formats[i]) {
+#ifdef TXR_VULKAN
+        case VK_FORMAT_B8G8R8A8_UNORM:
+        case VK_FORMAT_R8G8B8A8_UNORM:
+        case VK_FORMAT_B8G8R8A8_SRGB:
+        case VK_FORMAT_R8G8B8A8_SRGB:
+#elif defined(TXR_D3D11)
+        case DXGI_FORMAT_R8G8B8A8_UNORM:
+        case DXGI_FORMAT_B8G8R8A8_UNORM:
+#else
         case MTLPixelFormatBGRA8Unorm:
         case MTLPixelFormatBGRA8Unorm_sRGB:
         case MTLPixelFormatRGBA8Unorm:
         case MTLPixelFormatRGBA8Unorm_sRGB:
+#endif
             return formats[i];
         }
     }
-    fail("The runtime advertised no supported 8-bit RGBA or BGRA Metal format.");
+    fail("The runtime advertised no supported 8-bit RGBA or BGRA format.");
     return 0;
 }
 
@@ -60,7 +116,11 @@ static Eye createEye(XrSession session, XrViewConfigurationView view, int64_t fo
 {
     XrSwapchainCreateInfo info = {
         .type = XR_TYPE_SWAPCHAIN_CREATE_INFO,
-        .usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT,
+        .usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT
+#ifdef TXR_VULKAN
+                    | XR_SWAPCHAIN_USAGE_TRANSFER_DST_BIT
+#endif
+                    ,
         .format = format,
         .sampleCount = 1,
         .width = view.recommendedImageRectWidth,
@@ -76,12 +136,12 @@ static Eye createEye(XrSession session, XrViewConfigurationView view, int64_t fo
     if (!count) fail("The swapchain has no images.");
     eye.images = calloc(count, sizeof(*eye.images));
     if (!eye.images) fail("Could not allocate swapchain image descriptors.");
-    for (uint32_t i = 0; i < count; i++) eye.images[i].type = XR_TYPE_SWAPCHAIN_IMAGE_METAL_KHR;
+    for (uint32_t i = 0; i < count; i++) eye.images[i].type = SMOKE_IMAGE_TYPE;
     CHECK(xrEnumerateSwapchainImages(eye.handle, count, &count, (XrSwapchainImageBaseHeader *)eye.images));
     return eye;
 }
 
-static void renderEye(Eye eye, id<MTLCommandQueue> queue, uint32_t index)
+static void renderEye(Eye eye, SmokeQueue queue, uint32_t index)
 {
     uint32_t imageIndex = 0;
     CHECK(xrAcquireSwapchainImage(eye.handle, &(XrSwapchainImageAcquireInfo){
@@ -90,6 +150,9 @@ static void renderEye(Eye eye, id<MTLCommandQueue> queue, uint32_t index)
     CHECK(xrWaitSwapchainImage(eye.handle, &(XrSwapchainImageWaitInfo){
         .type = XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO, .timeout = 1000000000
     }));
+#if defined(TXR_VULKAN) || defined(TXR_D3D11)
+    clearEye(queue, eye.images[imageIndex], index);
+#else
     MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture = (__bridge id<MTLTexture>)eye.images[imageIndex].texture;
     pass.colorAttachments[0].loadAction = MTLLoadActionClear;
@@ -104,6 +167,7 @@ static void renderEye(Eye eye, id<MTLCommandQueue> queue, uint32_t index)
     if (buffer.status != MTLCommandBufferStatusCompleted) {
         fail(buffer.error.localizedDescription.UTF8String ?: "The Metal command buffer did not complete.");
     }
+#endif
     CHECK(xrReleaseSwapchainImage(eye.handle, &(XrSwapchainImageReleaseInfo){
         .type = XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO
     }));
@@ -126,17 +190,27 @@ static XrSessionState pollState(XrInstance instance, XrSessionState state)
     }
 }
 
-static void submitFrames(XrInstance instance, XrSession session, XrSpace space, Eye *eyes, id<MTLCommandQueue> queue)
+#ifdef TXR_REPLAY
+#include "Regression/ReplaySmoke.h"
+#define PROBE_SPACE XR_REFERENCE_SPACE_TYPE_STAGE
+#else
+#define PROBE_SPACE XR_REFERENCE_SPACE_TYPE_LOCAL
+#endif
+
+static void submitFrames(XrInstance instance, XrSession session, XrSpace space, Eye *eyes, SmokeQueue queue)
 {
     XrSessionState state = XR_SESSION_STATE_READY;
     unsigned submitted = 0;
     while (submitted < framesToSubmit) {
-        @autoreleasepool {
+        POOL {
             state = pollState(instance, state);
             if (state == XR_SESSION_STATE_STOPPING) fail("The session stopped before all stereo frames were submitted.");
             XrFrameState frame = {.type = XR_TYPE_FRAME_STATE};
+#ifdef TXR_REPLAY
+            __atomic_store_n(cursor, submitted, __ATOMIC_RELEASE);
+#endif
             CHECK(xrWaitFrame(session, &(XrFrameWaitInfo){.type = XR_TYPE_FRAME_WAIT_INFO}, &frame));
-            uint64_t start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+            uint64_t start = nowNs();
             CHECK(xrBeginFrame(session, &(XrFrameBeginInfo){.type = XR_TYPE_FRAME_BEGIN_INFO}));
             XrFrameEndInfo end = {
                 .type = XR_TYPE_FRAME_END_INFO,
@@ -149,7 +223,12 @@ static void submitFrames(XrInstance instance, XrSession session, XrSpace space, 
                 .viewCount = eyeCount, .views = projections,
             };
             const XrCompositionLayerBaseHeader *layers[] = {(const XrCompositionLayerBaseHeader *)&layer};
+#ifdef TXR_REPLAY
+            if (frame.shouldRender && state == XR_SESSION_STATE_FOCUSED) {
+                observeReplay(session, space, frame.predictedDisplayTime, submitted);
+#else
             if (frame.shouldRender) {
+#endif
                 XrView views[eyeCount] = {{.type = XR_TYPE_VIEW}, {.type = XR_TYPE_VIEW}};
                 XrViewState viewState = {.type = XR_TYPE_VIEW_STATE};
                 uint32_t count = 0;
@@ -172,7 +251,7 @@ static void submitFrames(XrInstance instance, XrSession session, XrSpace space, 
             CHECK(xrEndFrame(session, &end));
             if (end.layerCount) {
                 submitted++;
-                printf("submit_ns=%llu\n", clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - start);
+                printf("submit_ns=%llu\n", nowNs() - start);
             }
         }
     }
@@ -181,9 +260,9 @@ static void submitFrames(XrInstance instance, XrSession session, XrSpace space, 
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
-    @autoreleasepool {
+    POOL {
         stage("runtime");
-        const char *extensions[] = {XR_KHR_METAL_ENABLE_EXTENSION_NAME};
+        const char *extensions[] = {SMOKE_EXTENSION};
         XrInstanceCreateInfo info = {
             .type = XR_TYPE_INSTANCE_CREATE_INFO,
             .applicationInfo = {.applicationName = "Threshold OpenXR Smoke", .apiVersion = XR_MAKE_VERSION(1, 0, 0)},
@@ -200,20 +279,28 @@ int main(void)
         CHECK(xrGetSystem(instance, &(XrSystemGetInfo){
             .type = XR_TYPE_SYSTEM_GET_INFO, .formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY,
         }, &system));
+#if defined(TXR_VULKAN) || defined(TXR_D3D11)
+        SmokeBinding binding = graphics(instance, system);
+        SmokeQueue queue = &binding;
+#else
         PFN_xrVoidFunction function = NULL;
         CHECK(xrGetInstanceProcAddr(instance, "xrGetMetalGraphicsRequirementsKHR", &function));
         XrGraphicsRequirementsMetalKHR requirements = {.type = XR_TYPE_GRAPHICS_REQUIREMENTS_METAL_KHR};
         CHECK(((PFN_xrGetMetalGraphicsRequirementsKHR)function)(instance, system, &requirements));
         id<MTLDevice> device = (__bridge id<MTLDevice>)requirements.metalDevice;
-        id<MTLCommandQueue> queue = [device newCommandQueue];
+        SmokeQueue queue = [device newCommandQueue];
         if (!queue) fail("The runtime returned no usable Metal graphics device.");
         XrGraphicsBindingMetalKHR binding = {
             .type = XR_TYPE_GRAPHICS_BINDING_METAL_KHR, .commandQueue = (__bridge void *)queue,
         };
+#endif
         XrSession session;
         CHECK(xrCreateSession(instance, &(XrSessionCreateInfo){
             .type = XR_TYPE_SESSION_CREATE_INFO, .next = &binding, .systemId = system,
         }, &session));
+#ifdef TXR_REPLAY
+        setupReplay(instance, session);
+#endif
         XrViewConfigurationView views[eyeCount] = {
             {.type = XR_TYPE_VIEW_CONFIGURATION_VIEW}, {.type = XR_TYPE_VIEW_CONFIGURATION_VIEW}
         };
@@ -223,7 +310,7 @@ int main(void)
         if (count != eyeCount) fail("The runtime did not advertise two stereo views.");
         XrSessionState state = XR_SESSION_STATE_UNKNOWN;
         while ((state = pollState(instance, state)) != XR_SESSION_STATE_READY) {
-            [NSThread sleepForTimeInterval:0.01];
+            pauseBriefly();
         }
         CHECK(xrBeginSession(session, &(XrSessionBeginInfo){
             .type = XR_TYPE_SESSION_BEGIN_INFO, .primaryViewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO,
@@ -234,7 +321,7 @@ int main(void)
         Eye eyes[eyeCount] = {createEye(session, views[0], format), createEye(session, views[1], format)};
         XrSpace space;
         CHECK(xrCreateReferenceSpace(session, &(XrReferenceSpaceCreateInfo){
-            .type = XR_TYPE_REFERENCE_SPACE_CREATE_INFO, .referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL,
+            .type = XR_TYPE_REFERENCE_SPACE_CREATE_INFO, .referenceSpaceType = PROBE_SPACE,
             .poseInReferenceSpace = {.orientation = {.w = 1}},
         }, &space));
         submitFrames(instance, session, space, eyes, queue);
@@ -242,7 +329,7 @@ int main(void)
         stage("shutdown");
         CHECK(xrRequestExitSession(session));
         while ((state = pollState(instance, state)) != XR_SESSION_STATE_STOPPING) {
-            [NSThread sleepForTimeInterval:0.01];
+            pauseBriefly();
         }
         CHECK(xrEndSession(session));
         CHECK(xrDestroySpace(space));
@@ -250,7 +337,13 @@ int main(void)
             CHECK(xrDestroySwapchain(eyes[i].handle));
             free(eyes[i].images);
         }
+#ifdef TXR_REPLAY
+        closeReplay();
+#endif
         CHECK(xrDestroySession(session));
+#if defined(TXR_VULKAN) || defined(TXR_D3D11)
+        destroyGraphics(queue);
+#endif
         CHECK(xrDestroyInstance(instance));
         stage("complete");
     }

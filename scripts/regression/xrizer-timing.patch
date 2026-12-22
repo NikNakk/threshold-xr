@@ -1,0 +1,60 @@
+diff --git a/src/graphics_backends/d3d11_gl.rs b/src/graphics_backends/d3d11_gl.rs
+--- a/src/graphics_backends/d3d11_gl.rs
++++ b/src/graphics_backends/d3d11_gl.rs
+@@ -740,7 +740,8 @@ impl GlSource {
+             // The copy runs on DXMT's queue: GL's rendering must be complete first.
+             let waiting = std::time::Instant::now();
+             unsafe { (self.gl.finish)() };
+-            state.gl_wait += waiting.elapsed();
++            let wait = waiting.elapsed();
++            state.gl_wait += wait;
+             let src_box = D3D11_BOX {
+                 left: region.x as u32,
+                 top: region.y as u32,
+@@ -791,6 +792,7 @@ impl GlSource {
+                     }
+                 }
+             }
++            Self::trace_eye(eye, texture, started, wait);
+             state.copies += 1;
+             state.copy_time += started.elapsed();
+             state.copy_bytes += (region.width * region.height * 4) as usize;
+@@ -813,12 +815,38 @@ impl GlSource {
+         unsafe {
+             context.CopySubresourceRegion(dst, dst_slice, 0, 0, 0, &*staged, 0, Some(&src_box))
+         };
++        Self::trace_eye(eye, texture, started, std::time::Duration::ZERO);
+         Some(xr::Extent2Di {
+             width: (src_box.right - src_box.left) as i32,
+             height: (src_box.bottom - src_box.top) as i32,
+         })
+     }
+ 
++    // Diagnostic CPU timings only. Zero wait on the staging path means no
++    // explicit glFinish. Readback itself can still block on rendering.
++    fn trace_eye(
++        eye: vr::EVREye,
++        texture: GLuint,
++        start: std::time::Instant,
++        wait: std::time::Duration,
++    ) {
++        use std::sync::OnceLock;
++        static TRACE: OnceLock<Option<std::time::Instant>> = OnceLock::new();
++        if let Some(epoch) = TRACE.get_or_init(|| {
++            (std::env::var("XRIZER_GL_TIMINGS").as_deref() == Ok("1")).then_some(start)
++        }) {
++            let end = std::time::Instant::now();
++            log::info!(
++                "GL_TIMING {} {} {} {} {}",
++                eye as u32,
++                texture,
++                end.duration_since(*epoch).as_micros(),
++                end.duration_since(start).as_micros(),
++                wait.as_micros()
++            );
++        }
++    }
++
+     fn report(&self, state: &mut State, what: &str) {
+         if state.copies == 450 {
+             let per_copy = |d: std::time::Duration| d.as_secs_f64() * 1000.0 / state.copies as f64;
