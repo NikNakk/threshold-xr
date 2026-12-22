@@ -609,6 +609,12 @@ final class AppModel {
         }
         launches.observe(status)
         connectToHomeIfRunning()
+        // Recheck on normal refreshes so a busy Home can finish its foreground session first.
+        if !isSwitchingStack, homeBusy == nil,
+           homeStatus?.needsRestartAfterSwitch(to: status.registration) == true, thresholdHomeAvailable {
+            record(.info, "Restarting Threshold Home to use the active OpenXR runtime.")
+            restartThresholdHome()
+        }
         loadMonadoSettings(status: status)
         refreshCalibrationState(from: status)
     }
@@ -943,7 +949,7 @@ final class AppModel {
     var thresholdHomeAvailable: Bool { homeApplicationURL != nil }
 
     func launchThresholdHome() {
-        guard homeStatus == nil, homeBusy == nil else { return }
+        guard !isSwitchingStack, homeStatus == nil, homeBusy == nil else { return }
         guard let url = homeApplicationURL else {
             error = UserFacingError("Threshold Home was not found",
                                     message: "This copy of Threshold XR has no Threshold Home helper, and no SwiftXR Shell is installed.",
@@ -951,7 +957,22 @@ final class AppModel {
             return
         }
         homeBusy = .starting
+        Task {
+            // A switch can begin while launchctl is reading the session environment.
+            let revision = stackRevision
+            let registration = await controller.currentRegistration()
+            guard homeBusy == .starting, homeStatus == nil else { return }
+            guard !isSwitchingStack, revision == stackRevision else {
+                homeBusy = nil
+                return
+            }
+            openThresholdHome(at: url, registration: registration)
+        }
+    }
+
+    private func openThresholdHome(at url: URL, registration: OpenXRRegistration) {
         let configuration = NSWorkspace.OpenConfiguration()
+        configuration.environment = registration.launchEnvironment
         configuration.activates = true
         // A separately installed Shell runs headless too; its status shows here.
         configuration.arguments = ["--managed"]
@@ -995,10 +1016,17 @@ final class AppModel {
 
     /// Stops Home and starts it again, e.g. after granting a permission.
     func restartThresholdHome() {
+        guard !isSwitchingStack, homeBusy == nil, let status = homeStatus else { return }
+        let previous = NSRunningApplication(processIdentifier: status.pid)
         stopThresholdHome()
         Task {
-            for _ in 0..<60 where homeStatus != nil || homeBusy != nil {
+            // The control socket can close before Launch Services sees the process exit.
+            for _ in 0..<60 where homeStatus != nil || homeBusy != nil || previous?.isTerminated == false {
                 try? await Task.sleep(for: .milliseconds(250))
+            }
+            guard previous?.isTerminated != false else {
+                record(.warning, "Threshold Home is still exiting. Try starting it again.")
+                return
             }
             launchThresholdHome()
         }

@@ -66,6 +66,7 @@ trap 'rm -rf "$staging"' EXIT
 app="$staging/$name.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/$executable"
+cp -R "${binary:h}/ThresholdXR_ThresholdCore.bundle" "$app/Contents/Resources/"
 cp "${repo:h}/docs/third-party/GyroView-MIT.txt" "$app/Contents/Resources/"
 
 # Build every standard macOS icon size from the checked-in 1024px artwork.
@@ -105,6 +106,7 @@ plutil -lint -s "$app/Contents/Info.plist"
 
 codesign --force --sign "$identity" --identifier "$bundle_id" "$app"
 codesign --verify --strict "$app"
+"$app/Contents/MacOS/$executable" --check-resources
 
 target="$destination/$name.app"
 rm -rf "$target"

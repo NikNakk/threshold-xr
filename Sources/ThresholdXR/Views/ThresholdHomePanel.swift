@@ -71,7 +71,7 @@ struct ThresholdHomePanel: View {
                 Label("Start Home", systemImage: "play.fill")
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!model.thresholdHomeAvailable || model.homeBusy != nil)
+            .disabled(!model.thresholdHomeAvailable || model.homeBusy != nil || model.isSwitchingStack)
         }
     }
 
@@ -156,10 +156,13 @@ struct ThresholdHomePanel: View {
             }
             if status.canRetryConnection {
                 Button {
-                    model.sendToHome(.retryConnection)
+                    // A failed OpenXR connection can leave the previous stack's library loaded.
+                    if model.thresholdHomeAvailable { model.restartThresholdHome() }
+                    else { model.sendToHome(.retryConnection) }
                 } label: {
                     Label("Retry Headset", systemImage: "arrow.clockwise")
                 }
+                .disabled(model.homeBusy != nil || model.isSwitchingStack)
             }
             Spacer()
         }

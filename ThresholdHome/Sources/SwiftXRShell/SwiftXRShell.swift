@@ -794,7 +794,8 @@ private final class SwiftXRShellAppDelegate: NSObject, NSApplicationDelegate {
             runtime: status.runtime, input: status.input, canGoHome: status.canGoHome,
             canSwitchModes: status.canSwitchModes, canStopApp: status.canStopApp,
             mouseCaptureEnabled: status.mouseCaptureEnabled, canRetryConnection: status.canRetryConnection,
-            notice: videoMode?.statusError ?? shellModel?.launchError
+            notice: videoMode?.statusError ?? shellModel?.launchError,
+            managedRuntimePath: ShellLaunch.managedRuntimePath
         ))
     }
 
@@ -1202,6 +1203,8 @@ enum ShellLaunch {
     static let isManaged = Bundle.main.object(forInfoDictionaryKey: "LSUIElement") as? Bool == true
         || CommandLine.arguments.contains("--managed")
 
+    static let managedRuntimePath = isManaged ? ProcessInfo.processInfo.environment["XR_RUNTIME_JSON"] : nil
+
     /// The name macOS lists this app under in Privacy & Security.
     static var appName: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "SwiftXR Shell"
@@ -1222,6 +1225,16 @@ struct SwiftXRShell {
     @MainActor
     static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
+        // Exercise the application catalogue's SwiftPM resource lookup before shipping Home.
+        if args == ["--check-resources"] {
+            let helper = LocalPackageManager.bundledHelper
+            guard FileManager.default.isReadableFile(atPath: helper.path) else {
+                fputs("Missing Threshold Home resource: \(helper.path)\n", stderr)
+                exit(EXIT_FAILURE)
+            }
+            print("Verified Threshold Home resources at \(helper.path)")
+            return
+        }
         if let command = args.first, ["--inspect-insv", "--preview-insv", "--benchmark-insv", "--stereo-preview-insv", "--generate-spherical-depth-insv", "--depth-reprojection-insv", "--export-da360-insv", "--scale-track-insv", "--depth-queue-insv"].contains(command) {
             do { try await INSVCommand.run(args) }
             catch {

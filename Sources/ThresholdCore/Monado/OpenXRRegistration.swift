@@ -60,6 +60,12 @@ public struct OpenXRRegistration: Sendable, Equatable {
     public var processOverride: String?
     public var candidates: [ActiveRuntimeCandidate]
 
+    /// A long-running launcher can still have the previous stack in its process environment.
+    public var launchEnvironment: [String: String] {
+        guard let path = sessionOverride ?? activeRuntime?.url.path, !path.isEmpty else { return [:] }
+        return ["XR_RUNTIME_JSON": path]
+    }
+
     /// The manifest a GUI application would load: the session override if
     /// set, else the first existing active runtime.
     public var effectiveManifest: OpenXRRuntimeManifest? {

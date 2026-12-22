@@ -33,6 +33,48 @@ func sampleStatus(_ mode: HomeStatus.Mode = .home, foreground: String = "Home") 
 @Suite("Home control channel", .serialized)
 @MainActor
 struct HomeControlTests {
+    @Test func homeLaunchReadsCurrentStackOnEveryStart() async throws {
+        let home = try TemporaryDirectory()
+        let key = "XR_RUNTIME_JSON"
+        let session = Box("/first/openxr_monado.json")
+        let controller = MonadoController(
+            context: home.context(environment: [key: "/stale/openxr_monado.json"]),
+            runner: FakeRunner { args in
+                guard args == ["getenv", key] else { return CommandResult(exitCode: 1) }
+                return CommandResult(exitCode: 0, standardOutput: session.value + "\n")
+            }
+        )
+        let first = await controller.currentRegistration()
+        #expect(first.launchEnvironment == [key: session.value])
+        session.value = "/new stack/openxr_monado.json"
+        let switched = await controller.currentRegistration()
+        #expect(switched.launchEnvironment == [key: session.value])
+        session.value = ""
+        let active = try home.write(".config/openxr/1/active_runtime.json", "{}")
+        let fallback = await controller.currentRegistration()
+        #expect(fallback.launchEnvironment == [key: active.path])
+    }
+
+    @Test func stackSwitchOnlyRestartsIdleManagedHomeOnAnOldRuntime() throws {
+        let home = try TemporaryDirectory()
+        let registration = OpenXRRegistration.discover(context: home.context(), sessionOverride: "/new.json")
+        var status = sampleStatus()
+        #expect(!status.needsRestartAfterSwitch(to: registration))
+        status.managedRuntimePath = "/new.json"
+        #expect(!status.needsRestartAfterSwitch(to: registration))
+        status.managedRuntimePath = "/old.json"
+        #expect(status.needsRestartAfterSwitch(to: registration))
+        status.mode = .unavailable
+        #expect(status.needsRestartAfterSwitch(to: registration))
+        for mode in [HomeStatus.Mode.video, .desktop, .browser, .external, .connecting] {
+            status.mode = mode
+            #expect(!status.needsRestartAfterSwitch(to: registration))
+        }
+        status.mode = .home
+        status.canStopApp = true
+        #expect(!status.needsRestartAfterSwitch(to: registration))
+    }
+
     func socketURL() -> URL {
         URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "thc-\(UUID().uuidString.prefix(8)).sock")
     }

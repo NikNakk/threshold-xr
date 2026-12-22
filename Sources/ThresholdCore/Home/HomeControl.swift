@@ -15,6 +15,8 @@ public struct HomeStatus: Codable, Sendable, Equatable {
     public var foreground: String
     public var detail: String
     public var runtime: String
+    /// Only managed helpers report their launch manifest. Older helpers omit it.
+    public var managedRuntimePath: String?
     public var input: String
     public var canGoHome: Bool
     public var canSwitchModes: Bool
@@ -28,13 +30,14 @@ public struct HomeStatus: Codable, Sendable, Equatable {
     public init(protocolVersion: Int = HomeControl.protocolVersion, pid: Int32 = getpid(), mode: Mode,
                 foreground: String, detail: String, runtime: String, input: String,
                 canGoHome: Bool, canSwitchModes: Bool, canStopApp: Bool,
-                mouseCaptureEnabled: Bool, canRetryConnection: Bool, notice: String? = nil) {
+                mouseCaptureEnabled: Bool, canRetryConnection: Bool, notice: String? = nil, managedRuntimePath: String? = nil) {
         self.protocolVersion = protocolVersion
         self.pid = pid
         self.mode = mode
         self.foreground = foreground
         self.detail = detail
         self.runtime = runtime
+        self.managedRuntimePath = managedRuntimePath
         self.input = input
         self.canGoHome = canGoHome
         self.canSwitchModes = canSwitchModes
@@ -42,6 +45,14 @@ public struct HomeStatus: Codable, Sendable, Equatable {
         self.mouseCaptureEnabled = mouseCaptureEnabled
         self.canRetryConnection = canRetryConnection
         self.notice = notice
+    }
+
+    public func needsRestartAfterSwitch(to registration: OpenXRRegistration) -> Bool {
+        guard mode == .home || mode == .unavailable, !canStopApp,
+              let managedRuntimePath, let active = registration.launchEnvironment["XR_RUNTIME_JSON"] else {
+            return false
+        }
+        return managedRuntimePath != active
     }
 
     /// The macOS permission a notice says is missing, if any.

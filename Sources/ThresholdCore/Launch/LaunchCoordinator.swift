@@ -118,12 +118,7 @@ public final class LaunchCoordinator {
         targets[record.id] = target
 
         var launchTarget = target
-        if launchTarget.environment["XR_RUNTIME_JSON"] == nil,
-           let runtimePath = monado?.registration.sessionOverride ?? monado?.registration.activeRuntime?.url.path,
-           !runtimePath.isEmpty {
-            // Override any stale XR_RUNTIME_JSON inherited by Threshold XR before a stack switch.
-            launchTarget.environment["XR_RUNTIME_JSON"] = runtimePath
-        }
+        launchTarget.environment.merge(monado?.registration.launchEnvironment ?? [:]) { explicit, _ in explicit }
 
         let process: any LaunchedProcess
         do {

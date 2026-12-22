@@ -113,13 +113,18 @@ public actor MonadoController {
 
     public func setPolicy(_ policy: RuntimeQueryPolicy) { self.policy = policy }
 
+    /// Read launchd again at launch time, even if the last status predates a stack switch.
+    public func currentRegistration() async -> OpenXRRegistration {
+        let sessionRuntime = await service.sessionEnvironmentValue("XR_RUNTIME_JSON")
+        return OpenXRRegistration.discover(context: context, sessionOverride: sessionRuntime)
+    }
+
     /// Gathers the current status. `explicitQuery` asks for a libmonado
     /// query even when no other client is connected (the user accepted that
     /// it may start the idle-exit timer).
     public func refresh(explicitQuery: Bool = false, trackImmersiveSessions: Bool = false) async -> MonadoStatus {
         let installation = discoverInstallation()
-        let sessionRuntime = await service.sessionEnvironmentValue("XR_RUNTIME_JSON")
-        let registration = OpenXRRegistration.discover(context: context, sessionOverride: sessionRuntime)
+        let registration = await currentRegistration()
 
         var job: LaunchdJobStatus?
         var jobError: String?

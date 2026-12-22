@@ -123,6 +123,8 @@ if [[ -z ${SKIP_HOME:-} ]]; then
   home_app="$app/Contents/Helpers/$home_name.app"
   mkdir -p "$home_app/Contents/MacOS" "$home_app/Contents/Resources"
   cp "$bin_path/$home_executable" "$home_app/Contents/MacOS/$home_executable"
+  # SwiftPM resolves Bundle.module relative to the running helper's own bundle.
+  cp -R "$bin_path/ThresholdXR_ThresholdCore.bundle" "$home_app/Contents/Resources/"
   cp "$repo/docs/third-party/GyroView-MIT.txt" "$home_app/Contents/Resources/"
   make_icns "$home_icon_source" "$home_app/Contents/Resources/AppIcon.icns"
   cat > "$home_app/Contents/Info.plist" <<HOMEPLIST
@@ -149,6 +151,7 @@ HOMEPLIST
   plutil -lint -s "$home_app/Contents/Info.plist"
   # Sign the helper before the app that contains it.
   codesign "${sign_options[@]}" --identifier "$home_bundle_id" "$home_app"
+  "$home_app/Contents/MacOS/$home_executable" --check-resources
 fi
 
 cat > "$app/Contents/Info.plist" <<EOF
