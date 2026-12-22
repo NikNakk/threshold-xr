@@ -16,6 +16,9 @@ public struct NativeOverrideCommand: Sendable {
         Usage:
           threshold-xr-service native list [--json]
           threshold-xr-service native roles
+          threshold-xr-service native replace [ROLE PATH ...] [--windows ROLE PATH ...] [--dry-run]
+
+        replace replaces BOTH override lists, clearing every omitted role.
           threshold-xr-service native set ROLE PATH [ROLE PATH ...] [options]
           threshold-xr-service native clear ROLE [ROLE ...] [options]
           threshold-xr-service native clear --all [options]
@@ -46,7 +49,10 @@ public struct NativeOverrideCommand: Sendable {
         case apply(set: [Role: URL], clear: Set<Role>, clearAll: Bool)
     }
 
+    private static let nothingToChange = "Nothing to change: the native overrides are already set this way."
+
     public struct Options: Equatable, Sendable {
+        public var replaceBoth = false
         public var dryRun = false
         public var windows: [WindowsRole: URL] = [:]
         public var uevr: URL?
@@ -132,8 +138,9 @@ public struct NativeOverrideCommand: Sendable {
         case "roles":
             guard rest.isEmpty else { throw UsageError(usage) }
             action = .roles
-        case "set":
-            guard rest.count.isMultiple(of: 2), !rest.isEmpty || !options.windows.isEmpty else {
+        case "set", "replace":
+            options.replaceBoth = verb == "replace"
+            guard rest.count.isMultiple(of: 2), options.replaceBoth || !rest.isEmpty || !options.windows.isEmpty else {
                 throw UsageError("set takes ROLE PATH pairs.\n\n\(usage)")
             }
             var set: [Role: URL] = [:]
@@ -142,7 +149,7 @@ public struct NativeOverrideCommand: Sendable {
                 guard set[role] == nil else { throw UsageError("\(name(role)) is given twice.") }
                 set[role] = path(rest[index + 1], directory: directory, home: home)
             }
-            action = .apply(set: set, clear: [], clearAll: false)
+            action = .apply(set: set, clear: [], clearAll: options.replaceBoth)
         case "clear", "restore":
             guard all != !rest.isEmpty else { throw UsageError("clear takes ROLE names or --all.\n\n\(usage)") }
             action = .apply(set: [:], clear: Set(try roles(rest)), clearAll: all)
@@ -176,7 +183,7 @@ public struct NativeOverrideCommand: Sendable {
     /// The complete selection to hand to `applyLocalBuildOverrides`. As in the app, a service
     /// change reapplies the saved Windows overrides so the plugin is checked against it.
     public static func plan(saved: [Role: URL], savedWindows: [WindowsRole: URL], set: [Role: URL], clear: Set<Role>,
-                            clearAll: Bool, windows: [WindowsRole: URL]) throws -> Plan {
+                            clearAll: Bool, windows: [WindowsRole: URL], replaceBoth: Bool = false) throws -> Plan {
         if let missing = clear.sorted(by: { $0.rawValue < $1.rawValue }).first(where: { saved[$0] == nil && set[$0] == nil }) {
             throw UsageError("\(name(missing)) has no native override to clear.")
         }
@@ -188,13 +195,15 @@ public struct NativeOverrideCommand: Sendable {
         next.merge(set) { $1 }
         let changesService = next[.monado] != saved[.monado] || next[.kosmickrisp] != saved[.kosmickrisp]
         var nextWindows: [WindowsRole: URL]?
-        if !windows.isEmpty {
+        if replaceBoth {
+            nextWindows = windows.isEmpty && savedWindows.isEmpty ? nil : windows
+        } else if !windows.isEmpty {
             nextWindows = savedWindows.merging(windows) { $1 }
         } else if changesService && !savedWindows.isEmpty {
             nextWindows = savedWindows
         }
         if next == saved && nextWindows.map({ $0 == savedWindows }) ?? true {
-            throw UsageError("Nothing to change: the native overrides are already set this way.")
+            throw UsageError(nothingToChange)
         }
         return Plan(native: next, windows: nextWindows, changesService: changesService)
     }
@@ -253,8 +262,15 @@ public struct NativeOverrideCommand: Sendable {
             output(Self.describe(current.paths, json: json, home: context.homeDirectory))
             return 0
         case let .apply(set, clear, clearAll):
-            let plan = try Self.plan(saved: current.paths, savedWindows: current.windows, set: set, clear: clear,
-                                     clearAll: clearAll, windows: options.windows)
+            let plan: Plan
+            do {
+                plan = try Self.plan(saved: current.paths, savedWindows: current.windows, set: set, clear: clear,
+                                     clearAll: clearAll, windows: options.windows, replaceBoth: options.replaceBoth)
+            } catch let error as UsageError where error.message == Self.nothingToChange && !options.dryRun {
+                // Repeating a command still repairs a registration that was left behind.
+                guard Self.syncSystemRuntime(context: context, output: output, log: log) else { throw error }
+                return 0
+            }
             for (role, path) in plan.native.sorted(by: { $0.key.rawValue < $1.key.rawValue }) where set[role] != nil {
                 for note in Self.notes(for: role, path: path) { log(note + "\n") }
             }
@@ -269,7 +285,7 @@ public struct NativeOverrideCommand: Sendable {
                 (options.dryRun ? " (dry run):\n" : ":\n"))
             output(Self.describe(plan.native, json: false, home: context.homeDirectory))
             if let windows = plan.windows {
-                output("Windows overrides\(options.windows.isEmpty ? ", reapplied" : ""):\n")
+                output("Windows overrides\(options.replaceBoth ? ", replacing all" : options.windows.isEmpty ? ", reapplied" : ""):\n")
                 output(NotProtonOverrideCommand.describe(windows, json: false, home: context.homeDirectory))
             }
             if plan.changesService {
@@ -298,7 +314,24 @@ public struct NativeOverrideCommand: Sendable {
             try await activation.applyLocalBuildOverrides(plan.native, windows: plan.windows, uevr: uevr, log: log)
             output(plan.windows == nil ? "Native choices applied. Relaunch affected apps.\n" :
                 "Choices applied. The next Windows game launch uses the updated NotProton plugin.\n")
+            Self.syncSystemRuntime(context: context, output: output, log: log)
             return 0
+        }
+    }
+
+    /// Points a registered system OpenXR runtime at the service's own client, as the app does when
+    /// it refreshes. Returns whether it changed. A failure doesn't undo the applied builds.
+    @discardableResult
+    private static func syncSystemRuntime(context: DiscoveryContext, output: (String) -> Void,
+                                          log: (String) -> Void) -> Bool {
+        do {
+            let runtime = MonadoInstallation.discover(context: context).runtimeManifest
+            guard try SystemRuntimeRegistration.sync(runtime, context: context) else { return false }
+            output("Applications outside Threshold XR now use the same Monado.\n")
+            return true
+        } catch {
+            log("Could not update the system OpenXR runtime: \(error.localizedDescription)\n")
+            return false
         }
     }
 

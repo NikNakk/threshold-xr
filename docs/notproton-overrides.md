@@ -75,6 +75,11 @@ Changing `monado` or `kosmickrisp` reinstalls and restarts the Monado service, w
 running XR sessions; other roles take effect the next time an app starts. `--dry-run`
 shows the plan, including the new service's build tag, without changing anything.
 
+If you registered Threshold XR's Monado as the OpenXR runtime for other applications,
+`set`, `clear` and `replace` also point that registration
+(`~/Library/Application Support/Threshold XR/OpenXR/active_runtime.json`) at the service's
+own client, as the app does when it refreshes.
+
 Windows games' Monado clients must carry the service's build tag, and the NotProton plugin
 is checked against it. When the service changes, the saved Windows overrides are reapplied
 as in the app. Switch the clients in the same command with `--windows`:

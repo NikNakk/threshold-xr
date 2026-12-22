@@ -192,6 +192,43 @@ struct StackActivationTests {
         #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).program == fixture.executable.path)
     }
 
+    @Test(arguments: [true, false])
+    func nativeCommandKeepsTheSystemRuntimeInStep(registered: Bool) async throws {
+        let fixture = try Fixture()
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        let base = fixture.executable.deletingLastPathComponent().deletingLastPathComponent()
+        let local = fixture.home.url.appending(path: "local-prefix")
+        try FileManager.default.copyItem(at: base, to: local)
+        let context = fixture.home.context()
+        let manifest = SystemRuntimeRegistration.manifestURL(context: context)
+        if registered {
+            try SystemRuntimeRegistration.write(#require(OpenXRRuntimeManifest.load(fixture.runtime)), context: context)
+        }
+        func library() -> String? { OpenXRRuntimeManifest.load(manifest)?.libraryURL?.resolvingSymlinksInPath().path }
+        func expected(_ prefix: URL) -> String? {
+            registered ? prefix.appending(path: "lib/libopenxr_monado.dylib").resolvingSymlinksInPath().path : nil
+        }
+        func run(_ arguments: [String]) async throws {
+            let command = try NativeOverrideCommand.parse(arguments, directory: fixture.home.url, home: fixture.home.url)
+            #expect(try await command.run(context: context, activation: fixture.activation, output: { _ in }, log: { _ in }) == 0)
+        }
+
+        try await run(["set", "monado", local.path, "--dry-run"])
+        #expect(library() == expected(base))
+        try await run(["set", "monado", local.path])
+        #expect(library() == expected(local))
+        if registered {
+            // Left behind by a version that didn't update it: repeating the command repairs it.
+            try SystemRuntimeRegistration.write(#require(OpenXRRuntimeManifest.load(fixture.runtime)), context: context)
+            try await run(["set", "monado", local.path])
+            #expect(library() == expected(local))
+        }
+        await #expect(throws: NativeOverrideCommand.UsageError.self) { try await run(["set", "monado", local.path]) }
+        try await run(["clear", "monado"])
+        #expect(library() == expected(base))
+        #expect(FileManager.default.fileExists(atPath: manifest.path) == registered, "only a registered runtime is managed")
+    }
+
     @Test func failedSessionUpdateRestoresOriginalFilesAndLoadedService() async throws {
         let fixture = try Fixture()
         await fixture.runner.failSettingRuntime()

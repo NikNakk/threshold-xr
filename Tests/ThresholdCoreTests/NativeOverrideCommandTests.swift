@@ -11,6 +11,15 @@ struct NativeOverrideCommandTests {
         try Command.parse(args.split(separator: " ").map(String.init), directory: cwd, home: home)
     }
 
+    @Test func replaceClearsOmittedRolesOnBothSides() throws {
+        let command = try parse("replace --dry-run")
+        #expect(command.options.replaceBoth)
+        #expect(command.action == .apply(set: [:], clear: [], clearAll: true))
+        let plan = try Command.plan(saved: [.monado: cwd], savedWindows: [.monado: cwd],
+                                    set: [:], clear: [], clearAll: true, windows: [:], replaceBoth: true)
+        #expect(plan.native.isEmpty && plan.windows == [:] && plan.changesService)
+    }
+
     @Test func namesEveryRoleAndAcceptsStoredForms() {
         #expect(Command.Role.allCases.map(Command.name) ==
             ["monado", "kosmickrisp", "xrizer", "quest-host", "alyx-host", "zink", "openxr-loader", "vulkan-loader"])
