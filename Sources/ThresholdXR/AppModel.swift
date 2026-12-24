@@ -112,7 +112,7 @@ final class AppModel {
         }
     }
     private(set) var recommendedStack: StackReleaseCheck?
-    /// Recent experimental stacks, variants included, while following the experimental channel.
+    /// Recent experimental stacks, while following the experimental channel.
     private(set) var recentStacks: RecentStacks?
     private(set) var isCheckingRecommendedStack = false
     private(set) var windowsRequirements: WindowsSetupRequirements?
@@ -134,13 +134,18 @@ final class AppModel {
             wantsWindowsGames: wantsWindowsGames, windows: windowsRequirements,
             windowsPluginInstalled: windowsPluginInstalled,
             windowsCompatibility: windowsCompatibility,
-            crossOverRunnerBuilds: crossOverRunnerBuilds, notProtonVersion: notProtonVersion))
+            crossOverRunnerBuilds: crossOverRunnerBuilds, notProtonVersion: notProtonVersion,
+            followsExperimental: followExperimentalStacks))
     }
 
     /// The active published stack's Windows information, otherwise the recommended stack's.
     private var windowsCompatibility: WindowsCompatibility? {
         let active = stackActivationStatus?.active?.stackID
         return installedReleaseStacks.first { $0.id == active }?.stack.windows ?? recommendedStack?.stack?.stack.windows
+    }
+
+    var notProtonIsTooOld: Bool {
+        notProtonVersion.map { !WindowsCompatibility.isAtLeast($0, NotProtonPluginInstaller.minimumNotProtonVersion) } ?? false
     }
 
     func checkRecommendedStack() async {
@@ -194,7 +199,9 @@ final class AppModel {
     func installAndActivate(_ published: PublishedStack) async {
         let context = context
         let installer = releaseInstaller
-        let autoWindows = wantsWindowsGames || windowsPluginInstalled
+        // Without Apple's tools the plugin cannot be prepared; its own step installs it afterwards.
+        let hasTools = await DeveloperTools.isInstalled()
+        let autoWindows = (wantsWindowsGames || windowsPluginInstalled) && hasTools
         let uevr = savedUEVRFolder
         await switchStack(.installStack) { activation in
             let outcome = try await CuratedStackSetup(context: context, installer: installer, activation: activation)

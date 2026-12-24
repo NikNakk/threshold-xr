@@ -11,7 +11,7 @@ parser.add_argument('--id', required=True)
 parser.add_argument('--channel', choices=['experimental', 'stable'], default='experimental')
 parser.add_argument('--evidence', help='Recorded hardware evidence required for a stable stack')
 parser.add_argument('--min-crossover', help='Oldest supported CrossOver build for Steam Play, e.g. 26.3.0.39832')
-parser.add_argument('--min-notproton', help='Oldest supported NotProton version, e.g. 1.2.8')
+parser.add_argument('--min-notproton', help='Oldest supported NotProton version, e.g. 1.3.0')
 parser.add_argument('--tested-crossover', nargs=2, action='append', default=[], metavar=('BUILD', 'NOTPROTON'),
                     help='A CrossOver build and NotProton version tested with this stack (repeatable)')
 parser.add_argument('--tested-wine', action='append', default=[], metavar='VERSION',

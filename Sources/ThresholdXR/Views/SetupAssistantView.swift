@@ -15,7 +15,7 @@ struct SetupAssistantView: View {
         let checklist = model.setupChecklist
         VStack(alignment: .leading, spacing: 14) {
             Text("Set Up Threshold XR").font(.title2.bold())
-            Text("Threshold XR installs a tested set of components and checks everything OpenXR applications need. Each step shows the one thing to do next.")
+            Text("Threshold XR installs what your headset needs and checks that it all works together. Each step shows what to do next.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Form {
@@ -36,10 +36,10 @@ struct SetupAssistantView: View {
                     }
                 } footer: {
                     if !model.wantsWindowsGames {
-                        Text("Native and Quest applications need none of the Windows steps.")
+                        Text("You don't need this for Mac or Quest apps.")
                             .foregroundStyle(.secondary)
                     } else if checklist[.windowsPlugin]?.state.isDone == true {
-                        Text("In Steam: restart Steam, open the game's Properties → Compatibility and pick your NotProton tool, then turn on OpenXR (Threshold XR) under Developer.")
+                        Text("Next, restart Steam. For each VR game, open Properties → Compatibility and choose NotProton, then turn on OpenXR (Threshold XR) under Developer.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -52,7 +52,7 @@ struct SetupAssistantView: View {
                     Text(model.busyAction?.rawValue ?? "")
                 } else if model.isCheckingRecommendedStack {
                     ProgressView().controlSize(.small)
-                    Text("Checking for the recommended stack…")
+                    Text("Checking for new components…")
                 }
                 Spacer()
                 Button("Check Again") { Task { await model.refreshSetup() } }
@@ -73,18 +73,18 @@ struct SetupAssistantView: View {
         .alert(item: $model.stackActivationError) { error in
             Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
         }
-        .confirmationDialog("Install and activate \(confirmInstall.map { SetupChecklist.friendlyStackName($0.id) } ?? "")?", isPresented: Binding(
+        .confirmationDialog("Install \(confirmInstall.map { SetupChecklist.friendlyStackName($0.id) } ?? "")?", isPresented: Binding(
             get: { confirmInstall != nil }, set: { if !$0 { confirmInstall = nil } }
         ), presenting: confirmInstall) { stack in
-            Button("Install and Activate") { Task { await model.installAndActivate(stack) } }
+            Button("Install") { Task { await model.installAndActivate(stack) } }
         } message: { _ in
-            Text("Threshold XR downloads and verifies every component, switches Monado to this stack, and updates your Windows Steam plugin automatically if NotProton is set up. Running XR sessions will be interrupted.")
+            Text("Threshold XR downloads the components, checks them and starts using them. Close any VR games first, because this interrupts them. You can go back later from Components.")
         }
     }
 
-    static let panelSize = CGSize(width: 620, height: 700)
+    static let panelSize = CGSize(width: 620, height: 790)
 
-    private static let windowsSteps: Set<SetupChecklist.StepID> = [.rosetta, .windowsTools, .windowsPlugin]
+    private static let windowsSteps: Set<SetupChecklist.StepID> = [.rosetta, .developerTools, .windowsTools, .windowsPlugin]
 
     @ViewBuilder private func row(_ step: SetupChecklist.Step) -> some View {
         HStack(alignment: .top, spacing: 10) {
@@ -121,22 +121,23 @@ struct SetupAssistantView: View {
             if let stack = model.recommendedStack?.stack {
                 Button("Install…") { confirmInstall = stack }
                     .buttonStyle(.borderedProminent)
-            } else if !model.followExperimentalStacks {
-                Button("Try Experimental") { model.followExperimentalStacks = true }
+            } else if !model.followExperimentalStacks, model.recommendedStack?.error == nil {
+                Button("Use Experimental") { model.followExperimentalStacks = true }
                     .buttonStyle(.borderedProminent)
             }
         case (.stack, .done):
-            if let stack = model.recommendedStack?.stack, stack.id != model.stackActivationStatus?.active?.stackID {
+            if let stack = model.recommendedStack?.stack, let active = model.stackActivationStatus?.active?.stackID,
+               SetupChecklist.offer(stack.id, active: active) == .update {
                 Button("Update…") { confirmInstall = stack }
-                    .help("Install and activate \(SetupChecklist.friendlyStackName(stack.id)) instead of the current stack.")
+                    .help("Install \(SetupChecklist.friendlyStackName(stack.id)), which is newer than the components you use now.")
             }
         case (.service, .needsAction):
             if model.monado?.serviceState == .notLoaded {
-                Button("Load") { model.perform(.load) }.disabled(model.busyAction != nil)
+                Button("Turn On") { model.perform(.load) }.disabled(model.busyAction != nil)
             }
         case (.registration, .needsAction):
             if model.monado?.installation.runtimeManifest != nil {
-                Button("Use for My Account") {
+                Button("Use Threshold XR") {
                     Task {
                         await model.registerSystemRuntime(systemWide: false)
                         await model.refreshSetup()
@@ -155,13 +156,16 @@ struct SetupAssistantView: View {
                 Link("Apple Instructions", destination: URL(string: "https://support.apple.com/en-us/102527")!)
                     .font(.caption)
             }
+        case (.developerTools, .needsAction), (.developerTools, .optional):
+            Button("Install…") { Task { await DeveloperTools.requestInstall() } }
+                .help("Opens Apple's installer. When it finishes, choose Check Again.")
         case (.windowsTools, .needsAction):
             VStack(alignment: .trailing, spacing: 4) {
                 if model.windowsRequirements?.crossOverFound == false {
                     Link("Get CrossOver", destination: URL(string: "https://www.codeweavers.com/store/")!)
                 }
-                if model.windowsRequirements?.notProtonConfigured == false {
-                    Link("Get NotProton", destination: URL(string: "https://github.com/NotProtonNot/NotProton/releases")!)
+                if let windows = model.windowsRequirements, !windows.notProtonConfigured || model.notProtonIsTooOld {
+                    Link(windows.notProtonConfigured ? "Update NotProton" : "Get NotProton", destination: URL(string: "https://github.com/NotProtonNot/NotProton/releases")!)
                 }
             }
         case (.windowsPlugin, .needsAction):

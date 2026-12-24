@@ -5,6 +5,7 @@ public struct WindowsSetupRequirements: Sendable, Equatable {
     public let crossOverFound: Bool
     public let rosettaReceiptFound: Bool?
     public let notProtonConfigured: Bool
+    public var developerToolsFound = true
 
     public static func check(context: DiscoveryContext, registeredCrossOver: URL? = nil,
                              runner: any CommandRunning = ProcessCommandRunner()) async -> Self {
@@ -16,6 +17,7 @@ public struct WindowsSetupRequirements: Sendable, Equatable {
         let hasReceipt = receipt.flatMap { result in
             result.timedOut ? nil : result.succeeded
         }
-        return Self(crossOverFound: crossOver, rosettaReceiptFound: hasReceipt, notProtonConfigured: notProton)
+        return Self(crossOverFound: crossOver, rosettaReceiptFound: hasReceipt, notProtonConfigured: notProton,
+                    developerToolsFound: await DeveloperTools.isInstalled(runner: runner))
     }
 }

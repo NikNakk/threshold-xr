@@ -13,7 +13,7 @@ struct WindowsSetupRequirementsTests {
         #expect(checked.crossOverFound)
         #expect(checked.notProtonConfigured)
         #expect(checked.rosettaReceiptFound == true)
-        #expect(runner.recorded == [["--pkg-info", "com.apple.pkg.RosettaUpdateAuto"]])
+        #expect(runner.recorded == [["--pkg-info", "com.apple.pkg.RosettaUpdateAuto"], ["-p"]])
     }
 
     @Test func distinguishesMissingReceiptFromATimedOutCheck() async throws {
@@ -25,5 +25,17 @@ struct WindowsSetupRequirementsTests {
         let unavailable = await WindowsSetupRequirements.check(context: home.context(),
                                                                runner: FakeRunner { _ in .init(exitCode: 1, timedOut: true) })
         #expect(unavailable.rosettaReceiptFound == nil)
+    }
+
+    @Test func appleToolsAreFoundWithoutRunningTheirStubs() async throws {
+        let home = try TemporaryDirectory()
+        try home.write("Tools/usr/bin/python3", "")
+        let tools = home.url.appending(path: "Tools").path
+        let runner = FakeRunner { _ in .init(exitCode: 0, standardOutput: tools + "\n") }
+        #expect(await DeveloperTools.isInstalled(runner: runner))
+        #expect(runner.recorded == [["-p"]])
+        #expect(await !DeveloperTools.isInstalled(runner: FakeRunner { _ in .init(exitCode: 2) }))
+        // Xcode was deleted, but it is still the selected folder.
+        #expect(await !DeveloperTools.isInstalled(runner: FakeRunner { _ in .init(exitCode: 0, standardOutput: "/nonexistent/Xcode.app/Contents/Developer\n") }))
     }
 }

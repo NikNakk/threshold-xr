@@ -3,7 +3,7 @@ import SwiftUI
 import ThresholdCore
 
 struct WindowsRequirementsView: View {
-    static let panelSize = CGSize(width: 540, height: 440)
+    static let panelSize = CGSize(width: 540, height: 480)
 
     @Environment(\.dismiss) private var dismiss
     let context: DiscoveryContext
@@ -19,16 +19,20 @@ struct WindowsRequirementsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Set Up Windows XR").font(.title2.bold())
-            Text("Windows games in Steam use a NotProton Rosetta runner and a separately licensed copy of CrossOver.")
+            Text("Windows games in Steam run through NotProton and CrossOver. CrossOver is a paid app with a free trial.")
                 .foregroundStyle(.secondary)
             Form {
                 Section("Requirements") {
                     LabeledContent("CrossOver", value: requirements.map { $0.crossOverFound ? "Detected" : "Install separately" } ?? "Checking…")
-                    Link("CrossOver purchase and trial", destination: URL(string: "https://www.codeweavers.com/store/")!)
+                    Link("Get CrossOver", destination: URL(string: "https://www.codeweavers.com/store/")!)
                     LabeledContent("Rosetta", value: rosettaStatus)
                     Link("Apple’s Rosetta installation instructions", destination: URL(string: "https://support.apple.com/en-us/102527")!)
-                    LabeledContent("NotProton Rosetta tool", value: requirements.map { $0.notProtonConfigured ? "Ready" : "Set up in NotProton" } ?? "Checking…")
-                    Link("NotProton releases", destination: URL(string: "https://github.com/NotProtonNot/NotProton/releases")!)
+                    LabeledContent("Apple command line tools", value: requirements.map { $0.developerToolsFound ? "Detected" : "Installation needed" } ?? "Checking…")
+                    if requirements?.developerToolsFound == false {
+                        Button("Install Apple’s Tools…") { Task { await DeveloperTools.requestInstall() } }
+                    }
+                    LabeledContent("NotProton", value: requirements.map { $0.notProtonConfigured ? "Ready" : "Install it and follow its setup" } ?? "Checking…")
+                    Link("Get NotProton", destination: URL(string: "https://github.com/NotProtonNot/NotProton/releases")!)
                 }
             }
             .formStyle(.grouped)

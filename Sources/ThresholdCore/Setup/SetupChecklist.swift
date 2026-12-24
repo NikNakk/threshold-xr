@@ -4,7 +4,7 @@ import Foundation
 /// Pure, so the rules are testable without launchd, a network or a headset.
 public struct SetupChecklist: Sendable, Equatable {
     public enum StepID: String, Sendable, CaseIterable {
-        case stack, service, registration, headset, rosetta, windowsTools, windowsPlugin
+        case stack, service, registration, headset, rosetta, developerTools, windowsTools, windowsPlugin
     }
 
     public enum State: Sendable, Equatable {
@@ -42,12 +42,14 @@ public struct SetupChecklist: Sendable, Equatable {
         public var activeStackHasWindowsPlugin: Bool
         public var recommended: PublishedStack?
         public var catalogueError: String?
+        /// True when the user follows experimental stacks, so there is no other channel to suggest.
+        public var followsExperimental: Bool = false
         public var wantsWindowsGames: Bool
         public var windows: WindowsSetupRequirements?
         public var windowsPluginInstalled: Bool
         /// What the active (or recommended) stack was tested with on the Windows side.
         public var windowsCompatibility: WindowsCompatibility? = nil
-        /// Builds of the NotProton Rosetta runners, e.g. `26.3.0.39832`.
+        /// Builds of the CrossOver runners set up in NotProton, e.g. `26.3.0.39832`.
         public var crossOverRunnerBuilds: [String] = []
         public var notProtonVersion: String? = nil
 
@@ -56,7 +58,7 @@ public struct SetupChecklist: Sendable, Equatable {
                     activeStackHasWindowsPlugin: Bool, recommended: PublishedStack?, catalogueError: String?,
                     wantsWindowsGames: Bool, windows: WindowsSetupRequirements?, windowsPluginInstalled: Bool,
                     windowsCompatibility: WindowsCompatibility? = nil, crossOverRunnerBuilds: [String] = [],
-                    notProtonVersion: String? = nil) {
+                    notProtonVersion: String? = nil, followsExperimental: Bool = false) {
             self.installState = installState; self.serviceState = serviceState
             self.selectsInstalledRuntime = selectsInstalledRuntime; self.headsetConnected = headsetConnected
             self.activeStackID = activeStackID; self.activeStackHasWindowsPlugin = activeStackHasWindowsPlugin
@@ -65,6 +67,7 @@ public struct SetupChecklist: Sendable, Equatable {
             self.windowsPluginInstalled = windowsPluginInstalled
             self.windowsCompatibility = windowsCompatibility
             self.crossOverRunnerBuilds = crossOverRunnerBuilds; self.notProtonVersion = notProtonVersion
+            self.followsExperimental = followsExperimental
         }
     }
 
@@ -83,29 +86,52 @@ public struct SetupChecklist: Sendable, Equatable {
         }
     }
 
-    /// Below the stack's minimum is unsupported; newer than tested is allowed and said so.
+    /// What to offer when `recommended` is the newest stack on the user's channel.
+    public enum StackOffer: Sendable, Equatable { case install, update, none }
+
+    /// A stack is only an update when it is newer than the active one. After a switch from experimental to
+    /// stable, the channel's newest stack can be older than the one in use. A build of the user's own (a
+    /// shared build or a trial) has no place in that order, so a published stack replaces it, not updates it.
+    public static func offer(_ recommended: String, active: String?) -> StackOffer {
+        guard let active else { return .install }
+        guard active != recommended else { return .none }
+        guard let current = stackOrder(active), let newest = stackOrder(recommended) else { return .install }
+        return current.lexicographicallyPrecedes(newest) ? .update : .none
+    }
+
+    /// The date and same-day revision in a published stack's ID.
+    private static func stackOrder(_ id: String) -> [Int]? {
+        guard let channel = PublishedStack.Channel.allCases.first(where: { StackReleaseCatalogue.variant(id, channel: $0) != nil }) else { return nil }
+        let numbers = id.dropFirst("stack-\(channel.rawValue)-".count).split(separator: "-").compactMap { Int($0) }
+        return numbers.count == 1 ? numbers + [1] : numbers
+    }
+
+    /// Below the minimum is unsupported; newer than tested is allowed and said so.
     static func versions(_ inputs: Inputs) -> State {
         let builds = inputs.crossOverRunnerBuilds
-        let found = "CrossOver " + (builds.isEmpty ? "unknown" : builds.joined(separator: ", "))
-            + " with NotProton " + (inputs.notProtonVersion ?? "unknown")
+        let found = "CrossOver " + (builds.isEmpty ? "(unknown version)" : builds.joined(separator: ", "))
+            + " with NotProton " + (inputs.notProtonVersion ?? "(unknown version)")
+        // The plugin this app writes has its own floor. Stacks published earlier record a lower one.
+        let floor = NotProtonPluginInstaller.minimumNotProtonVersion
+        let notProton = inputs.windowsCompatibility?.minimum.notproton
+            .flatMap { WindowsCompatibility.isAtLeast($0, floor) ? $0 : nil } ?? floor
+        if let version = inputs.notProtonVersion, !WindowsCompatibility.isAtLeast(version, notProton) {
+            return .needsAction("NotProton \(version) is too old. Update it to \(notProton) or newer, then check again.")
+        }
         guard let compatibility = inputs.windowsCompatibility else {
-            return .done("\(found). This stack records no tested Windows versions.")
+            return .done("\(found).")
         }
         let minimum = compatibility.minimum
-        if let required = minimum.notproton, let version = inputs.notProtonVersion,
-           !WindowsCompatibility.isAtLeast(version, required) {
-            return .needsAction("NotProton \(version) is older than \(required), the oldest this stack supports. Update NotProton, then check again.")
-        }
         if let required = minimum.crossover, !builds.isEmpty,
            !builds.contains(where: { WindowsCompatibility.isAtLeast($0, required) }) {
-            return .needsAction("No NotProton Rosetta runner uses CrossOver \(required) or newer (found \(builds.joined(separator: ", "))). Update CrossOver and set up its runner in NotProton.")
+            return .needsAction("NotProton is set up with CrossOver \(builds.joined(separator: ", ")), which is too old. Update CrossOver to \(required) or newer, then set it up again in NotProton.")
         }
         let tested = compatibility.tested.filter { $0.runner == "crossover" }
         if tested.contains(where: { entry in builds.contains(entry.version) && entry.notproton == inputs.notProtonVersion }) {
-            return .done("\(found): a tested combination.")
+            return .done("\(found). These versions are tested together.")
         }
-        let list = tested.map { "CrossOver \($0.version) with NotProton \($0.notproton ?? "any")" }.joined(separator: "; ")
-        return .done("\(found). Supported, but not the tested combination (\(list.isEmpty ? "none recorded" : list)).")
+        let list = tested.map { "CrossOver \($0.version) with NotProton \($0.notproton ?? "(any version)")" }.joined(separator: "; ")
+        return .done("\(found). This should work, but it hasn't been tested." + (list.isEmpty ? "" : " Tested: \(list)."))
     }
 
     /// Shared builds are identified by a SHA-256; show a short form.
@@ -123,7 +149,7 @@ public struct SetupChecklist: Sendable, Equatable {
         guard let dateIndex = rest.firstIndex(where: { $0.count == 8 && $0.allSatisfy(\.isNumber) }) else {
             return id
         }
-        let variant = rest[..<dateIndex].map(\.capitalized).joined(separator: " ")
+        let variant = rest[..<dateIndex].map { $0.count <= 3 ? $0.uppercased() : $0.capitalized }.joined(separator: " ")
         let dateString = rest[dateIndex]
         let formattedDate = Self.formatStackDate(dateString) ?? dateString
         let revision = dateIndex + 1 < rest.count ? " (rev \(rest[(dateIndex + 1)...].joined(separator: "-")))" : ""
@@ -150,79 +176,91 @@ public struct SetupChecklist: Sendable, Equatable {
         if inputs.installState == nil {
             stack = .checking
         } else if installed {
-            let using = inputs.activeStackID.map { "Using \(Self.stackName($0))." } ?? "Using the Monado installation already on this Mac."
-            if let latest = inputs.recommended, latest.id != inputs.activeStackID {
-                stack = .done(using + " \(latest.id) is the newest \(latest.channel.rawValue) stack.")
+            let using = inputs.activeStackID.map { "Using \(Self.friendlyStackName($0))." } ?? "Using the Monado installation already on this Mac."
+            if let latest = inputs.recommended, let active = inputs.activeStackID, Self.offer(latest.id, active: active) == .update {
+                stack = .done(using + " A newer set is available: \(Self.friendlyStackName(latest.id)).")
             } else {
                 stack = .done(using)
             }
         } else if let latest = inputs.recommended {
-            stack = .needsAction("Install and activate \(latest.id), the recommended \(latest.channel.rawValue) stack.")
+            stack = .needsAction("Install the software your headset needs: \(Self.friendlyStackName(latest.id)).")
         } else if let error = inputs.catalogueError {
-            stack = .needsAction("Could not find the recommended stack. \(error)")
+            stack = .needsAction("Couldn't check which components to install. \(error)")
         } else {
-            stack = .needsAction("No recommended stack has been published yet. Check again later.")
+            stack = .needsAction(inputs.followsExperimental ? "Nothing has been published yet. Check again later."
+                : "There is no stable release yet. You can use the experimental one, which has had less testing.")
         }
-        steps.append(Step(id: .stack, title: "Recommended stack", state: stack, required: true))
+        steps.append(Step(id: .stack, title: "VR components", state: stack, required: true))
 
         // 2. Monado's LaunchAgent, loaded so applications can start it on demand.
         let service: State
         switch inputs.serviceState {
         case nil: service = .checking
-        case _ where !installed: service = .waiting("Install a stack first.")
-        case .idle?, .running?: service = .done("Loaded. Monado starts when an application needs it.")
-        case .notLoaded?: service = .needsAction("The Monado service is installed but not loaded.")
-        case .notRegistered?: service = .needsAction("The Monado service has no LaunchAgent. Activate the stack again.")
-        case let .unknown(text)?: service = .needsAction("launchd reports an unexpected state: \(text)")
+        case _ where !installed: service = .waiting("Install the VR components first.")
+        case .idle?, .running?: service = .done("Ready. It starts by itself when a game needs it.")
+        case .notLoaded?: service = .needsAction("The VR service (Monado) is installed but turned off.")
+        case .notRegistered?: service = .needsAction("The VR service (Monado) isn't set up. Install the VR components again from Components.")
+        case let .unknown(text)?: service = .needsAction("macOS reports an unexpected state for the VR service: \(text)")
         }
-        steps.append(Step(id: .service, title: "Monado service", state: service, required: true))
+        steps.append(Step(id: .service, title: "VR service", state: service, required: true))
 
         // 3. OpenXR applications find this Monado.
         let registration: State = inputs.installState == nil ? .checking
-            : !installed ? .waiting("Install a stack first.")
-            : inputs.selectsInstalledRuntime ? .done("OpenXR applications use this Monado.")
-            : .needsAction("Another OpenXR runtime is selected. Activating the stack selects Monado for your login session; Diagnostics shows the search order.")
-        steps.append(Step(id: .registration, title: "OpenXR registration", state: registration, required: true))
+            : !installed ? .waiting("Install the VR components first.")
+            : inputs.selectsInstalledRuntime ? .done("Games and apps use Threshold XR's VR runtime.")
+            : .needsAction("Games and apps are set to use a different OpenXR runtime.")
+        steps.append(Step(id: .registration, title: "Default VR runtime", state: registration, required: true))
 
         // 4. The headset. Setup does not depend on it.
         steps.append(Step(id: .headset, title: "Headset", state: inputs.headsetConnected
-            ? .done("PS VR2 connected.") : .optional("Connect the PS VR2 by USB-C through its PC adapter when you are ready to play."),
+            ? .done("PS VR2 connected.") : .optional("Connect the PS VR2 through its PC adapter when you're ready to play. You can finish setup without it."),
             required: false))
 
         guard inputs.wantsWindowsGames else { self.steps = steps; return }
 
-        // 5–7. Windows VR games from Steam, through NotProton.
+        // 5–8. Windows VR games from Steam, through NotProton.
         let rosetta: State = switch inputs.windows?.rosettaReceiptFound {
         case nil where inputs.windows == nil: .checking
         case true?: .done("Installed.")
-        case false?: .needsAction("Install Rosetta, then check again.")
-        case nil: .optional("Could not check for Rosetta. Windows games need it.")
+        case false?: .needsAction("Install Rosetta, Apple's software for running Intel apps, then check again.")
+        case nil: .optional("Couldn't check for Rosetta. Windows games need it.")
         }
         steps.append(Step(id: .rosetta, title: "Rosetta", state: rosetta, required: true))
+
+        // The tools prepare the plugin, so a plugin that already matches does not need them yet.
+        let pluginMatches = inputs.windowsPluginInstalled && (inputs.activeStackID == nil || inputs.activeStackHasWindowsPlugin)
+        let developerTools: State = switch inputs.windows?.developerToolsFound {
+        case nil: .checking
+        case true?: .done("Installed.")
+        case false? where pluginMatches: .optional("Not installed. Threshold XR needs these the next time it updates Windows support.")
+        case false?: .needsAction("Install Apple's free command line tools, which Threshold XR uses to prepare Windows support, then check again.")
+        }
+        steps.append(Step(id: .developerTools, title: "Apple command line tools", state: developerTools, required: true))
 
         let tools: State
         if let windows = inputs.windows {
             var missing: [String] = []
             if !windows.crossOverFound { missing.append("CrossOver") }
-            if !windows.notProtonConfigured { missing.append("NotProton with a Rosetta runner") }
+            if !windows.notProtonConfigured { missing.append("NotProton") }
             tools = missing.isEmpty ? Self.versions(inputs)
-                : .needsAction("Install " + missing.joined(separator: " and ") + ", then check again.")
+                : .needsAction("Install " + missing.joined(separator: " and ")
+                    + (windows.notProtonConfigured ? "" : ", and follow NotProton's own setup") + ". Then check again.")
         } else {
             tools = .checking
         }
         steps.append(Step(id: .windowsTools, title: "CrossOver and NotProton", state: tools, required: true))
 
         let plugin: State
-        if !installed || !tools.isDone {
+        if !installed || !tools.isDone || (!developerTools.isDone && !pluginMatches) {
             plugin = .waiting("Finish the steps above first.")
-        } else if inputs.windowsPluginInstalled && (inputs.activeStackID == nil || inputs.activeStackHasWindowsPlugin) {
-            plugin = .done("The Threshold XR plugin is installed.")
+        } else if pluginMatches {
+            plugin = .done("Installed.")
         } else if inputs.windowsPluginInstalled {
-            plugin = .needsAction("The installed plugin was built for an earlier stack. Compose it again for \(inputs.activeStackID.map(Self.stackName) ?? "this stack").")
+            plugin = .needsAction("The plugin belongs to a different set of components. Update it to match.")
         } else {
-            plugin = .needsAction("Compose the Threshold XR plugin for NotProton.")
+            plugin = .needsAction("Install the plugin that connects Windows games to your headset.")
         }
-        steps.append(Step(id: .windowsPlugin, title: "Windows plugin", state: plugin, required: true))
+        steps.append(Step(id: .windowsPlugin, title: "Threshold XR plugin for NotProton", state: plugin, required: true))
         self.steps = steps
     }
 }

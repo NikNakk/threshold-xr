@@ -18,8 +18,8 @@ Games keep running if you quit Threshold XR. It works with no headset connected 
 
 - A Mac with Apple Silicon and macOS 14 or later.
 - A PS VR2 connected to the Mac by USB and as a display.
-- Apple's command line developer tools. Install them with `xcode-select --install`. Building the app needs Xcode 16 or later.
-- For Windows VR games: [Steam](https://store.steampowered.com/about/), [CrossOver](https://www.codeweavers.com/crossover) (paid, with a free trial), [NotProton](https://github.com/NotProtonNot/NotProton) and [Rosetta](https://support.apple.com/en-us/102527). Mac and Quest apps need none of these.
+- Xcode 16 or later, to build the app.
+- For Windows VR games: [Steam](https://store.steampowered.com/about/), [CrossOver](https://www.codeweavers.com/crossover) (paid, with a free trial), [NotProton](https://github.com/NotProtonNot/NotProton), [Rosetta](https://support.apple.com/en-us/102527) and Apple's command line tools, which come with Xcode. Set Up checks for each of these. Mac and Quest apps need none of these.
 
 ## Get started
 
@@ -43,7 +43,7 @@ Threshold XR adds a plugin to [NotProton](https://github.com/NotProtonNot/NotPro
 3. Restart Steam once.
 4. In Steam, open the game's **Properties → Compatibility** and pick your NotProton tool. Then turn on **OpenXR (Threshold XR)** under **Developer**.
 
-The current component set was tested with CrossOver 27.0.0.41428 and NotProton 1.3.1. The oldest versions it allows are CrossOver 26.3 and NotProton 1.2.8. To choose components yourself, see [components and Windows setup](docs/components.md).
+The current component set was tested with CrossOver 27.0.0.41428 and NotProton 1.3.1. You need at least CrossOver 26.3 and NotProton 1.3.0. To choose components yourself, see [components and Windows setup](docs/components.md).
 
 ## More documentation
 

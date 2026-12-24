@@ -240,7 +240,7 @@ public struct NotProtonComponentStore: Sendable {
     ) async throws -> AutoComposition {
         let installer = NotProtonPluginInstaller(context: context)
         guard let picked = Self.preferredRunners(from: installer.runners) else {
-            throw ReleaseError.invalid("Set up NotProton with a CrossOver Rosetta runner first.")
+            throw ReleaseError.invalid("Finish NotProton's own setup with CrossOver first.")
         }
         let pinned = Self.releases(of: stack, installed: installed)
         let registered = try await register(pinned, runnerBuild: picked.base.build)
@@ -271,6 +271,10 @@ public struct NotProtonComponentStore: Sendable {
         guard let script = Bundle.module.url(forResource: "notproton_components", withExtension: "py",
                                               subdirectory: "PackageManager") else {
             throw ReleaseError.invalid("The Windows XR component manager is missing from this app build.")
+        }
+        // Without Apple's tools this Python is only a stub that asks to install them.
+        guard await DeveloperTools.isInstalled() else {
+            throw ReleaseError.invalid("Install Apple's command line tools first. Set Up Threshold XR has a button for it.")
         }
         let result = try await ProcessCommandRunner().run("/usr/bin/python3",
             arguments: ["-B", script.path, "--root", root.path] + args, timeout: 180)
