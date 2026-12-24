@@ -1,0 +1,40 @@
+{
+  "schema": "threshold-xr/game-recipe-1",
+  "id": "viewfinder",
+  "name": "Viewfinder",
+  "steam_app_id": 1382070,
+  "executable": "Viewfinder.exe",
+  "builds": ["20950646"],
+  "mod": {
+    "name": "Stereograph",
+    "version": "0.1.0",
+    "repository": "NikNakk/Stereograph",
+    "tag": "v0.1.0",
+    "files": [
+      {"path": "winhttp.dll", "size": 2799016,
+       "sha256": "62b5c141baa48f91325b2b4003e361bc3b1efefbaa7bdb135d278dba00a698c9"},
+      {"path": "Stereograph.dll", "size": 2929661,
+       "sha256": "719755ec50b15c8dc366f98f6a5825ace7b92d1d30b957e2681abd8cbcd59d0f"}
+    ],
+    "openxr_loader": "openxr_loader.dll",
+    "logs": ["Stereograph.log"],
+    "settings": ["Stereograph.ini"],
+    "dll_overrides": "winhttp=n,b"
+  },
+  "vr": {
+    "env": {"CX_GRAPHICS_BACKEND": "dxmt", "XRT_ASW": "off", "THRESHOLD_XR_MODE": "vr"},
+    "foveation_env": {
+      "MWXR_FOVEATION_PROVIDER": "monado-angular",
+      "MWXR_GAZE_FOVEATION": "0.25,12,27",
+      "MWXR_FOVEATION_SCENE": "0",
+      "DXMT_STAY_WARPED": "external",
+      "DXMT_RATE_MAP_POSITION": "1",
+      "DXMT_RATE_MAP_READ": "1",
+      "DXMT_RATE_MAP_ATTACHMENT_PROBE": "1",
+      "DXMT_RATE_MAP_RESOURCE_READ": "1"
+    }
+  },
+  "flat": {
+    "env": {"CX_GRAPHICS_BACKEND": "dxmt", "THRESHOLD_XR_MODE": "flat"}
+  }
+}

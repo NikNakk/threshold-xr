@@ -558,6 +558,12 @@ final class AppModel {
             do { try await packageManager.installCommandLineTools() }
             catch { record(.warning, "Could not install package CLI: \(error.localizedDescription)") }
             await discoverComponents()
+            // Finish anything a quit interrupted, such as putting Steam's Play back to flat.
+            guard DebugSnapshot.outputDirectory == nil else { return }
+            let context = context
+            for problem in await Task.detached(operation: { GameSetup.settleAll(context: context) }).value {
+                record(.warning, "Could not update the game settings for \(problem)")
+            }
         }
         Task {
             refreshStackActivation()
@@ -825,7 +831,8 @@ final class AppModel {
             // Use fresh status for the preflight and the connection baseline.
             await refreshStatus()
             guard !isSwitchingStack, revision == stackRevision else { return }
-            let current = applications.targets.first { $0.id == target.id } ?? target
+            var current = applications.targets.first { $0.id == target.id } ?? target
+            current.playMode = target.playMode
             do {
                 let resolved = try await current.resolvedForLaunch(context: context)
                 guard !isSwitchingStack, revision == stackRevision else { return }

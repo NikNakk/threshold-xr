@@ -45,9 +45,14 @@ Threshold XR adds a plugin to [NotProton](https://github.com/NotProtonNot/NotPro
 
 The current component set was tested with CrossOver 27.0.0.41428 and NotProton 1.3.1. You need at least CrossOver 26.3 and NotProton 1.3.0. To choose components yourself, see [components and Windows setup](docs/components.md).
 
+## Flat games with a VR mod
+
+For games we have tested, Threshold XR can add a VR mod to your Steam copy. In **Applications**, choose **Set Up VR…** beside the game. You then get **Play in VR** and **Play Flat**, with recommended settings filled in. Viewfinder is the first; see [VR mods for flat games](docs/game-setup.md).
+
 ## More documentation
 
 - [Mac games](docs/native-games.md) and [headset audio](docs/headset-audio.md)
+- [VR mods for flat games](docs/game-setup.md)
 - [Components, stacks and going back to an earlier one](docs/components.md)
 - [VR game catalogue](docs/vr-catalogue.md)
 - [Developing Threshold XR](docs/development.md), [design](docs/design.md) and [release procedure](docs/distribution.md)

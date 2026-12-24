@@ -47,6 +47,10 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
     public var steamInstallFolder: URL?
     /// The VR mod a Steam game runs with, when Steam does not list it as VR.
     public var steamVRMod: SteamVRMod?
+    /// How to set up and start a game Threshold XR has a VR mod recipe for (kind `.steamGame`).
+    public var gameSetup: GameSetup?
+    /// How a game with a recipe starts; VR unless the player asks for flat.
+    public var playMode = GamePlayMode.vr
     /// The game this target starts (kind `.nativeGame`).
     public var nativeGame: NativeGame?
 
@@ -164,6 +168,10 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         steamAppID = game.appID
         steamInstallFolder = game.installFolder
         steamVRMod = game.vrMod
+        gameSetup = game.setup
+        if let setup = game.setup, (try? setup.status())?.isInstalled != true {
+            unavailableReasons = ["set up its VR mod in Threshold XR first"]
+        }
         // Wine and the game's first-run setup can come before its OpenXR client.
         clientTimeout = 180
         // The rig's runner closes the game and its Wine server on SIGTERM.
@@ -263,6 +271,8 @@ public enum LaunchPreflight {
             issues.append(.init(.blocking, "\(target.title) cannot start: \(reason)."))
         }
 
+        // Flat play needs neither the runtime nor the headset.
+        if target.gameSetup != nil, target.playMode == .flat { return issues }
         let choosesRuntime = target.environment["XR_RUNTIME_JSON"] != nil
         if choosesRuntime, target.kind != .nativeGame {
             issues.append(.init(.info, "This app selects its own OpenXR runtime manifest (XR_RUNTIME_JSON)."))

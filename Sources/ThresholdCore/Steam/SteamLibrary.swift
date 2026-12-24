@@ -10,18 +10,21 @@ public struct SteamGame: Sendable, Hashable, Identifiable {
     public var hasVRLaunch: Bool
     /// The VR mod that makes it a VR game, when Steam does not list it as one.
     public var vrMod: SteamVRMod?
+    /// How Threshold XR sets it up with a VR mod, when it has a recipe for the game.
+    public var setup: GameSetup?
     /// Steam's library artwork, when cached.
     public var coverArt: URL?
 
     public var id: UInt32 { appID }
 
     public init(appID: UInt32, name: String, installFolder: URL, hasVRLaunch: Bool, vrMod: SteamVRMod? = nil,
-                coverArt: URL? = nil) {
+                setup: GameSetup? = nil, coverArt: URL? = nil) {
         self.appID = appID
         self.name = name
         self.installFolder = installFolder
         self.hasVRLaunch = hasVRLaunch
         self.vrMod = vrMod
+        self.setup = setup
         self.coverArt = coverArt
     }
 }
@@ -55,7 +58,7 @@ public enum SteamLibrary {
         }
     }
 
-    static func scan(context: DiscoveryContext) throws -> Scan {
+    static func scan(context: DiscoveryContext, recipes: [UInt32: GameRecipe] = GameRecipe.bundled) throws -> Scan {
         let steam = root(context: context)
         let installed = installedApps(steam: steam)
         guard !installed.isEmpty else { return Scan() }
@@ -64,7 +67,8 @@ public enum SteamLibrary {
         let games = installed.compactMap { appID, app -> SteamGame? in
             guard let info = appInfo[appID], isGame(info) else { return nil }
             let mod = isVR(info) ? nil : SteamVRMod.detect(appID: appID, installFolder: app.folder, steam: settings)
-            guard isVR(info) || mod != nil else { return nil }
+            let setup = recipes[appID].map { GameSetup(recipe: $0, installFolder: app.folder, home: context.homeDirectory) }
+            guard isVR(info) || mod != nil || setup != nil else { return nil }
             let cover = steam.appending(path: "appcache/librarycache/\(appID)/library_600x900.jpg")
             return SteamGame(
                 appID: appID,
@@ -72,6 +76,7 @@ public enum SteamLibrary {
                 installFolder: app.folder,
                 hasVRLaunch: launchEntries(info).contains { $0["type"]?.string?.lowercased() == "vr" },
                 vrMod: mod,
+                setup: setup,
                 coverArt: FileProbe.exists(cover) ? cover : nil
             )
         }

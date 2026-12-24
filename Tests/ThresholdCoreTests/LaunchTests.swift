@@ -286,6 +286,19 @@ struct LaunchCoordinatorTests {
         _ = try await waitUntilEnded(coordinator, id)
     }
 
+    @Test func aGamePlayedFlatIsNeverMarkedConnected() async throws {
+        let home = try TemporaryDirectory()
+        let script = try home.write("app.sh", "#!/bin/sh\nexec sleep 30\n", executable: true)
+        let coordinator = coordinator(home)
+        var target = LaunchTarget(id: "flat", title: "Flat", url: script)
+        target.playMode = .flat
+        let id = try await coordinator.launch(target, monado: try await monadoStatus(in: home, running: true, connections: 1))
+        coordinator.observe(try await monadoStatus(in: home, running: true, connections: 2))
+        #expect(coordinator.activeRecord(for: "flat")?.phase == .running)
+        coordinator.stop(id)
+        _ = try await waitUntilEnded(coordinator, id)
+    }
+
     @Test func matchingPresentingClientMarksPresenting() async throws {
         let home = try TemporaryDirectory()
         let script = try home.write("app.sh", "#!/bin/sh\nexec sleep 30\n", executable: true)

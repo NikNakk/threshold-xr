@@ -13,8 +13,10 @@ public struct NotProtonPluginInstaller: Sendable {
     private let support: URL
     private let store: URL
     private let steamTools: URL
+    private let context: DiscoveryContext
 
     public init(context: DiscoveryContext) {
+        self.context = context
         support = context.home("Library/Application Support/notproton")
         store = context.home("Library/Application Support/Threshold XR/NotProton")
         steamTools = SteamLibrary.root(context: context).appending(path: "compatibilitytools.d")
@@ -332,5 +334,7 @@ public struct NotProtonPluginInstaller: Sendable {
             }
             throw error
         }
+        // Games with a VR mod name this plugin's files too. A failure here is put right when one starts.
+        _ = GameSetup.settleAll(context: context)
     }
 }

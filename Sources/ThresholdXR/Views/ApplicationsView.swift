@@ -110,7 +110,7 @@ struct ApplicationsView: View {
         case .framework: "Import a Quest APK to inspect its engine and preparation requirements. Runtime apps can be edited or removed here."
         case .shellCatalog: "Add any OpenXR app or script, then edit it here."
         case .native: "Supported Mac games installed through Steam. Each has its own settings."
-        case .steam: "VR games installed in macOS Steam, and games set up with a VR mod such as UEVR. Manage them in Steam; choose ⓘ for install details."
+        case .steam: "VR games installed in macOS Steam, and games that a VR mod adds VR to. Manage them in Steam; choose ⓘ for install details."
         case nil: "Import a Quest APK to inspect its engine and preparation requirements. Runtime and manual apps can be edited here, and Mac games have their own settings; manage Steam applications in Steam."
         }
     }
@@ -264,6 +264,8 @@ private struct ApplicationRow: View {
     @State private var showSessionRecording = false
     @State private var showNativeSettings = false
     @State private var showDetails = false
+    @State private var showGameSetup = false
+    @State private var gameStatus: GameSetup.Status?
     @State private var storeInfo: SteamStoreInfo?
     let target: LaunchTarget
     let duplicateTitle: Bool
@@ -275,6 +277,8 @@ private struct ApplicationRow: View {
         let latest = model.launches.latestRecord(for: target.id)
         let issues = model.launches.preflight(target, monado: model.monado)
             .filter { !(active != nil && $0.message.contains("already running")) }
+            // A game with a VR mod recipe has its own buttons for this.
+            .filter { target.gameSetup == nil || target.unavailableReasons.isEmpty || !$0.message.contains(target.unavailableReasons[0]) }
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
@@ -307,6 +311,13 @@ private struct ApplicationRow: View {
                                 .padding(.horizontal, 6).padding(.vertical, 1)
                                 .background(.quaternary, in: Capsule())
                                 .help("Not a VR game in Steam: runs in VR through \(mod.title)")
+                        }
+                        if let setup = target.gameSetup {
+                            Text(setup.recipe.mod.name)
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
+                                .help("Not a VR game in Steam: runs in VR through the \(setup.recipe.mod.name) mod")
                         }
                         if let record = active ?? latest {
                             StatusPill(text: record.phase.title, tone: record.phase.tone)
@@ -345,6 +356,14 @@ private struct ApplicationRow: View {
                 }
                 .padding(.leading, 44)
             }
+            if gameStatus?.isInstalled == true, let problem = gameStatus?.vrProblem {
+                Label {
+                    Text(problem).font(.callout).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+                .padding(.leading, 44)
+            }
             ForEach(issues, id: \.self) { issue in
                 Label {
                     Text(issue.message).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -363,6 +382,14 @@ private struct ApplicationRow: View {
             storeInfo = SteamStoreInfo.cached(appID: appID, context: context)
             if storeInfo == nil { storeInfo = await SteamStoreInfo.load(appID: appID, context: context) }
         }
+        // Reads the game's folder again whenever the list reloads or the setup window closes.
+        .task(id: "\(target.hashValue) \(showGameSetup) \(active == nil)") {
+            guard let setup = target.gameSetup else { return }
+            gameStatus = await Task.detached { try? setup.status() }.value
+        }
+        .sheet(isPresented: $showGameSetup) {
+            if let setup = target.gameSetup { GameSetupView(setup: setup).environment(model) }
+        }
         .sheet(isPresented: $showNativeSettings) {
             if let game = target.nativeGame { NativeGameSettingsView(game: game).environment(model) }
         }
@@ -373,6 +400,12 @@ private struct ApplicationRow: View {
                                     settings: NotProtonGameSettings(context: model.context))
             }
         }
+    }
+
+    private func playing(_ mode: GamePlayMode) -> LaunchTarget {
+        var target = target
+        target.playMode = mode
+        return target
     }
 
     private var symbol: String {
@@ -435,6 +468,11 @@ private struct ApplicationRow: View {
             if target.source == .native {
                 Button("Settings…") { showNativeSettings = true }
                     .help("The same settings as the game's headset menu")
+            } else if target.gameSetup != nil {
+                if gameStatus?.isInstalled == true {
+                    Button("VR Mod…") { showGameSetup = true }
+                        .help("Update, repair or remove the mod, and choose how the game starts")
+                }
             } else if target.source != .steam {
                 Button("Edit…", action: edit).disabled(active != nil)
                 if let remove {
@@ -471,6 +509,25 @@ private struct ApplicationRow: View {
                 }
                 .disabled(active.phase == .stopping)
                 .help("Ask the app to quit; it is forced to quit after a few seconds")
+            } else if target.gameSetup != nil {
+                if let gameStatus, gameStatus.isInstalled {
+                    let flat = model.launches.preflight(playing(.flat), monado: model.monado)
+                    Button("Play Flat") { model.launch(playing(.flat)) }
+                        .disabled(model.isSwitchingStack || !LaunchPreflight.canLaunch(flat))
+                        .help("Play on the desktop, without the headset")
+                    Button {
+                        model.launch(playing(.vr))
+                    } label: {
+                        Label("Play in VR", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.isSwitchingStack || gameStatus.vrProblem != nil || !LaunchPreflight.canLaunch(issues))
+                } else {
+                    Button("Set Up VR…") { showGameSetup = true }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(gameStatus == nil)
+                        .help("Add a VR mod to this game")
+                }
             } else {
                 Button {
                     model.launch(target)

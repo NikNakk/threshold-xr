@@ -85,7 +85,7 @@ enum DebugSnapshot {
         }
         if onlyNativeGames {
             await model.discoverComponents()
-            func save(_ view: some View, _ size: NSSize, _ name: String) async {
+            func save(_ view: some View, _ size: NSSize, _ name: String, wait: Duration = .milliseconds(900)) async {
                 let host = NSHostingView(rootView: view.environment(model))
                 host.frame = NSRect(origin: .zero, size: size)
                 let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -93,7 +93,7 @@ enum DebugSnapshot {
                 window.contentView = host
                 window.orderBack(nil)
                 window.alphaValue = 0.01
-                try? await Task.sleep(for: .milliseconds(900))
+                try? await Task.sleep(for: wait)
                 host.layoutSubtreeIfNeeded()
                 if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                     host.cacheDisplay(in: host.bounds, to: rep)
@@ -101,9 +101,12 @@ enum DebugSnapshot {
                 }
                 window.orderOut(nil)
             }
-            await save(ApplicationsView(), NSSize(width: 1000, height: 1800), "native-applications")
+            await save(ApplicationsView(), NSSize(width: 1000, height: 3600), "native-applications", wait: .seconds(3))
             for source in ApplicationCatalog.Source.allCases where model.showsApplications(from: source) {
                 await save(SnapshotRoot(item: .applicationsFrom(source)), NSSize(width: 1080, height: 720), "applications-\(source.rawValue)")
+            }
+            for setup in model.launchTargets.compactMap(\.gameSetup) {
+                await save(GameSetupView(setup: setup), GameSetupView.panelSize, "game-setup-\(setup.recipe.id)", wait: .seconds(3))
             }
             for game in model.launchTargets.compactMap(\.nativeGame) {
                 await save(NativeGameSettingsView(game: game), NSSize(width: 520, height: 900), "native-settings-\(game.id)")

@@ -166,7 +166,8 @@ public final class LaunchCoordinator {
     /// libmonado was queried; otherwise a new connection after launch.
     public func observe(_ status: MonadoStatus) {
         for record in records where [.running, .connected, .presenting].contains(record.phase) {
-            guard let target = targets[record.id] else { continue }
+            // A game played flat never connects, so a new connection is something else.
+            guard let target = targets[record.id], target.playMode == .vr else { continue }
             var phase = record.phase
             var clientName = record.clientName
 
