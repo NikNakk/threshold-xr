@@ -306,7 +306,7 @@ def main():
     parser.add_argument('--app', type=lambda p: Path(p).absolute(),
                         default=Path.home()/'Code/open-brush-macos-openxr-clean/Builds/OpenBrush.app')
     parser.add_argument('--warmup', type=int, default=300)
-    parser.add_argument('--steamapps', type=Path, default=Path('/Volumes/nick-mac-external/SteamLibrary/steamapps'))
+    parser.add_argument('--steamapps', type=Path, help='Steam library to use (default: the one the game is installed in)')
     parser.add_argument('--allow-steam-profile-writes', action='store_true',
                         help='Talos only. Steam can save progress and sync it to Cloud. Use a test account.')
     parser.add_argument('--early-wait', action='store_true', help='Return from wait_frame immediately below refresh in the private service')

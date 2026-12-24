@@ -390,12 +390,12 @@ struct SteamLibraryTests {
         // Two accounts: the MostRecent one's launch options count.
         try home.write("\(steam)/config/loginusers.vdf", """
         "users" {
-            "76561197961038658" { "MostRecent" "1" "Timestamp" "100" }
+            "76561197960265830" { "MostRecent" "1" "Timestamp" "100" }
             "76561197960265829" { "MostRecent" "0" "Timestamp" "200" }
         }
         """)
         let uevr = "NOTPROTON_THRESHOLD_XR_UEVR=1 NOTPROTON_THRESHOLD_XR=1 %command%"
-        try home.write("\(steam)/userdata/772930/config/localconfig.vdf", """
+        try home.write("\(steam)/userdata/102/config/localconfig.vdf", """
         "UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
             "499520" { "LaunchOptions" "\(uevr)" }
             "220" { "LaunchOptions" "NOTPROTON_THRESHOLD_XR=1 NOTPROTON_THRESHOLD_XR_UEVR=0 %command%" }

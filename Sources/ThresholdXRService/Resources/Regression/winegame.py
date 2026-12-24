@@ -13,6 +13,16 @@ GAMES = {'earth': ('348250','EarthVR','Earth.exe'),
          'hl2vr': ('658920','Half-Life 2 VR','hl2.exe')}
 
 
+def steamapps(appid, steam=Path.home()/'Library/Application Support/Steam'):
+    """The steamapps folder of the Steam library that has the game, from Steam's own list."""
+    listed = steam/'steamapps/libraryfolders.vdf'
+    paths = re.findall(r'"path"\s+"([^"]+)"', listed.read_text()) if listed.is_file() else []
+    for library in [steam, *map(Path, paths)]:
+        if (library/'steamapps'/f'appmanifest_{appid}.acf').is_file():
+            return library/'steamapps'
+    return steam/'steamapps'
+
+
 def install(src, dst, root):
     dst.parent.resolve().relative_to(root.resolve())
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +102,7 @@ def private_storage(tmp, steam, env, report, folder=None):
 def prepare(args, tmp, env, report):
     report['stage'] = 'clone'
     appid, title, binary = GAMES[args.api]
-    apps = args.steamapps.resolve()
+    apps = (args.steamapps or steamapps(appid)).resolve()
     source = apps/'common'/title
     data = apps/'compatdata'/appid
     game = tmp/'steamapps/common'/title
