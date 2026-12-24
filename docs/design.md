@@ -275,7 +275,7 @@ detectors already exist on Home, Components and Diagnostics.
 | Step | Detects | Action |
 | --- | --- | --- |
 | Recommended stack | No active managed or adopted stack | Install and activate the current stable stack (below) |
-| Monado service | LaunchAgent missing or unloaded | Load it with `launchctl bootstrap` ([README](../README.md), key decision 3) |
+| Monado service | LaunchAgent missing or unloaded | Load it with `launchctl bootstrap` ([development guide](development.md#key-decisions), key decision 3) |
 | OpenXR registration | System and session registrations don't point at the active Monado | Explain the change, then fix it with the one admin prompt in §5.6 |
 | Headset | PS VR2 not on USB | Show how to connect it. This step can be skipped; setup does not depend on it |
 | Rosetta (Windows games only) | Rosetta not installed | Link to Apple's instructions, then check again |

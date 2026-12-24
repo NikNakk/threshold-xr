@@ -22,7 +22,7 @@
   "evidence": [
     {
       "kind": "document",
-      "ref": "README.md#ps-vr2-hardware-check-30-november-2026",
+      "ref": "docs/development.md#ps-vr2-hardware-check-30-november-2026",
       "repository": "NikNakk/threshold-xr",
       "public": true
     }

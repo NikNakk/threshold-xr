@@ -26,7 +26,7 @@
   "evidence": [
     {
       "kind": "document",
-      "ref": "README.md#ps-vr2-hardware-check-30-november-2026",
+      "ref": "docs/development.md#ps-vr2-hardware-check-30-november-2026",
       "repository": "NikNakk/threshold-xr",
       "public": true,
       "note": "Monado reported the PS VR2 and an active, visible Open Brush session after 7.45 s; the app exited and Monado idled 12.51 s after the stop request."
