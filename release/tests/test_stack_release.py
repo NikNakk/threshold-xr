@@ -49,13 +49,13 @@ class StackReleaseTests(unittest.TestCase):
             stack['id'] = bad
             self.assertTrue(prepare.check(stack, manifests), bad)
 
-    def test_experimental_variants(self):
+    def test_experimental_ids_are_plain(self):
         stack, manifests = fixture()
         stack['channel'] = 'experimental'
-        stack['id'] = 'stack-experimental-foveation-20261209'
+        stack['id'] = 'stack-experimental-20261224-2'
         self.assertEqual(prepare.check(stack, manifests), [])
-        stack['id'] = 'stack-experimental-foveation-20261209-2'
-        self.assertEqual(prepare.check(stack, manifests), [])
+        stack['id'] = 'stack-experimental-foveation-20261224'
+        self.assertIn('no longer published', ' '.join(prepare.check(stack, manifests)))
 
     def test_rejects_changed_or_missing_manifests(self):
         stack, manifests = fixture()

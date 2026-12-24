@@ -247,9 +247,11 @@ NotProton into one archive on the threshold-xr repository and rejected it:
 `threshold-xr/stack-1`) already pins each component release by manifest SHA-256. We
 publish those stacks as releases of the threshold-xr repository itself:
 
-- Tag `stack-<channel>-<yyyymmdd>`. An experimental stack may name a variant before the
-  date (`stack-experimental-foveation-20261209`); the app lists recent experimental stacks,
-  variants included, to choose from, but only follows plain ones. The assets are `threshold-stack.json` and a short
+- Tag `stack-<channel>-<yyyymmdd>`. The app offers the newest stack on the channel the user
+  follows, and lists recent experimental ones to go back to. Changes are tried with local
+  overrides, assembled into an experimental stack, then promoted to stable
+  ([the steps](../release/stacks/README.md)). Named variants
+  (`stack-experimental-foveation-20261209`) are no longer published. The assets are `threshold-stack.json` and a short
   `VERIFIED.md` recording the hardware evidence (headset, applications, session length).
   The binaries stay on the forks' releases.
 - Two channels, as in §5.5: **stable** (hardware evidence recorded) and **experimental**
@@ -274,13 +276,14 @@ detectors already exist on Home, Components and Diagnostics.
 
 | Step | Detects | Action |
 | --- | --- | --- |
-| Recommended stack | No active managed or adopted stack | Install and activate the current stable stack (below) |
-| Monado service | LaunchAgent missing or unloaded | Load it with `launchctl bootstrap` ([development guide](development.md#key-decisions), key decision 3) |
-| OpenXR registration | System and session registrations don't point at the active Monado | Explain the change, then fix it with the one admin prompt in §5.6 |
+| VR components | No active managed or adopted stack | Install and activate the current stable stack (below). **Update…** appears only for a stack newer than the active one |
+| VR service | LaunchAgent missing or unloaded | Load it with `launchctl bootstrap` ([development guide](development.md#key-decisions), key decision 3) |
+| Default VR runtime | System and session registrations don't point at the active Monado | Explain the change, then fix it with the one admin prompt in §5.6 |
 | Headset | PS VR2 not on USB | Show how to connect it. This step can be skipped; setup does not depend on it |
 | Rosetta (Windows games only) | Rosetta not installed | Link to Apple's instructions, then check again |
-| CrossOver and NotProton (Windows games only) | Missing, or older than the stack's minimum; newer than tested is shown as untested | Link to CodeWeavers and NotProton, then check again |
-| Windows plugin (Windows games only) | No NotProton composition for the active stack | Run Compose Plugin with the stack's defaults and the detected runner |
+| Apple command line tools (Windows games only) | No `python3` in the folder `xcode-select -p` names | Open Apple's installer, then check again |
+| CrossOver and NotProton (Windows games only) | Missing, or older than the stack's minimum or the plugin's own NotProton floor (1.3.0); newer than tested is shown as untested | Link to CodeWeavers and NotProton, then check again |
+| Threshold XR plugin for NotProton (Windows games only) | No NotProton composition for the active stack | Run Compose Plugin with the stack's defaults and the detected runner |
 
 The Windows rows appear only after the user chooses "I want to play Windows VR games
 from Steam". Someone who only uses native apps never sees them.

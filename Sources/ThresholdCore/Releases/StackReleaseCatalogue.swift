@@ -13,7 +13,7 @@ public struct PublishedStack: Identifiable, Sendable {
     public var publishedAt: String?
     public var id: String { stack.id }
     public var tag: String { stack.id }
-    /// The variant an experimental stack names, such as `foveation`; `nil` for a stack the channel follows.
+    /// The name in an older experimental stack's ID, such as `foveation`; `nil` for a plain one.
     public var variant: String? {
         StackReleaseCatalogue.variant(stack.id, channel: channel).flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -27,7 +27,7 @@ public struct StackReleaseCheck: Sendable {
     public var error: String?
 }
 
-/// Recent stacks on a channel, variants included, newest first.
+/// Recent stacks on a channel, newest first.
 public struct RecentStacks: Sendable {
     public var channel: PublishedStack.Channel
     public var stacks: [PublishedStack]
@@ -45,13 +45,9 @@ public struct StackReleaseCatalogue: Sendable {
     }
 
     /// `stack-<channel>-<yyyymmdd>`, optionally `-<n>` for a second release on the same day.
-    /// These are the stacks a channel follows.
-    static func isStackTag(_ tag: String, channel: PublishedStack.Channel) -> Bool {
-        variant(tag, channel: channel) == ""
-    }
-
-    /// An experimental tag may name a variant before the date, `stack-experimental-foveation-20261209`:
-    /// a lowercase letter, then up to 23 lowercase letters or digits. Variants are offered but never followed.
+    /// Until 21 December 2026 an experimental tag could also name a variant before the date,
+    /// `stack-experimental-foveation-20261209`: a lowercase letter, then up to 23 lowercase letters or
+    /// digits. Those stay installable and count as ordinary stacks; new ones are no longer published.
     /// Returns the variant, `""` for a plain tag, or `nil` for a tag outside the channel's pattern.
     static func variant(_ tag: String, channel: PublishedStack.Channel) -> String? {
         let prefix = "stack-\(channel.rawValue)-"
@@ -78,7 +74,7 @@ public struct StackReleaseCatalogue: Sendable {
     public func latest(_ channel: PublishedStack.Channel) async -> StackReleaseCheck {
         do {
             var failures: [String] = []
-            for candidate in try await published(channel, variants: false).prefix(3) {
+            for candidate in try await published(channel).prefix(3) {
                 do {
                     let stack = try await load(candidate, channel: channel)
                     return StackReleaseCheck(channel: channel,
@@ -93,10 +89,10 @@ public struct StackReleaseCatalogue: Sendable {
         }
     }
 
-    /// The newest valid stacks on a channel, variants included, to choose from.
+    /// The newest valid stacks on a channel, to choose from.
     public func recent(_ channel: PublishedStack.Channel, limit: Int = 8) async -> RecentStacks {
         let candidates: [GitHubPublishedRelease]
-        do { candidates = Array(try await published(channel, variants: true).prefix(limit)) } catch {
+        do { candidates = Array(try await published(channel).prefix(limit)) } catch {
             return RecentStacks(channel: channel, stacks: [], error: error.localizedDescription)
         }
         let loaded = await withTaskGroup(of: (Int, Result<ReleaseStack, Error>).self) { group in
@@ -123,13 +119,13 @@ public struct StackReleaseCatalogue: Sendable {
     }
 
     /// Published releases with this channel's tags, newest first. Stable stacks must be full releases.
-    private func published(_ channel: PublishedStack.Channel, variants: Bool) async throws -> [GitHubPublishedRelease] {
+    private func published(_ channel: PublishedStack.Channel) async throws -> [GitHubPublishedRelease] {
         let listing = URL(string: "https://api.github.com/repos/\(Self.repository)/releases?per_page=30")!
         let releases = try JSONDecoder().decode([GitHubPublishedRelease].self,
                                                 from: try await bytes(listing, limit: 4 * 1024 * 1024))
         return releases.filter {
-            guard !$0.draft, let variant = Self.variant($0.tagName, channel: channel) else { return false }
-            return (variants || variant.isEmpty) && (channel == .experimental || $0.prerelease != true)
+            !$0.draft && Self.variant($0.tagName, channel: channel) != nil
+                && (channel == .experimental || $0.prerelease != true)
         }.sorted { ($0.publishedAt ?? "") > ($1.publishedAt ?? "") }
     }
 

@@ -40,20 +40,19 @@ final class StackReleaseCatalogueTests: XCTestCase {
     }
 
     func testTagFormat() {
-        XCTAssertTrue(StackReleaseCatalogue.isStackTag("stack-stable-20261206", channel: .stable))
-        XCTAssertTrue(StackReleaseCatalogue.isStackTag("stack-stable-20261206-2", channel: .stable))
-        XCTAssertFalse(StackReleaseCatalogue.isStackTag("stack-stable-20261206", channel: .experimental))
-        XCTAssertFalse(StackReleaseCatalogue.isStackTag("stack-stable-2026120", channel: .stable))
-        XCTAssertFalse(StackReleaseCatalogue.isStackTag("stack-stable-20261206-", channel: .stable))
-        XCTAssertFalse(StackReleaseCatalogue.isStackTag("stack-stable-20261206-2-3", channel: .stable))
-        XCTAssertFalse(StackReleaseCatalogue.isStackTag("threshold-v1", channel: .stable))
+        XCTAssertNotNil(StackReleaseCatalogue.variant("stack-stable-20261206", channel: .stable))
+        XCTAssertNotNil(StackReleaseCatalogue.variant("stack-stable-20261206-2", channel: .stable))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-stable-20261206", channel: .experimental))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-stable-2026120", channel: .stable))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-stable-20261206-", channel: .stable))
+        XCTAssertNil(StackReleaseCatalogue.variant("stack-stable-20261206-2-3", channel: .stable))
+        XCTAssertNil(StackReleaseCatalogue.variant("threshold-v1", channel: .stable))
     }
 
-    func testExperimentalVariantsAreRecognisedButNotFollowed() {
+    func testExperimentalVariantsAreRecognised() {
         XCTAssertEqual(StackReleaseCatalogue.variant("stack-experimental-20261209", channel: .experimental), "")
         XCTAssertEqual(StackReleaseCatalogue.variant("stack-experimental-foveation-20261209", channel: .experimental), "foveation")
         XCTAssertEqual(StackReleaseCatalogue.variant("stack-experimental-fov2-20261209-2", channel: .experimental), "fov2")
-        XCTAssertFalse(StackReleaseCatalogue.isStackTag("stack-experimental-foveation-20261209", channel: .experimental))
         XCTAssertNil(StackReleaseCatalogue.variant("stack-stable-foveation-20261209", channel: .stable))
         XCTAssertNil(StackReleaseCatalogue.variant("stack-experimental-Foveation-20261209", channel: .experimental))
         XCTAssertNil(StackReleaseCatalogue.variant("stack-experimental-fov_eation-20261209", channel: .experimental))
@@ -63,7 +62,7 @@ final class StackReleaseCatalogueTests: XCTestCase {
                                                     channel: .experimental))
     }
 
-    func testRecentListsVariantsNewestFirstWhileLatestIgnoresThem() async throws {
+    func testExperimentalOffersItsNewestStackWhateverItsName() async throws {
         let plain = try stack("stack-experimental-20261207", channel: "experimental", evidence: nil)
         let variant = try stack("stack-experimental-foveation-20261209", channel: "experimental", evidence: nil)
         let broken = try stack("stack-experimental-20261201", channel: "experimental", evidence: nil)
@@ -77,7 +76,7 @@ final class StackReleaseCatalogueTests: XCTestCase {
         ], files: ["stack-experimental-20261207": plain, "stack-experimental-foveation-20261209": variant,
                    "stack-experimental-20261202": broken, "stack-stable-20261206": stable])
         let latest = await catalogue.latest(.experimental)
-        XCTAssertEqual(latest.stack?.id, "stack-experimental-20261207")
+        XCTAssertEqual(latest.stack?.id, "stack-experimental-foveation-20261209")
         let recent = await catalogue.recent(.experimental)
         XCTAssertEqual(recent.stacks.map(\.id), ["stack-experimental-foveation-20261209", "stack-experimental-20261207"])
         XCTAssertEqual(recent.stacks.map(\.variant), ["foveation", nil])

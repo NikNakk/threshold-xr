@@ -97,6 +97,7 @@ private struct StackHeader: View {
     @State private var confirmReset = false
 
     private var activeID: String? { model.stackActivationStatus?.active?.stackID }
+    private var offer: SetupChecklist.StackOffer { available.map { SetupChecklist.offer($0.id, active: activeID) } ?? .none }
     private var channel: PublishedStack.Channel { model.followExperimentalStacks ? .experimental : .stable }
     private var available: PublishedStack? {
         guard let stack = model.recommendedStack?.stack, stack.channel == channel else { return nil }
@@ -163,9 +164,7 @@ private struct StackHeader: View {
                 : "No experimental stack has been published yet."
         }
         if stack.id == activeID { return "Up to date with the newest \(channel.rawValue) stack." }
-        if let active = model.recentStacks?.stacks.first(where: { $0.id == activeID }), let variant = active.variant {
-            return "Running the \(variant) variant. \(stack.id) is the newest experimental stack."
-        }
+        if offer == .none { return "Newer than the newest \(channel.rawValue) stack, \(SetupChecklist.friendlyStackName(stack.id))." }
         let windows = stack.stack.windows != nil ? ", including Windows games support" : ""
         return "\(stack.id) is available: \(stack.stack.releases.count) components\(windows)."
     }
@@ -192,8 +191,8 @@ private struct StackHeader: View {
     @ViewBuilder private var installButton: some View {
         if model.busyAction == .installStack {
             HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Installing…") }
-        } else if let stack = available, stack.id != activeID {
-            Button(activeID == nil ? "Install Stack" : "Update Stack", systemImage: "arrow.down.circle") { confirmInstall = stack }
+        } else if let stack = available, offer != .none {
+            Button(offer == .install ? "Install Stack" : "Update Stack", systemImage: "arrow.down.circle") { confirmInstall = stack }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy)
                 .help("Download, verify and activate \(stack.id).")
@@ -205,7 +204,7 @@ private struct StackHeader: View {
         }
     }
 
-    /// Every recent experimental stack, variants such as `foveation` included, to install or go back to.
+    /// Every recent experimental stack, to install or go back to.
     @ViewBuilder private var recentMenu: some View {
         let recent = model.recentStacks?.stacks ?? []
         if !recent.isEmpty {
@@ -228,13 +227,12 @@ private struct StackHeader: View {
             }
             .fixedSize()
             .disabled(busy)
-            .help("Install one of the recent experimental stacks, including variants that are never installed automatically.")
+            .help("Install one of the recent experimental stacks, or go back to one.")
         }
     }
 
     private func recentTitle(_ stack: PublishedStack) -> String {
         var title = stack.id
-        if let variant = stack.variant { title += " (\(variant))" }
         if model.installedReleaseStacks.contains(where: { $0.id == stack.id }) { title += ", installed" }
         return title
     }
