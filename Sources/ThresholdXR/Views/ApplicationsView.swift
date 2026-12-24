@@ -471,7 +471,7 @@ private struct ApplicationRow: View {
             } else if target.gameSetup != nil {
                 if gameStatus?.isInstalled == true {
                     Button("VR Mod…") { showGameSetup = true }
-                        .help("Update, repair or remove the mod, and choose how the game starts")
+                        .help("Update, repair or remove the mod")
                 }
             } else if target.source != .steam {
                 Button("Edit…", action: edit).disabled(active != nil)

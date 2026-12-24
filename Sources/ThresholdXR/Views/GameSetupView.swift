@@ -18,15 +18,17 @@ struct GameSetupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("\(recipe.name) in VR").font(.title2.bold())
-            Text("\(recipe.mod.name) is an unofficial VR mod for \(recipe.name). Threshold XR adds it to your copy of the game and fills in the settings we tested. Your saves and Steam launch options stay as they are.")
+            Text(introduction)
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let status {
                 Form {
                     Section("Setup") {
                         check("Game version", ok: status.isBuildSupported,
                               status.isBuildSupported ? "Tested with this mod" : "Not tested yet (build \(status.build ?? "unknown"))")
-                        check("Windows support", ok: status.isPluginInstalled, status.isPluginInstalled ? "Ready" : "Install it in Set Up Threshold XR")
-                        check("NotProton", ok: notProtonProblem(status) == nil, notProtonProblem(status) ?? "Ready")
+                        if !status.isSeparateCopy {
+                            check("Windows support", ok: status.isPluginInstalled, status.isPluginInstalled ? "Ready" : "Install it in Set Up Threshold XR")
+                            check("NotProton", ok: notProtonProblem(status) == nil, notProtonProblem(status) ?? "Ready")
+                        }
                         LabeledContent {
                             HStack {
                                 Text(modText(status.mod)).foregroundStyle(.secondary)
@@ -34,7 +36,13 @@ struct GameSetupView: View {
                             }
                         } label: { label("VR mod", ok: status.mod == .installed) }
                     }
-                    if status.isInstalled {
+                    if status.isSeparateCopy {
+                        Section {} footer: {
+                            Text("VR has its own copy of the game, so Steam's Play always starts it flat. VR and desktop progress are separate: your desktop saves are copied once, when you first install.")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .multilineTextAlignment(.leading)
+                        }
+                    } else if status.isInstalled {
                         Section {
                             Picker("Play in Steam starts", selection: Binding(
                                 get: { status.state.steamPlay }, set: { choose(steamPlay: $0) }
@@ -85,8 +93,17 @@ struct GameSetupView: View {
         .confirmationDialog("Remove \(recipe.mod.name) from \(recipe.name)?", isPresented: $confirmRemoval) {
             Button("Remove", role: .destructive) { run("Removing the mod…") { try $0.remove() } }
         } message: {
-            Text("The game goes back to how Steam installed it. Your saves and the mod's own settings are kept.")
+            Text(recipe.macCopy == nil
+                 ? "The game goes back to how Steam installed it. Your saves and the mod's own settings are kept."
+                 : "This deletes the VR copy of the game. Your Steam copy isn't touched, and your VR saves are kept.")
         }
+    }
+
+    private var introduction: String {
+        let about = "\(recipe.mod.name) is an unofficial VR mod for \(recipe.name). "
+        return about + (recipe.macCopy == nil
+            ? "Threshold XR adds it to your copy of the game and fills in the settings we tested. Your saves and Steam launch options stay as they are."
+            : "Threshold XR makes a separate VR copy of the game beside yours, with the settings we tested. Your Steam copy isn't changed.")
     }
 
     private func notProtonProblem(_ status: GameSetup.Status) -> String? {

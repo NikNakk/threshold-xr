@@ -58,7 +58,8 @@ public enum SteamLibrary {
         }
     }
 
-    static func scan(context: DiscoveryContext, recipes: [UInt32: GameRecipe] = GameRecipe.bundled) throws -> Scan {
+    static func scan(context: DiscoveryContext, recipes: [UInt32: GameRecipe] = GameRecipe.bundled,
+                     showsUnreleased: Bool = false) throws -> Scan {
         let steam = root(context: context)
         let installed = installedApps(steam: steam)
         guard !installed.isEmpty else { return Scan() }
@@ -68,6 +69,7 @@ public enum SteamLibrary {
             guard let info = appInfo[appID], isGame(info) else { return nil }
             let mod = isVR(info) ? nil : SteamVRMod.detect(appID: appID, installFolder: app.folder, steam: settings)
             let setup = recipes[appID].map { GameSetup(recipe: $0, installFolder: app.folder, home: context.homeDirectory) }
+                .flatMap { $0.isOffered(showsUnreleased: showsUnreleased) ? $0 : nil }
             guard isVR(info) || mod != nil || setup != nil else { return nil }
             let cover = steam.appending(path: "appcache/librarycache/\(appID)/library_600x900.jpg")
             return SteamGame(

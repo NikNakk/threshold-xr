@@ -46,8 +46,9 @@ public struct ApplicationCatalog: Sendable, Equatable {
         problems.first { $0.source == source }?.message
     }
 
-    /// Reads the application sources off the main thread.
-    public static func load(context: DiscoveryContext) -> ApplicationCatalog {
+    /// Reads the application sources off the main thread. `showsUnreleased` adds games whose VR mod isn't
+    /// published yet; one that is already set up is always listed.
+    public static func load(context: DiscoveryContext, showsUnreleased: Bool = false) -> ApplicationCatalog {
         let configuration = FrameworkConfiguration(context: context)
         return merge(
             shell: Result { try ShellAppCatalog.load(context: context) },
@@ -56,7 +57,7 @@ public struct ApplicationCatalog: Sendable, Equatable {
                 guard let package = try NativeXRPackage.locate(context: context) else { return [] }
                 return try NativeGame.installed(package, context: context)
             },
-            steam: Result { try SteamLibrary.scan(context: context) },
+            steam: Result { try SteamLibrary.scan(context: context, showsUnreleased: showsUnreleased) },
             context: context, configuration: configuration
         )
     }

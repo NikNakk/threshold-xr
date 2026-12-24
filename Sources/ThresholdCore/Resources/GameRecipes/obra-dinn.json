@@ -1,0 +1,57 @@
+{
+  "schema": "threshold-xr/game-recipe-1",
+  "id": "obra-dinn",
+  "name": "Return of the Obra Dinn",
+  "steam_app_id": 653530,
+  "executable": "ObraDinn",
+  "builds": ["9550393"],
+  "mod": {
+    "name": "Obra Dinn VR",
+    "version": "0.1.0",
+    "repository": "NikNakk/ObraDinnVR",
+    "tag": "v0.1.0-macos",
+    "released": false,
+    "files": [
+      {"path": "DinnVR.dll", "size": 42496, "sha256": "59d2b46a7b13acc8c99289ac96a1b9474981752de1c5164399567f351daa5630"},
+      {"path": "DinnVRNative", "size": 507792, "sha256": "8dc8de22f4fac5d0b62a63f19a732a1aa4b439597cb9c811ea956450d89823f9"},
+      {"path": "DinnVRNative-Info.plist", "size": 420, "sha256": "0dfa6eb16664edcc4fb5fe4c31a78ce8b58f0f737d59c85b33d10f32a329e2ca"},
+      {"path": "Assembly-CSharp.dll.bsdiff", "size": 275333, "sha256": "6abab912348f0ec0e7f217043d267ce17845ba1b4464b2fd2e9db2192ca3ed13"},
+      {"path": "globalgamemanagers.assets.bsdiff", "size": 11198, "sha256": "1437b55f0a32702be75f373f402a811497e2547abbecd446219f20e25167d564"}
+    ],
+    "logs": [],
+    "settings": []
+  },
+  "mac_copy": {
+    "app": "ObraDinn.app",
+    "name": "ObraDinnVR",
+    "bundle_id": "co.3909.ObraDinnVR",
+    "architecture": "x86_64",
+    "openxr_name": "Obra Dinn VR",
+    "originals": {
+      "Contents/MacOS/ObraDinn": "e194be823ed838b084f4dc03dd37b60f7bc41b96148838c328c8359d9d980b3f",
+      "Contents/Resources/Data/globalgamemanagers": "8d96466e8702d809f8c07b4fe34c6171b3d9bd3babccb24f1acb99a7ec4384d7",
+      "Contents/Resources/Data/globalgamemanagers.assets": "7628ce7734ba41f0d6a7c012afe66f8b38b6df185878d4e502652bcd44276537",
+      "Contents/Resources/Data/Managed/Assembly-CSharp.dll": "6cf74e317b6a8298cde385698ce05eb03b54ba102fba1ff469d488f3321c8d79"
+    },
+    "patches": [
+      {"path": "Contents/Resources/Data/Managed/Assembly-CSharp.dll", "file": "Assembly-CSharp.dll.bsdiff", "sha256": "dc0fab201d1e57ac05b6505cbc3aa509987ac3e27015e624941d17ba84720e26"},
+      {"path": "Contents/Resources/Data/globalgamemanagers.assets", "file": "globalgamemanagers.assets.bsdiff", "sha256": "9fe5e86e96c7001499149803d915efe9ea12b34f5e58ccdcb150d577e39afa53"}
+    ],
+    "additions": {
+      "Contents/Resources/Data/Managed/DinnVR.dll": "DinnVR.dll",
+      "Contents/Plugins/DinnVRNative.bundle/Contents/MacOS/DinnVRNative": "DinnVRNative",
+      "Contents/Plugins/DinnVRNative.bundle/Contents/Info.plist": "DinnVRNative-Info.plist"
+    },
+    "links": {
+      "Contents/Frameworks/MonoEmbedRuntime/osx/libDinnVRNative.dylib": "Contents/Plugins/DinnVRNative.bundle/Contents/MacOS/DinnVRNative"
+    },
+    "arguments": ["-force-metal", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360", "freefps", "log"],
+    "saves": {
+      "folder": "saves/play",
+      "import_from": "Library/Application Support/co.3909.ObraDinn",
+      "prefix": "ObraDinnSave-P"
+    }
+  },
+  "vr": {"env": {"DINNVR_DATA": "{data}", "DINNVR_PERCENT": "80", "XRT_ASW": "off"}},
+  "flat": {"env": {}}
+}

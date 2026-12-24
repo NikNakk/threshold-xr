@@ -676,12 +676,13 @@ final class AppModel {
         let installation = monado?.installation
         // Discovery reads and scans files; keep it off the main thread.
         let revision = stackRevision
+        let showsUnreleased = showDeveloperOptions
         let detected = await Task.detached(priority: .userInitiated) {
             ComponentDiscovery(context: context).discoverAll(monado: installation)
         }.value
         // threshold-run --list reads profiles and checks component files; off the main thread.
         let catalog = await Task.detached(priority: .userInitiated) {
-            ApplicationCatalog.load(context: context)
+            ApplicationCatalog.load(context: context, showsUnreleased: showsUnreleased)
         }.value
         guard revision == stackRevision else { return }
         components = detected

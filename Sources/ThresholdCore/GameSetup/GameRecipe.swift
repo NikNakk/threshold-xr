@@ -21,6 +21,8 @@ public struct GameRecipe: Sendable, Hashable, Decodable, Identifiable {
         public var version: String
         public var repository: String
         public var tag: String
+        /// False until the mod is published and may be shared; only developer options then offer it.
+        public var released: Bool?
         public var files: [File]
         /// Where the mod needs an OpenXR loader, copied from the installed Threshold XR plugin.
         public var openXRLoader: String?
@@ -31,11 +33,12 @@ public struct GameRecipe: Sendable, Hashable, Decodable, Identifiable {
         public var dllOverrides: String?
 
         enum CodingKeys: String, CodingKey {
-            case name, version, repository, tag, files, logs, settings
+            case name, version, repository, tag, released, files, logs, settings
             case openXRLoader = "openxr_loader"
             case dllOverrides = "dll_overrides"
         }
 
+        public var isReleased: Bool { released ?? true }
         /// Every file Threshold XR puts in the game's folder.
         public var paths: [String] { files.map(\.path) + (openXRLoader.map { [$0] } ?? []) }
         public var page: URL { URL(string: "https://github.com/\(repository)")! }
@@ -65,12 +68,15 @@ public struct GameRecipe: Sendable, Hashable, Decodable, Identifiable {
     /// The Steam builds the mod was tested with.
     public var builds: [String]
     public var mod: Mod
+    /// Set for a Mac game, whose VR version is a separate copy. Other recipes are Windows games.
+    public var macCopy: MacCopy?
     public var vr: Mode
     public var flat: Mode
 
     enum CodingKeys: String, CodingKey {
         case schema, id, name, executable, builds, mod, vr, flat
         case steamAppID = "steam_app_id"
+        case macCopy = "mac_copy"
     }
 
     /// Reads one recipe and checks everything that later becomes a path, a URL or a NotProton setting.
@@ -89,6 +95,7 @@ public struct GameRecipe: Sendable, Hashable, Decodable, Identifiable {
               !written.contains(where: { $0.lowercased() == recipe.executable.lowercased() }),
               recipe.mod.files.allSatisfy({ $0.size > 0 && ReleaseRepository.isDigest($0.sha256) }),
               recipe.mod.dllOverrides.map(line) ?? true,
+              recipe.macCopy?.isValid(files: Set(recipe.mod.files.map(\.path))) ?? true,
               env.allSatisfy({ $0.allSatisfy { line($0.value) && $0.key.wholeMatch(of: /[A-Z_][A-Z0-9_]*/) != nil } })
         else { throw ReleaseError.invalid("This game recipe is not valid.") }
         return recipe

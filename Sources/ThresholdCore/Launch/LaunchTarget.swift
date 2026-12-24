@@ -172,6 +172,10 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         if let setup = game.setup, (try? setup.status())?.isInstalled != true {
             unavailableReasons = ["set up its VR mod in Threshold XR first"]
         }
+        if let mac = game.setup?.recipe.macCopy {
+            openXRApplicationName = mac.openXRName
+            hostProcessName = game.setup?.recipe.executable
+        }
         // Wine and the game's first-run setup can come before its OpenXR client.
         clientTimeout = 180
         // The rig's runner closes the game and its Wine server on SIGTERM.

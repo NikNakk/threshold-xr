@@ -90,7 +90,7 @@ public struct DirectLauncher: ApplicationLaunching {
         case .steamGame:
             // Steam starts it, with Steam's environment and the game's Launch Options.
             guard let setup = target.gameSetup else { return try await SteamGameProcess.start(target) }
-            return try await setup.start(target, mode: target.playMode)
+            return try await setup.start(target, mode: target.playMode, environment: merged, logDirectory: logDirectory)
         }
     }
 }
@@ -112,7 +112,7 @@ public final class ExecutableProcess: LaunchedProcess, @unchecked Sendable {
         self.logURL = logURL
     }
 
-    static func start(_ target: LaunchTarget, environment: [String: String], logDirectory: URL) throws -> ExecutableProcess {
+    static func start(_ target: LaunchTarget, environment: [String: String], logDirectory: URL, folder: URL? = nil) throws -> ExecutableProcess {
         let logURL = try LaunchLog.create(in: logDirectory, target: target, environment: target.environment)
         guard let handle = try? FileHandle(forWritingTo: logURL) else {
             throw LaunchError.failedToStart("Could not open the launch log at \(logURL.path).")
@@ -123,7 +123,7 @@ public final class ExecutableProcess: LaunchedProcess, @unchecked Sendable {
         process.executableURL = target.url
         process.arguments = target.arguments
         process.environment = environment
-        process.currentDirectoryURL = target.url.deletingLastPathComponent()
+        process.currentDirectoryURL = folder ?? target.url.deletingLastPathComponent()
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = handle
         process.standardError = handle

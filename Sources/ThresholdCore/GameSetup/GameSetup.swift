@@ -2,8 +2,9 @@ import Foundation
 
 /// Sets up one installed game with its VR mod, and starts it in VR or flat (docs/game-setup.md).
 ///
-/// The mod's files sit beside the game but do nothing until an entry in NotProton asks for them, so
-/// Steam's Play button keeps starting the game flat unless the player chooses otherwise.
+/// A Windows mod's files sit beside the game but do nothing until an entry in NotProton asks for them, so
+/// Steam's Play button keeps starting the game flat unless the player chooses otherwise. A Mac mod goes
+/// into a separate copy of the game (`MacGameCopy`), so Steam's Play button is always flat.
 public struct GameSetup: Sendable, Hashable {
     public let recipe: GameRecipe
     public let installFolder: URL
@@ -48,6 +49,8 @@ public struct GameSetup: Sendable, Hashable {
         public var otherTool: String?
         /// The player turned the VR entry off in the game's Steam settings.
         public var isTurnedOffInSteam: Bool
+        /// VR runs from its own copy of the game, so NotProton and later game updates do not affect it.
+        public var isSeparateCopy = false
         public var state: State
 
         public var isInstalled: Bool {
@@ -65,6 +68,7 @@ public struct GameSetup: Sendable, Hashable {
             case let .needsRepair(files): return "The VR mod needs repairing (\(files.joined(separator: ", ")))."
             case .installed, .updateAvailable: break
             }
+            if isSeparateCopy { return nil }
             if !isBuildSupported { return "The game has been updated, and the VR mod hasn't been tested with this version yet. You can still play flat." }
             if !isPluginInstalled { return "Install Windows support in Set Up Threshold XR first." }
             if let notProtonProblem { return notProtonProblem }
@@ -74,8 +78,18 @@ public struct GameSetup: Sendable, Hashable {
         }
     }
 
+    /// Whether to list the game: its mod is published, already set up here, or wanted for development.
+    func isOffered(showsUnreleased: Bool) -> Bool {
+        recipe.mod.isReleased || showsUnreleased || (try? status())?.isInstalled == true
+    }
+
     // MARK: Status
 
+    private var macCopy: MacGameCopy? {
+        recipe.macCopy.map {
+            MacGameCopy(recipe: recipe, mac: $0, installFolder: installFolder, home: home, data: folder.appending(path: recipe.id))
+        }
+    }
     var rows: NotProtonGameRows { NotProtonGameRows(home: home) }
     private var folder: URL { home.appending(path: "Library/Application Support/Threshold XR/Game Mods") }
     private var stateFile: URL { folder.appending(path: "\(recipe.id).json") }
@@ -105,6 +119,10 @@ public struct GameSetup: Sendable, Hashable {
 
     public func status() throws -> Status {
         let state = try state()
+        if let macCopy {
+            return Status(mod: macCopy.modStatus(state), build: build, isBuildSupported: isBuildSupported, isPluginInstalled: true,
+                          isTurnedOffInSteam: false, isSeparateCopy: true, state: state)
+        }
         let steam = SteamSettings.read(steam: home.appending(path: "Library/Application Support/Steam"))
         let tool = steam.compatTools[recipe.steamAppID]
         let build = build
@@ -181,7 +199,8 @@ public struct GameSetup: Sendable, Hashable {
 
     /// Whether the game or its runner is running.
     public var isRunning: Bool {
-        !SteamLauncher.gameProcesses(in: installFolder).isEmpty || Self.gameHasStarted(recipe.executable, table: ProcessTable.all())
+        if let macCopy { return [installFolder, macCopy.folder].contains { !SteamLauncher.gameProcesses(in: $0).isEmpty } }
+        return !SteamLauncher.gameProcesses(in: installFolder).isEmpty || Self.gameHasStarted(recipe.executable, table: ProcessTable.all())
     }
 
     private func requireStopped() throws {
@@ -198,6 +217,17 @@ public struct GameSetup: Sendable, Hashable {
         var state = try state()
         guard isBuildSupported else {
             throw ReleaseError.invalid("\(recipe.mod.name) hasn't been tested with this version of \(recipe.name) (build \(build ?? "unknown")).")
+        }
+        if let macCopy {
+            var assets: [String: URL] = [:]
+            for file in recipe.mod.files { assets[file.path] = try await fetch(file, localFiles: localFiles, downloader: downloader) }
+            // The download can take a while.
+            try requireStopped()
+            return try macCopy.install(assets: assets, replacing: state.version != nil) { files in
+                state.version = recipe.mod.version
+                state.files = files
+                try save(state)
+            }
         }
         let foreign = foreignFiles(state)
         guard foreign.isEmpty else {
@@ -306,6 +336,12 @@ public struct GameSetup: Sendable, Hashable {
         try requireStopped()
         guard try status().isInstalled else { return }
         var state = try state()
+        if let macCopy {
+            try macCopy.remove()
+            state.version = nil
+            state.files = [:]
+            return try save(state)
+        }
         let foreign = Set(foreignFiles(state))
         // Stop NotProton asking for the mod before its files go.
         try rows.setDefault(nil, appID: recipe.steamAppID)
@@ -340,6 +376,7 @@ public struct GameSetup: Sendable, Hashable {
     /// Writes the game's entries for the installed plugin and turns on the one Steam's Play should use.
     /// Does nothing for a game that isn't set up.
     public func settle() throws {
+        guard recipe.macCopy == nil else { return }
         let status = try status()
         guard status.isInstalled else { return }
         try apply(status.vrProblem == nil ? status.state.steamPlay : .flat, status: status)
@@ -376,8 +413,15 @@ public struct GameSetup: Sendable, Hashable {
 
     /// Starts the game through Steam in `mode`, then puts Steam's Play back to the player's choice once
     /// NotProton has read the settings.
-    func start(_ target: LaunchTarget, mode: GamePlayMode) async throws -> SteamGameProcess {
+    func start(_ target: LaunchTarget, mode: GamePlayMode, environment: [String: String], logDirectory: URL) async throws -> any LaunchedProcess {
         guard !isRunning else { throw LaunchError.blocked("\(recipe.name) is already running.") }
+        if let macCopy {
+            guard mode == .vr else { return try await SteamGameProcess.start(target) }
+            if let problem = try status().vrProblem { throw LaunchError.blocked(problem) }
+            let copy = try macCopy.target(target, environment: environment)
+            return try ExecutableProcess.start(copy, environment: environment.merging(copy.environment) { _, ours in ours },
+                                               logDirectory: logDirectory, folder: macCopy.folder)
+        }
         try prepare(mode)
         let process: SteamGameProcess
         do { process = try await SteamGameProcess.start(target) } catch {

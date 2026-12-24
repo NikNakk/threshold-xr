@@ -47,7 +47,7 @@ The current component set was tested with CrossOver 27.0.0.41428 and NotProton 1
 
 ## Flat games with a VR mod
 
-For games we have tested, Threshold XR can add a VR mod to your Steam copy. In **Applications**, choose **Set Up VR…** beside the game. You then get **Play in VR** and **Play Flat**, with recommended settings filled in. Viewfinder is the first; see [VR mods for flat games](docs/game-setup.md).
+For games we have tested, Threshold XR can add a VR mod to your Steam copy. In **Applications**, choose **Set Up VR…** beside the game. You then get **Play in VR** and **Play Flat**, with recommended settings filled in. The first mods aren't published yet; see [VR mods for flat games](docs/game-setup.md).
 
 ## More documentation
 

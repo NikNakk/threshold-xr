@@ -10,6 +10,7 @@
     "version": "0.1.0",
     "repository": "NikNakk/Stereograph",
     "tag": "v0.1.0",
+    "released": false,
     "files": [
       {"path": "winhttp.dll", "size": 2799016,
        "sha256": "62b5c141baa48f91325b2b4003e361bc3b1efefbaa7bdb135d278dba00a698c9"},

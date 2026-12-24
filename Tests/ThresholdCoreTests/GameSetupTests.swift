@@ -293,13 +293,202 @@ struct GameSetupTests {
         let home = URL(fileURLWithPath: try #require(environment["THRESHOLD_GAME_SETUP_HOME"]))
         try #require(home.standardizedFileURL != FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL)
         let context = DiscoveryContext(homeDirectory: home, userID: 501, environment: [:])
-        let setup = try #require(GameSetup.installed(context: context).first)
-        print("before:", try setup.status())
-        try await setup.install(localFiles: environment["THRESHOLD_GAME_SETUP_FILES"].map { URL(fileURLWithPath: $0) })
-        try setup.prepare(.vr)
+        let setups = GameSetup.installed(context: context)
+        try #require(!setups.isEmpty)
+        for setup in setups {
+            print("before:", try setup.status().mod)
+            try await setup.install(localFiles: environment["THRESHOLD_GAME_SETUP_FILES"].map { URL(fileURLWithPath: $0) })
+            let status = try setup.status()
+            print("after:", status)
+            #expect(status.mod == .installed && status.vrProblem == nil)
+            if setup.recipe.macCopy != nil {
+                guard let runtime = environment["THRESHOLD_GAME_SETUP_RUNTIME"] else { continue }
+                // Runs the VR copy for 40 seconds. Steam has to be open.
+                let game = SteamGame(appID: setup.recipe.steamAppID, name: setup.recipe.name, installFolder: setup.installFolder,
+                                     hasVRLaunch: false, setup: setup)
+                let process = try await setup.start(LaunchTarget(steamGame: game), mode: .vr,
+                                                    environment: environment.merging(["XR_RUNTIME_JSON": runtime]) { _, new in new },
+                                                    logDirectory: home.appending(path: "Library/Logs"))
+                try await Task.sleep(for: .seconds(40))
+                #expect(setup.isRunning)
+                process.requestStop()
+                print("ended:", await process.waitForExit())
+                #expect(!setup.isRunning)
+                continue
+            }
+            try setup.prepare(.vr)
+            #expect(setup.rows.currentDefault(appID: setup.recipe.steamAppID) == .vr)
+        }
+    }
+}
+
+/// A Mac game in a temporary Steam library, with a mod that patches one file and adds another.
+private struct MacGameFixture {
+    let home = try! TemporaryDirectory()
+    static let common = "Library/Application Support/Steam/steamapps/common"
+    static let program = "Contents/Resources/program.dll"
+    static let original = "original program code\n", changed = "changed program code for VR\n"
+    /// `make-patch.py` in ObraDinnVR, from `original` to `changed`.
+    static let patch = Data(base64Encoded: "QlNESUZGNDArAAAAAAAAAA4AAAAAAAAAHAAAAAAAAABCWmg5MUFZJlNZMQhThAAAAGAARAgABCAAMM00EhpnAPF3JFOFCQMQhThAQlpoORdyRThQkAAAAABCWmg5MUFZJlNZkxDwjwAABNOAABBAABEAL8PQACAAIoMammNIUwAE03cu4Cz3jEUhSqxrxZRfxdyRThQkJMQ8I8A=")!
+    let copy = "\(Self.common)/Game VR (Threshold XR)"
+    let data = "Library/Application Support/Threshold XR/Game Mods/game"
+
+    init() throws {
+        try home.write("\(Self.common)/Game/Game.app/Contents/MacOS/Game", """
+            #!/bin/sh
+            { pwd; echo "$XR_RUNTIME_JSON"; echo "$MOD_DATA"; echo "$SteamAppId"; echo "$*"; } > "$MOD_DATA/started"
+            while :; do sleep 0.2; done
+            """, executable: true)
+        try home.write("\(Self.common)/Game/Game.app/\(Self.program)", Self.original)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": "com.example.game", "CFBundleName": "Game", "Other": 1],
+                                           format: .xml, options: 0)
+            .write(to: home.url.appending(path: "\(Self.common)/Game/Game.app/Contents/Info.plist"))
+        try home.write("Library/Application Support/Steam/steamapps/appmanifest_42.acf",
+                       "\"AppState\" { \"appid\" \"42\" \"name\" \"Game\" \"StateFlags\" \"4\" \"installdir\" \"Game\" \"buildid\" \"100\" }")
+        try home.write("Library/Application Support/com.example.game/Save-1.txt", "desktop progress")
+        try home.write("Library/Application Support/com.example.game/other.log", "log")
+        try home.write("mod/Mod.dll", "mod")
+        try Self.patch.write(to: home.url.appending(path: "mod/program.dll.bsdiff"))
+        for architecture in ["arm64", "x86_64"] { try home.write("runtime/macos-\(architecture)/monado.json", "{}") }
+    }
+
+    func recipe(version: String = "1.0", result: String = Self.changed, change: ([String: Any]) -> [String: Any] = { $0 }) throws -> GameRecipe {
+        func digest(_ text: String) -> String { ReleaseRepository.digest(Data(text.utf8)) }
+        return try GameRecipe.decode(JSONSerialization.data(withJSONObject: [
+            "schema": GameRecipe.schema, "id": "game", "name": "Game", "steam_app_id": 42, "executable": "Game", "builds": ["100"],
+            "mod": ["name": "Mod", "version": version, "repository": "NikNakk/Mod", "tag": "v1", "released": false, "logs": [], "settings": [],
+                    "files": [["path": "Mod.dll", "size": 3, "sha256": digest("mod")],
+                              ["path": "program.dll.bsdiff", "size": Self.patch.count, "sha256": ReleaseRepository.digest(Self.patch)]]],
+            "mac_copy": change([
+                "app": "Game.app", "name": "GameVR", "bundle_id": "com.example.gamevr", "architecture": "x86_64", "openxr_name": "Game VR",
+                "originals": [Self.program: digest(Self.original)],
+                "patches": [["path": Self.program, "file": "program.dll.bsdiff", "sha256": digest(result)]],
+                "additions": ["Contents/Plugins/Mod.dll": "Mod.dll"], "links": ["Contents/Other/deep/Mod.dll": "Contents/Plugins/Mod.dll"],
+                "arguments": ["-windowed"],
+                "saves": ["folder": "saves/play", "import_from": "Library/Application Support/com.example.game", "prefix": "Save-"],
+            ]),
+            "vr": ["env": ["MOD_DATA": "{data}"]], "flat": ["env": [:] as [String: String]],
+        ] as [String: Any]))
+    }
+
+    func setup(_ recipe: GameRecipe? = nil) throws -> GameSetup {
+        GameSetup(recipe: try recipe ?? self.recipe(), installFolder: home.url.appending(path: "\(Self.common)/Game"), home: home.url)
+    }
+    var modFiles: URL { home.url.appending(path: "mod") }
+    func read(_ path: String) -> String? { try? String(contentsOf: home.url.appending(path: path), encoding: .utf8) }
+    func exists(_ path: String) -> Bool { FileProbe.exists(home.url.appending(path: path)) }
+    /// Hidden folders are work left behind.
+    var library: [String] { (try? FileManager.default.contentsOfDirectory(atPath: home.url.appending(path: Self.common).path))?.sorted() ?? [] }
+}
+
+struct MacGameSetupTests {
+    @Test func makesASeparateCopyAndLeavesTheGameAlone() async throws {
+        let fixture = try MacGameFixture()
+        let setup = try fixture.setup()
+        let game = "\(MacGameFixture.common)/Game/Game.app", copy = "\(fixture.copy)/GameVR.app"
+        #expect(try setup.status().mod == .notInstalled)
+        try await setup.install(localFiles: fixture.modFiles)
         let status = try setup.status()
-        print("after:", status)
         #expect(status.mod == .installed && status.vrProblem == nil)
-        #expect(setup.rows.currentDefault(appID: setup.recipe.steamAppID) == .vr)
+        #expect(fixture.library == ["Game", "Game VR (Threshold XR)"])
+        #expect(fixture.read("\(game)/\(MacGameFixture.program)") == MacGameFixture.original)
+        #expect(!fixture.exists("\(game)/Contents/Plugins"))
+        #expect(fixture.read("\(copy)/\(MacGameFixture.program)") == MacGameFixture.changed)
+        #expect(fixture.read("\(copy)/Contents/Other/deep/Mod.dll") == "mod", "the link leads to the added file")
+        let info = FileProbe.readPlist(fixture.home.url.appending(path: "\(copy)/Contents/Info.plist"))
+        #expect(info?["CFBundleIdentifier"] as? String == "com.example.gamevr" && info?["Other"] as? Int == 1)
+        #expect(fixture.read("\(fixture.data)/saves/play/Save-1.txt") == "desktop progress")
+        #expect(!fixture.exists("\(fixture.data)/saves/play/other.log"))
+        // Nothing for NotProton, which only runs Windows games.
+        try setup.settle()
+        #expect(!fixture.exists("Library/Application Support/notproton"))
+    }
+
+    @Test func repairsAndRemovesButKeepsVRSaves() async throws {
+        let fixture = try MacGameFixture()
+        let setup = try fixture.setup()
+        try await setup.install(localFiles: fixture.modFiles)
+        try fixture.home.write("\(fixture.data)/saves/play/Save-1.txt", "VR progress")
+        try fixture.home.write("\(fixture.copy)/GameVR.app/\(MacGameFixture.program)", "damaged")
+        #expect(try setup.status().mod == .needsRepair(["program.dll"]))
+        try await setup.install()
+        #expect(try setup.status().mod == .installed)
+        #expect(fixture.library == ["Game", "Game VR (Threshold XR)"])
+        try setup.remove()
+        #expect(fixture.library == ["Game"])
+        #expect(try setup.status().mod == .notInstalled)
+        try await setup.install()
+        #expect(fixture.read("\(fixture.data)/saves/play/Save-1.txt") == "VR progress", "saves are only copied once")
+    }
+
+    @Test func aFailedInstallKeepsTheWorkingCopy() async throws {
+        let fixture = try MacGameFixture()
+        // A patch whose result isn't the one tested.
+        await #expect(throws: (any Error).self) { try await fixture.setup(fixture.recipe(result: "other")).install(localFiles: fixture.modFiles) }
+        #expect(fixture.library == ["Game"])
+        let setup = try fixture.setup()
+        try await setup.install(localFiles: fixture.modFiles)
+        await #expect(throws: (any Error).self) {
+            try await fixture.setup(fixture.recipe(version: "2.0", result: "other")).install(localFiles: fixture.modFiles)
+        }
+        #expect(try setup.status().mod == .installed)
+        #expect(fixture.library == ["Game", "Game VR (Threshold XR)"])
+    }
+
+    @Test func refusesAChangedGameAndSomeoneElsesFolder() async throws {
+        let fixture = try MacGameFixture()
+        let setup = try fixture.setup()
+        try fixture.home.write("\(fixture.copy)/mine.txt", "mine")
+        #expect(try setup.status().mod == .blocked(["Game VR (Threshold XR)"]))
+        await #expect(throws: (any Error).self) { try await setup.install(localFiles: fixture.modFiles) }
+        try setup.remove()
+        #expect(fixture.read("\(fixture.copy)/mine.txt") == "mine")
+
+        let changed = try MacGameFixture()
+        try changed.home.write("\(MacGameFixture.common)/Game/Game.app/\(MacGameFixture.program)", "already modded")
+        await #expect(throws: (any Error).self) { try await changed.setup().install(localFiles: changed.modFiles) }
+        #expect(changed.library == ["Game"])
+    }
+
+    @Test func startsTheCopyWithTheMatchingRuntime() async throws {
+        let fixture = try MacGameFixture()
+        let setup = try fixture.setup()
+        let game = SteamGame(appID: 42, name: "Game", installFolder: setup.installFolder, hasVRLaunch: false, setup: setup)
+        try await setup.install(localFiles: fixture.modFiles)
+        let target = LaunchTarget(steamGame: game)
+        #expect(target.unavailableReasons.isEmpty && target.clientNameCandidates.contains("game vr"))
+        let logs = fixture.home.url.appending(path: "logs")
+        await #expect(throws: LaunchError.self) { try await setup.start(target, mode: .vr, environment: [:], logDirectory: logs) }
+
+        let runtime = fixture.home.url.appending(path: "runtime").path
+        let environment = ["PATH": "/usr/bin:/bin", "XR_RUNTIME_JSON": "\(runtime)/macos-arm64/monado.json"]
+        let process = try await setup.start(target, mode: .vr, environment: environment, logDirectory: logs)
+        for _ in 0..<100 where fixture.read("\(fixture.data)/started")?.hasSuffix("-windowed\n") != true { try await Task.sleep(for: .milliseconds(50)) }
+        let started = try #require(fixture.read("\(fixture.data)/started")).split(separator: "\n").map(String.init)
+        #expect(started[0].hasSuffix("Game VR (Threshold XR)"))
+        #expect(started[1] == "\(runtime)/macos-x86_64/monado.json")
+        #expect(started[2].hasSuffix(fixture.data) && started[3] == "42" && started[4] == "-windowed")
+        #expect(setup.isRunning)
+        await #expect(throws: (any Error).self) { try await setup.install() }
+        process.forceStop()
+        _ = await process.waitForExit()
+        #expect(!setup.isRunning)
+    }
+
+    @Test func recipesStayInsideTheApp() throws {
+        let fixture = try MacGameFixture()
+        for change in [["app": "../Game.app"], ["additions": ["../../x": "Mod.dll"]], ["links": ["Contents/x": "/etc/hosts"]],
+                       ["additions": ["Contents/x": "missing.dll"]], ["architecture": "ppc"]] as [[String: Any]] {
+            #expect(throws: (any Error).self, "\(change)") { try fixture.recipe { $0.merging(change) { _, new in new } } }
+        }
+    }
+
+    @Test func unreleasedModsAreListedOnlyForDevelopersOrOnceInstalled() async throws {
+        let fixture = try MacGameFixture()
+        let recipes: [UInt32: GameRecipe] = [42: try fixture.recipe()]
+        let setup = try #require(GameSetup.installed(context: fixture.home.context(), recipes: recipes).first)
+        #expect(!setup.isOffered(showsUnreleased: false) && setup.isOffered(showsUnreleased: true))
+        try await setup.install(localFiles: fixture.modFiles)
+        #expect(setup.isOffered(showsUnreleased: false))
     }
 }
