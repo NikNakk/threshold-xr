@@ -77,7 +77,7 @@ A trial game is only listed with developer options on, or once it is set up. The
 
 ### Setting one up
 
-In **Applications**, choose **Set Up…** beside the game, then **Set Up**. The game is listed as soon as it is in your Steam library, because Steam can't install it before this. If Steam is open, it quits and opens again, so let downloads finish and quit any running game first. Then install the game in Steam, or let it replace the version you have.
+In **Applications**, choose **Set Up…** beside the game, then **Set Up**. The game is listed as soon as it is in your Steam library, because Steam can't install it before this. If it isn't listed, open your library in Steam once, then choose **Reload**. If Steam is open, it quits and opens again, so let downloads finish and quit any running game first. Then install the game in Steam, or let it replace the version you have.
 
 Alyx also needs some Linux libraries. Setup downloads them from Debian and checks each one.
 

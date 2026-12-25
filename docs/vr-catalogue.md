@@ -358,11 +358,12 @@ Each game shows its Steam header image, from Steam's library cache on this Mac w
 
 The page reads which games are in Steam's library on this Mac from Steam's own files, with no sign-in, Steam Web API key or export, and nothing leaves the Mac (`SteamLibrary.libraryApps`):
 
+- `appcache/packageinfo.vdf`: the packages (purchases, keys and free licences) that accounts on this Mac have, and the apps in each. Packages without a cost are left out, because they come with every account or are there for anyone to download, such as the games in Steam's dedicated server package
 - `appcache/librarycache/<appid>/`: Steam caches library artwork for every app its library has shown on this Mac
 - `userdata/<account>/config/localconfig.vdf`: each signed-in account's app list (`UserLocalConfigStore/Software/Valve/Steam/apps`)
 - `steamapps/appmanifest_*.acf` in every library folder: what is installed
 
-Steam's app info cache leaves out DLC, tools and soundtracks and supplies names. Steam's licence cache (`userdata/<account>/config/licensecache`) is encrypted and is not read, so this is what Steam's library has shown on this Mac rather than a list of purchases: it includes every account that has signed in here, and it may miss games Steam's library has not shown on this Mac. Opening Steam's library usually fills that in.
+Steam's app info cache leaves out DLC, tools and soundtracks and supplies names. Steam's licence cache (`userdata/<account>/config/licensecache`) is encrypted and is not read, so this is a good sign that you have a game rather than proof: it includes every account that has signed in here. A game that is missing usually appears after you open Steam's library. **Applications** uses the same check to list games it can set up before they are installed (`SteamLibrary.libraryAppIDs`); Steam checks that you own a game when it installs it.
 
 ### Recording results in the app
 

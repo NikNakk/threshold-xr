@@ -72,8 +72,9 @@ public enum SteamLibrary {
                      versions: [UInt32: SteamVersionGame] = SteamVersionGame.bundled, showsUnreleased: Bool = false) throws -> Scan {
         let steam = root(context: context)
         let installed = installedApps(steam: steam)
+        let library = libraryAppIDs(steam: steam)
         let offered = versions.compactMapValues { game -> SteamVersionSetup? in
-            guard installed[game.steamAppID] != nil || isInLibrary(game.steamAppID, steam: steam) else { return nil }
+            guard installed[game.steamAppID] != nil || library.all.contains(game.steamAppID) else { return nil }
             let setup = SteamVersionSetup(game: game, home: context.homeDirectory, runsKosmicKrisp: context.runsKosmicKrisp)
             return setup.isOffered(showsUnreleased: showsUnreleased) ? setup : nil
         }
@@ -114,11 +115,6 @@ public enum SteamLibrary {
             throw MetadataUnavailable(errorDescription: warning)
         }
         return scan
-    }
-
-    /// Whether Steam's library on this Mac has shown the game.
-    private static func isInLibrary(_ appID: UInt32, steam: URL) -> Bool {
-        FileProbe.isDirectory(steam.appending(path: "appcache/librarycache/\(appID)"))
     }
 
     private struct MetadataUnavailable: LocalizedError {
@@ -214,18 +210,24 @@ extension SteamLibrary {
         public var name: String?
     }
 
-    /// The apps in macOS Steam's library on this Mac, installed or not: those Steam has
-    /// cached library artwork for (`appcache/librarycache/<appid>`), those in each local
-    /// account's `localconfig.vdf`, and those installed. Steam's licence cache is
-    /// encrypted and is not read, so this is what Steam's library has shown here rather
-    /// than a complete list of purchases; every account that has signed in on this Mac
-    /// is included. DLC, tools and soundtracks are left out when Steam's app info cache
-    /// says what they are; apps it has no information on are kept, by ID.
-    public static func libraryApps(context: DiscoveryContext) -> [LibraryApp] {
-        let steam = root(context: context)
-        var apps = Set<UInt32>()
+    /// What Steam's own files on this Mac say is in its library, installed or not. No sign-in or network is used.
+    struct LibraryAppIDs {
+        /// Shown in Steam's library or used by an account here.
+        var seen = Set<UInt32>()
+        /// In a package an account here has. These also include DLC, tools and soundtracks.
+        var licensed = Set<UInt32>()
+        var all: Set<UInt32> { seen.union(licensed) }
+    }
+
+    /// Reads the packages in `appcache/packageinfo.vdf`, the apps Steam has cached library artwork for
+    /// (`appcache/librarycache/<appid>`) and those in each local account's `localconfig.vdf`.
+    ///
+    /// This is a good sign that the user has a game, not proof: every account that has signed in on this Mac is
+    /// included, and Steam's licence cache is encrypted and is not read. Steam checks when it installs a game.
+    static func libraryAppIDs(steam: URL) -> LibraryAppIDs {
+        var apps = LibraryAppIDs()
         for folder in FileProbe.directoryContents(steam.appending(path: "appcache/librarycache")) {
-            if let appID = UInt32(folder.lastPathComponent) { apps.insert(appID) }
+            if let appID = UInt32(folder.lastPathComponent) { apps.seen.insert(appID) }
         }
         for user in FileProbe.directoryContents(steam.appending(path: "userdata")) {
             let file = user.appending(path: "config/localconfig.vdf")
@@ -233,20 +235,33 @@ extension SteamLibrary {
                   let store = try? KeyValues.parse(text)["UserLocalConfigStore"]
             else { continue }
             for key in (store["Software"]?["Valve"]?["Steam"]?["apps"]?.children ?? [:]).keys {
-                if let appID = UInt32(key) { apps.insert(appID) }
+                if let appID = UInt32(key) { apps.seen.insert(appID) }
             }
         }
+        // Without this file, or in a format this doesn't know, the other two still work.
+        if let data = try? Data(contentsOf: steam.appending(path: "appcache/packageinfo.vdf")),
+           let packages = try? KeyValues.packageApps(data) {
+            for contents in packages.values { apps.licensed.formUnion(contents) }
+        }
+        return apps
+    }
+
+    /// The apps in macOS Steam's library on this Mac (see `libraryAppIDs`) and those installed. DLC, tools and
+    /// soundtracks are left out when Steam's app info cache says what they are. Apps it has no information on are
+    /// kept, by ID, unless only a package names them.
+    public static func libraryApps(context: DiscoveryContext) -> [LibraryApp] {
+        let steam = root(context: context)
+        let library = libraryAppIDs(steam: steam)
         let installed = installedApps(steam: steam)
-        apps.formUnion(installed.keys)
-        apps.subtract(tools)
-        apps.remove(0)
+        let known = library.seen.union(installed.keys)
+        let apps = known.union(library.licensed).subtracting(tools).subtracting([0])
         let info = metadata(for: apps, in: steam.appending(path: "appcache"))
         return apps.compactMap { appID -> LibraryApp? in
             if let entry = info[appID] {
                 guard isGame(entry) else { return nil }
                 return LibraryApp(appID: appID, name: entry["common"]?["name"]?.string ?? installed[appID]?.name)
             }
-            return LibraryApp(appID: appID, name: installed[appID]?.name)
+            return known.contains(appID) ? LibraryApp(appID: appID, name: installed[appID]?.name) : nil
         }
         .sorted { $0.appID < $1.appID }
     }

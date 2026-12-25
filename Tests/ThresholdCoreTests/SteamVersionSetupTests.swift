@@ -215,6 +215,13 @@ struct SteamVersionSetupTests {
         let fixture = try Fixture()
         func games() throws -> [SteamGame] { try SteamLibrary.scan(context: fixture.home.context(), recipes: [:], versions: [42: fixture.game]).games }
         #expect(try games().isEmpty, "not in the player's library")
+        _ = try fixture.home.mkdir("\(Fixture.steam)/appcache")
+        let packages = fixture.home.context().homeDirectory.appending(path: "\(Fixture.steam)/appcache/packageinfo.vdf")
+        try SteamPackages.file([(17906, 0, [42])]).write(to: packages)
+        #expect(try games().isEmpty, "a package everyone has")
+        try SteamPackages.file([(10, 1, [42])]).write(to: packages)
+        #expect(try games().map(\.appID) == [42], "bought, but Steam's library has not been opened")
+        try FileManager.default.removeItem(at: packages)
         _ = try fixture.home.mkdir("\(Fixture.steam)/appcache/librarycache/42")
         let game = try #require(try games().first)
         #expect(!game.isInstalled && game.name == "Game")

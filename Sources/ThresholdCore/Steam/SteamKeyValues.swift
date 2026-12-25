@@ -28,6 +28,7 @@ public enum KeyValueError: Error, Equatable {
     case unexpectedToken(String)
     case unsupportedAppInfo(UInt32)
     case malformedAppInfo
+    case unsupportedPackageInfo(UInt32)
 }
 
 public enum KeyValues {
@@ -159,6 +160,35 @@ public enum KeyValues {
         return apps
     }
 
+    // MARK: packageinfo.vdf
+
+    /// The apps in the packages in Steam's cache that an account has to buy, redeem or add, by package ID.
+    ///
+    /// Packages without a cost are left out. They come with every account, or are there for anyone to download:
+    /// package 0 has Steam's own tools, and 17906 has hundreds of games with a dedicated server.
+    /// Records have no length, so one that can't be read ends the list: this throws and the caller does without.
+    public static func packageApps(_ data: Data) throws -> [UInt32: Set<UInt32>] {
+        var reader = ByteReader(bytes: [UInt8](data))
+        let magic = try reader.u32()
+        _ = try reader.u32() // universe
+        let hasToken: Bool
+        switch magic {
+        case 0x0656_5527: hasToken = false
+        case 0x0656_5528: hasToken = true
+        default: throw KeyValueError.unsupportedPackageInfo(magic)
+        }
+        var packages: [UInt32: Set<UInt32>] = [:]
+        while true {
+            let packageID = try reader.u32()
+            if packageID == .max { return packages }
+            try reader.skip(24 + (hasToken ? 8 : 0)) // hash, change number and token
+            let info = try binaryObject(&reader, strings: nil)
+            let package = info[String(packageID)] ?? info
+            guard let billing = package["billingtype"]?.string, billing != "0" else { continue }
+            packages[packageID] = Set((package["appids"]?.children ?? [:]).values.compactMap { $0.string.flatMap(UInt32.init) })
+        }
+    }
+
     // Layout documented by https://github.com/xPaw/SteamAppInfo#shard-files-version-42.
     private static func shardedAppInfo(
         _ reader: ByteReader, apps wanted: Set<UInt32>
@@ -235,7 +265,7 @@ public enum KeyValues {
             case 0x01: values[key] = .string(try reader.cString())
             case 0x02: values[key] = .string(String(try reader.i32()))
             case 0x03: values[key] = .string(String(Float(bitPattern: try reader.u32())))
-            case 0x07: values[key] = .string(String(try reader.u64()))
+            case 0x07, 0x0A: values[key] = .string(String(try reader.u64()))
             default: throw KeyValueError.malformedAppInfo
             }
         }

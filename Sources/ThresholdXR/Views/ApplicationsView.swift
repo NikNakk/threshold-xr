@@ -203,6 +203,20 @@ struct ApplicationsView: View {
             }, remove: source == .framework ? { confirmRemoval(target) } : nil)
             .id(target.id)
         }
+        if source == .steam {
+            Divider()
+            // Games we can set up before they are installed are found in Steam's own copy of the library.
+            HStack(alignment: .firstTextBaseline) {
+                Text("Don't see a game you own? Most appear once they are installed. If it still isn't here, open your library in Steam, then reload this list.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button("Reload") { Task { await model.discoverComponents() } }
+                    .buttonStyle(.link)
+            }
+            .font(.callout)
+            .padding(8)
+        }
     }
 
     private func emptyText(_ source: ApplicationCatalog.Source) -> String {
