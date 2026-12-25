@@ -128,7 +128,7 @@ public struct GameSetup: Sendable, Hashable {
         let build = build
         return Status(
             mod: modStatus(state), build: build, isBuildSupported: build.map(recipe.builds.contains) ?? false,
-            isPluginInstalled: rows.pluginSection != nil && rows.openXRLoader != nil, notProtonProblem: notProtonProblem,
+            isPluginInstalled: rows.pluginSection != nil && rows.openXRLoader != nil, notProtonProblem: rows.notProtonProblem,
             otherTool: tool.flatMap { steam.usesNotProton(recipe.steamAppID) ? nil : $0 },
             isTurnedOffInSteam: steam.launchOptionTokens(recipe.steamAppID)
                 .contains(NotProtonGameRows.key(.vr, appID: recipe.steamAppID) + "=0"),
@@ -177,22 +177,6 @@ public struct GameSetup: Sendable, Hashable {
     private func digest(_ name: String) -> String? {
         let file = installFolder.appending(path: name)
         return FileProbe.exists(file) ? try? ReleaseInstaller.fileDigest(file) : nil
-    }
-
-    /// The defaults arrived in NotProton 1.3.2, but choosing the runner's files for a default limited to one
-    /// game needs a later fix: the run script must know the app ID before it picks them.
-    private var notProtonProblem: String? {
-        let steam = home.appending(path: "Library/Application Support/Steam/compatibilitytools.d")
-        let tools = (try? String(contentsOf: rows.support.appending(path: "tools"), encoding: .utf8)) ?? ""
-        let scripts = tools.split(separator: "\n").compactMap { $0.split(separator: "\t").first }
-            .compactMap { try? String(contentsOf: steam.appending(path: "\($0)/run"), encoding: .utf8) }
-        guard !scripts.isEmpty else { return "Install NotProton and follow its own setup first." }
-        let ready = scripts.allSatisfy { script in
-            guard script.contains("np_feat_defaults_read"), let appID = script.range(of: "\napp_id=\"$STEAM_COMPAT_APP_ID\""),
-                  let pick = script.range(of: "|| np_feat_pick_variants") else { return false }
-            return appID.lowerBound < pick.lowerBound
-        }
-        return ready ? nil : "This version of NotProton can't start the VR mod. Update NotProton."
     }
 
     // MARK: Install and remove
@@ -384,14 +368,10 @@ public struct GameSetup: Sendable, Hashable {
 
     private func apply(_ mode: GamePlayMode, status: Status) throws {
         let steam = SteamSettings.read(steam: home.appending(path: "Library/Application Support/Steam"))
-        let options = steam.launchOptionTokens(recipe.steamAppID).compactMap { token -> String? in
-            guard let name = token.split(separator: "=", maxSplits: 1).first.map(String.init), token.contains("=") else { return nil }
-            return name.hasPrefix("NOTPROTON_ENV_") ? String(name.dropFirst("NOTPROTON_ENV_".count)) : name
-        }
         let sections = try NotProtonGameRows.sections(
             for: recipe, plugin: rows.pluginSection, foveation: status.state.foveation,
             // An update to the game can break the mod, so leave it asleep until it is tested.
-            loadsMod: status.isBuildSupported, playerOptions: Set(options))
+            loadsMod: status.isBuildSupported, playerOptions: steam.launchOptionNames(recipe.steamAppID))
         try rows.write(sections, appID: recipe.steamAppID)
         try rows.setDefault(mode, appID: recipe.steamAppID)
     }

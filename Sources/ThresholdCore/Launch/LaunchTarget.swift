@@ -49,6 +49,8 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
     public var steamVRMod: SteamVRMod?
     /// How to set up and start a game Threshold XR has a VR mod recipe for (kind `.steamGame`).
     public var gameSetup: GameSetup?
+    /// The settings Threshold XR recommends for a game with VR of its own (kind `.steamGame`).
+    public var recommendedSettings: RecommendedSettings?
     /// How a game with a recipe starts; VR unless the player asks for flat.
     public var playMode = GamePlayMode.vr
     /// The game this target starts (kind `.nativeGame`).
@@ -169,6 +171,7 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         steamInstallFolder = game.installFolder
         steamVRMod = game.vrMod
         gameSetup = game.setup
+        recommendedSettings = game.recommended
         if let setup = game.setup, (try? setup.status())?.isInstalled != true {
             unavailableReasons = ["set up its VR mod in Threshold XR first"]
         }

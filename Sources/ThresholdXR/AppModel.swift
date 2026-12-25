@@ -561,7 +561,9 @@ final class AppModel {
             // Finish anything a quit interrupted, such as putting Steam's Play back to flat.
             guard DebugSnapshot.outputDirectory == nil else { return }
             let context = context
-            for problem in await Task.detached(operation: { GameSetup.settleAll(context: context) }).value {
+            for problem in await Task.detached(operation: {
+                GameSetup.settleAll(context: context) + RecommendedSettings.settleAll(context: context)
+            }).value {
                 record(.warning, "Could not update the game settings for \(problem)")
             }
         }

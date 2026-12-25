@@ -12,19 +12,22 @@ public struct SteamGame: Sendable, Hashable, Identifiable {
     public var vrMod: SteamVRMod?
     /// How Threshold XR sets it up with a VR mod, when it has a recipe for the game.
     public var setup: GameSetup?
+    /// The NotProton settings Threshold XR recommends, for a game with VR of its own.
+    public var recommended: RecommendedSettings?
     /// Steam's library artwork, when cached.
     public var coverArt: URL?
 
     public var id: UInt32 { appID }
 
     public init(appID: UInt32, name: String, installFolder: URL, hasVRLaunch: Bool, vrMod: SteamVRMod? = nil,
-                setup: GameSetup? = nil, coverArt: URL? = nil) {
+                setup: GameSetup? = nil, recommended: RecommendedSettings? = nil, coverArt: URL? = nil) {
         self.appID = appID
         self.name = name
         self.installFolder = installFolder
         self.hasVRLaunch = hasVRLaunch
         self.vrMod = vrMod
         self.setup = setup
+        self.recommended = recommended
         self.coverArt = coverArt
     }
 }
@@ -79,6 +82,8 @@ public enum SteamLibrary {
                 hasVRLaunch: launchEntries(info).contains { $0["type"]?.string?.lowercased() == "vr" },
                 vrMod: mod,
                 setup: setup,
+                recommended: RecommendedSettings.bundled[appID].map { RecommendedSettings(game: $0, home: context.homeDirectory) }
+                    .flatMap { $0.isOffered(showsUnreleased: showsUnreleased) ? $0 : nil },
                 coverArt: FileProbe.exists(cover) ? cover : nil
             )
         }

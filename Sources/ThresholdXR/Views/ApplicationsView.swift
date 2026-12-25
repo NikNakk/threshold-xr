@@ -266,6 +266,8 @@ private struct ApplicationRow: View {
     @State private var showDetails = false
     @State private var showGameSetup = false
     @State private var gameStatus: GameSetup.Status?
+    @State private var recommendedStatus: RecommendedSettings.Status?
+    @State private var recommendedChoice = RecommendedSettings.Choice()
     @State private var storeInfo: SteamStoreInfo?
     let target: LaunchTarget
     let duplicateTitle: Bool
@@ -364,6 +366,22 @@ private struct ApplicationRow: View {
                 }
                 .padding(.leading, 44)
             }
+            if let recommendedStatus, target.recommendedSettings != nil {
+                if let attention = recommendedStatus.attention {
+                    Label {
+                        Text(attention).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                    .padding(.leading, 44)
+                } else {
+                    Text(recommendedStatus.summary).font(.caption).foregroundStyle(.secondary).padding(.leading, 44)
+                }
+                if case .inUse = recommendedStatus, let choice = target.recommendedSettings?.game.steamChoice {
+                    Text("If you start it from Steam instead, choose \(choice.name) there.")
+                        .font(.caption).foregroundStyle(.secondary).padding(.leading, 44)
+                }
+            }
             ForEach(issues, id: \.self) { issue in
                 Label {
                     Text(issue.message).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -387,6 +405,11 @@ private struct ApplicationRow: View {
             guard let setup = target.gameSetup else { return }
             gameStatus = await Task.detached { try? setup.status() }.value
         }
+        // Also after a preset is saved, which takes over from the recommended settings.
+        .task(id: "\(target.hashValue) \(showWindowsPreset) \(active == nil)") {
+            guard target.recommendedSettings != nil, !showWindowsPreset else { return }
+            await updateRecommended {}
+        }
         .sheet(isPresented: $showGameSetup) {
             if let setup = target.gameSetup { GameSetupView(setup: setup).environment(model) }
         }
@@ -399,6 +422,32 @@ private struct ApplicationRow: View {
                 NotProtonPresetView(title: target.title, appID: appID,
                                     settings: NotProtonGameSettings(context: model.context))
             }
+        }
+    }
+
+    /// Applies a change to the recommended settings, then reads what the next start will use.
+    private func updateRecommended(_ change: @escaping @Sendable () throws -> Void) async {
+        guard let settings = target.recommendedSettings else { return }
+        let changes = DebugSnapshot.outputDirectory == nil
+        let result = await Task.detached { () -> (RecommendedSettings.Status, RecommendedSettings.Choice) in
+            do {
+                try change()
+                return (changes ? try settings.settle() : settings.status(), try settings.choice())
+            } catch { return (.unavailable(error.localizedDescription), (try? settings.choice()) ?? .init()) }
+        }.value
+        (recommendedStatus, recommendedChoice) = result
+    }
+
+    @ViewBuilder
+    private func recommendedToggles(_ settings: RecommendedSettings) -> some View {
+        Toggle(settings.game.isTrial ? "Use Recommended Settings (Trial)" : "Use Recommended Settings", isOn: Binding(
+            get: { recommendedChoice.isOn },
+            set: { value in Task { await updateRecommended { try settings.choose(isOn: value) } } }))
+        if settings.offersFoveation {
+            Toggle("Eye-Tracked Foveation", isOn: Binding(
+                get: { recommendedChoice.foveation },
+                set: { value in Task { await updateRecommended { try settings.choose(foveation: value) } } }))
+                .disabled(!recommendedChoice.isOn)
         }
     }
 
@@ -481,10 +530,11 @@ private struct ApplicationRow: View {
             } else {
                 let canEditPreset = model.notProtonCapabilities?.gameSettings == true
                 let canRecord = model.showDeveloperOptions && model.notProtonCapabilities?.recording == true
-                if target.steamAppID != nil && (canEditPreset || canRecord) {
-                    Menu("Windows XR") {
+                if target.steamAppID != nil && (canEditPreset || canRecord || target.recommendedSettings != nil) {
+                    Menu("VR Settings") {
+                        if let settings = target.recommendedSettings { recommendedToggles(settings) }
                         if canEditPreset {
-                            Button("Edit Preset…") { showWindowsPreset = true }
+                            Button("Edit Windows XR Preset…") { showWindowsPreset = true }
                         }
                         if canRecord {
                             Button("Record a Session…") { showSessionRecording = true }

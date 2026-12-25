@@ -47,7 +47,7 @@ let desktopTargets: [Target] = [
         name: "ThresholdCore",
         dependencies: ["CThresholdArchive", "CThresholdAudio"],
         resources: [.copy("Resources/SteamBridge"), .copy("Resources/WineKit"), .copy("Resources/PackageManager"),
-                    .copy("Resources/GameRecipes")],
+                    .copy("Resources/GameRecipes"), .copy("Resources/VRGames")],
         linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("CoreAudio")]
     ),
     .target(name: "CThresholdAudio"),

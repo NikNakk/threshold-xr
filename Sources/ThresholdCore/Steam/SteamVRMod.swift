@@ -73,6 +73,14 @@ struct SteamSettings {
         return Set(words.prefix { $0 != "%command%" })
     }
 
+    /// The variables those words set, by the name the game sees: NotProton passes `NOTPROTON_ENV_X` on as `X`.
+    func launchOptionNames(_ appID: UInt32) -> Set<String> {
+        Set(launchOptionTokens(appID).compactMap { token in
+            guard token.contains("="), let name = token.split(separator: "=", maxSplits: 1).first.map(String.init) else { return nil }
+            return name.hasPrefix("NOTPROTON_ENV_") ? String(name.dropFirst("NOTPROTON_ENV_".count)) : name
+        })
+    }
+
     /// The `userdata` folder of the user Steam signs in as: the one marked
     /// MostRecent in `config/loginusers.vdf`, else the latest sign-in. Its name
     /// is the account ID, the low 32 bits of the SteamID64.

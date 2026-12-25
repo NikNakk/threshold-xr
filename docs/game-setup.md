@@ -58,3 +58,38 @@ The record of what was installed is in `~/Library/Application Support/Threshold 
 Before a release is public, turn on developer options and use **Use Local Files…** to install from a folder. The files must still match the recipe.
 
 To try a recipe on a copy of a home folder, set `THRESHOLD_GAME_SETUP_HOME` to the copy and `THRESHOLD_GAME_SETUP_FILES` to the mod's folder, then run `swift test --filter setsUpACopyOfARealGame`. For a Mac game, `THRESHOLD_GAME_SETUP_RUNTIME` (an OpenXR runtime manifest) also starts the VR copy for 40 seconds.
+
+## Games with VR of their own
+
+A Windows game that already supports VR still needs the right NotProton options for its graphics, OpenVR and foveation. For the games we've tested, Threshold XR turns these on by itself, so there is nothing to type into Steam's launch options. The list is `Sources/ThresholdCore/Resources/VRGames/vr-games.json`.
+
+| Game | Settings | Last seen working |
+| --- | --- | --- |
+| Google Earth VR | OpenVR, OpenGL through Zink, foveation, WinINet fix. Needs CrossOver 26.3 | 18 December 2026: five minutes at a steady 60 fps |
+| Half-Life 2: VR Mod | OpenVR, Vulkan, foveation that follows your gaze | 17 December 2026: started and rendered five times out of five |
+
+They apply whether the game is started from Steam or Threshold XR, with Steam open. In **Applications**, the line under the game says which settings the next start uses, and its **VR Settings** menu turns the recommendation or its foveation off.
+
+If the game's launch options already choose Threshold XR's options, or you saved a Windows XR preset for it, yours are used and ours are turned off. Clear them to use the recommended ones. A single variable set there, such as `NOTPROTON_ENV_XRT_ASW`, replaces only that one.
+
+Each option becomes its own entry in `plugins/threshold-xr-games.conf`, copied from the installed plugin and limited to the game, because one entry can't hold them all. They are rewritten when Threshold XR opens, when it starts the game, and when the plugin changes. Changing launch options in Steam therefore needs Threshold XR to be opened once before our entries follow.
+
+### Trial games
+
+A game marked `"trial": true` hasn't been confirmed in a headset with these settings. It is off, and only listed with developer options on, until someone turns on **Use Recommended Settings (Trial)**.
+
+| Game | Settings | Still to confirm |
+| --- | --- | --- |
+| EXD - Extra Dimensional | DXMT, OpenVR, stronger foveation, started with its own OpenXR choice | It crashed with foveation on 14 December 2026 and hasn't been tried since |
+| The Talos Principle VR | OpenVR, Vulkan, foveation, half eye resolution | Portals, and whether the frame rate holds over a long run |
+
+### Games that need start arguments
+
+An entry can't supply arguments, but two other things can:
+
+- `steam_choice` names one of the game's own start choices in Steam. EXD's **OpenXR (DirectX 11)** choice carries all the arguments it needs. Threshold XR asks Steam for it; a player who starts EXD from Steam picks it there.
+- `settings_file` adds lines to a script the game runs at startup. Talos needs `gfx_strAPI = "Vulkan"` in its `UserCfg.lua`. Our lines go first, so the player's own still win, and are taken out when the settings are turned off. Talos also remembers Vulkan in its saved settings, so it stays on Vulkan until changed in the game.
+
+### Adding a game
+
+First play it in a headset with only launch options. Then list the same options in `vr-games.json`, and say in `tested` what you saw. To write the entries into a copy of a home folder, set `THRESHOLD_VR_GAMES_HOME` to it and run `swift test --filter writesEntriesIntoACopy`.

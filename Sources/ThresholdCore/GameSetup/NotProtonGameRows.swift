@@ -3,9 +3,10 @@ import Foundation
 /// The per-game NotProton entries Threshold XR writes, and which of them is on.
 ///
 /// NotProton reads both files each time a game starts, so a change needs neither a Steam restart nor
-/// Steam's own settings, which a running Steam overwrites. Each game has two entries in
-/// `plugins/threshold-xr-games.conf`, one for VR and one for flat, limited to its app ID; the one named
-/// in `plugin-defaults` is on. NotProton owns that second file, so every line that isn't ours is kept.
+/// Steam's own settings, which a running Steam overwrites. A game with a VR mod has two entries in
+/// `plugins/threshold-xr-games.conf`, one for VR and one for flat; a game with VR of its own has one for
+/// each plugin option it needs (`RecommendedSettings`). All are limited to the game's app ID, and those
+/// named in `plugin-defaults` are on. NotProton owns that second file, so every line that isn't ours is kept.
 struct NotProtonGameRows {
     static let marker = "# Threshold XR per-game defaults"
     /// NotProton refuses an entry with more.
@@ -36,9 +37,13 @@ struct NotProtonGameRows {
         }
     }
 
+    let home: URL
     let support: URL
 
-    init(home: URL) { support = home.appending(path: "Library/Application Support/notproton") }
+    init(home: URL) {
+        self.home = home
+        support = home.appending(path: "Library/Application Support/notproton")
+    }
 
     private var gamesFile: URL { support.appending(path: "plugins/threshold-xr-games.conf") }
     private var defaultsFile: URL { support.appending(path: "plugin-defaults") }
@@ -47,10 +52,39 @@ struct NotProtonGameRows {
         "NOTPROTON_TXR_\(mode == .vr ? "GAME" : "FLAT")_\(appID)"
     }
 
-    /// The installed Threshold XR plugin's own entry, whose files and runtime the VR entries share.
-    var pluginSection: Section? {
-        guard let text = try? String(contentsOf: support.appending(path: "plugins/threshold-xr.conf"), encoding: .utf8) else { return nil }
-        return Section.parse(text).first { $0.key == "NOTPROTON_THRESHOLD_XR" }
+    /// Whether an entry is one of the game's own.
+    static func owns(_ entry: String, appID: UInt32) -> Bool {
+        GamePlayMode.allCases.contains { entry == key($0, appID: appID) } || entry.hasPrefix(key(.vr, appID: appID) + "_")
+    }
+
+    static let pluginKey = "NOTPROTON_THRESHOLD_XR"
+
+    /// The installed Threshold XR plugin's entries.
+    var pluginSections: [Section] {
+        Section.parse((try? String(contentsOf: support.appending(path: "plugins/threshold-xr.conf"), encoding: .utf8)) ?? "")
+    }
+
+    /// The plugin's main entry, whose files and runtime the VR entries share.
+    var pluginSection: Section? { pluginSections.first { $0.key == Self.pluginKey } }
+
+    /// The defaults arrived in NotProton 1.3.2, but choosing the runner's files for a default limited to one
+    /// game needs a later fix: the run script must know the app ID before it picks them.
+    var notProtonProblem: String? {
+        let steam = home.appending(path: "Library/Application Support/Steam/compatibilitytools.d")
+        let scripts = tools.compactMap { try? String(contentsOf: steam.appending(path: "\($0)/run"), encoding: .utf8) }
+        guard !scripts.isEmpty else { return "Install NotProton and follow its own setup first." }
+        let ready = scripts.allSatisfy { script in
+            guard script.contains("np_feat_defaults_read"), let appID = script.range(of: "\napp_id=\"$STEAM_COMPAT_APP_ID\""),
+                  let pick = script.range(of: "|| np_feat_pick_variants") else { return false }
+            return appID.lowerBound < pick.lowerBound
+        }
+        return ready ? nil : "This version of NotProton can't use settings for one game. Update NotProton."
+    }
+
+    /// The compatibility tools NotProton added to Steam.
+    var tools: [String] {
+        let text = (try? String(contentsOf: support.appending(path: "tools"), encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").compactMap { $0.split(separator: "\t").first.map(String.init) }
     }
 
     /// The OpenXR loader the installed plugin gives Windows games.
@@ -94,14 +128,20 @@ struct NotProtonGameRows {
         return [flat, vr]
     }
 
+    /// Every game shares these files, and several can be updated at once.
+    static let lock = NSRecursiveLock()
+
     /// Replaces one game's entries, keeping the other games'. No sections removes them.
     func write(_ sections: [Section], appID: UInt32) throws {
-        let ours = Set(GamePlayMode.allCases.map { Self.key($0, appID: appID) })
+        Self.lock.lock()
+        defer { Self.lock.unlock() }
         let existing = try read(gamesFile)
+        let current = Section.parse(existing ?? "")
+        if sections.isEmpty, !current.contains(where: { Self.owns($0.key, appID: appID) }) { return }
         if let existing, !existing.hasPrefix(Self.marker) {
             throw ReleaseError.invalid("NotProton's per-game entries are managed outside Threshold XR: \(gamesFile.path)")
         }
-        let all = Section.parse(existing ?? "").filter { !ours.contains($0.key) } + sections
+        let all = current.filter { !Self.owns($0.key, appID: appID) } + sections
         guard !all.isEmpty else {
             if existing != nil { try FileManager.default.removeItem(at: gamesFile) }
             return
@@ -117,10 +157,17 @@ struct NotProtonGameRows {
 
     /// Turns on one of a game's entries, or neither.
     func setDefault(_ mode: GamePlayMode?, appID: UInt32) throws {
+        try setDefaults(mode.map { [Self.key($0, appID: appID)] } ?? [], appID: appID)
+    }
+
+    /// Turns on these of a game's entries and turns off its others.
+    func setDefaults(_ keys: [String], appID: UInt32) throws {
+        Self.lock.lock()
+        defer { Self.lock.unlock() }
         let existing = try read(defaultsFile)
-        let ours = Set(GamePlayMode.allCases.map { "windows " + Self.key($0, appID: appID) })
-        var lines = (existing ?? "").components(separatedBy: "\n").filter { !$0.isEmpty && !ours.contains($0) }
-        if let mode { lines.append("windows " + Self.key(mode, appID: appID)) }
+        let old = (existing ?? "").components(separatedBy: "\n").filter { !$0.isEmpty }
+        let lines = old.filter { !$0.hasPrefix("windows ") || !Self.owns(String($0.dropFirst(8)), appID: appID) } + keys.map { "windows " + $0 }
+        if lines == old { return }
         guard !lines.isEmpty else {
             if existing != nil { try FileManager.default.removeItem(at: defaultsFile) }
             return

@@ -82,9 +82,11 @@ public enum SteamLauncher {
     static let notRunningMessage = "Start Steam and try again. For Windows games, check the game’s NotProton tool and Threshold XR plugin settings in Steam."
 
     /// `steam://launch/<appid>/VR` for games with a VR launch entry (Steam's
-    /// "Launch in VR"), otherwise `steam://rungameid/<appid>`.
+    /// "Launch in VR"), otherwise `steam://rungameid/<appid>`. A game we recommend settings for may need
+    /// another of its launch entries.
     public static func url(for game: SteamGame) -> URL {
-        URL(string: game.hasVRLaunch ? "steam://launch/\(game.appID)/VR" : "steam://rungameid/\(game.appID)")!
+        if let choice = game.recommended?.game.steamChoice { return URL(string: "steam://launch/\(game.appID)/\(choice.type)")! }
+        return URL(string: game.hasVRLaunch ? "steam://launch/\(game.appID)/VR" : "steam://rungameid/\(game.appID)")!
     }
 
     /// The top processes of a game: those with an argument inside its install

@@ -89,7 +89,12 @@ public struct DirectLauncher: ApplicationLaunching {
             return try await BundleProcess.openNativeGame(target, logDirectory: logDirectory)
         case .steamGame:
             // Steam starts it, with Steam's environment and the game's Launch Options.
-            guard let setup = target.gameSetup else { return try await SteamGameProcess.start(target) }
+            guard let setup = target.gameSetup else {
+                // The plugin, Steam's launch options or the chosen tool may have changed since the app opened.
+                // The list shows any problem; the game can still start without these settings.
+                _ = try? target.recommendedSettings?.settle()
+                return try await SteamGameProcess.start(target)
+            }
             return try await setup.start(target, mode: target.playMode, environment: merged, logDirectory: logDirectory)
         }
     }

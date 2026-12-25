@@ -1,0 +1,39 @@
+{
+  "schema": "threshold-xr/vr-games-1",
+  "games": [
+    {
+      "steam_app_id": 348250,
+      "name": "Google Earth VR",
+      "options": ["OPENVR", "FOVEATION", "VULKAN", "OPENGL"],
+      "variants": ["threshold-xr-earth-vr-wininet"],
+      "env": {"CX_GRAPHICS_BACKEND": "dxmt"},
+      "tested": "2026-12-18: ran for five minutes at a steady 60 fps on a PS VR2, with the WinINet fix it needs."
+    },
+    {
+      "steam_app_id": 658920,
+      "name": "Half-Life 2: VR Mod",
+      "options": ["OPENVR", "FOVEATION", "FOVEATION_FRAMES", "VULKAN"],
+      "dll_overrides": "d3d9=n,b",
+      "env": {"CX_GRAPHICS_BACKEND": "dxmt"},
+      "tested": "2026-12-17: started and rendered on a PS VR2 five times out of five on stack-experimental-20261217."
+    },
+    {
+      "steam_app_id": 3962020,
+      "name": "EXD - Extra Dimensional",
+      "trial": true,
+      "steam_choice": {"type": "openxr", "name": "OpenXR (DirectX 11)"},
+      "options": ["OPENVR", "FOVEATION"],
+      "env": {"CX_GRAPHICS_BACKEND": "dxmt", "MWXR_GAZE_FOVEATION_PROFILE": "0.25,10,22"},
+      "tested": "2026-11-12: played at length on a PS VR2. Crashed with foveation on 2026-12-14 and not tried since."
+    },
+    {
+      "steam_app_id": 552440,
+      "name": "The Talos Principle VR",
+      "trial": true,
+      "options": ["OPENVR", "FOVEATION", "VULKAN"],
+      "env": {"CX_GRAPHICS_BACKEND": "dxmt", "KK_IMPLICIT_SINGLE": "1", "KK_IMPLICIT_SAMPLE_GRADIENTS": "1", "OXR_VIEWPORT_SCALE_PERCENTAGE": "50"},
+      "settings_file": {"path": "UserCfg.lua", "comment": "--", "lines": ["gfx_strAPI = \"Vulkan\";", "ren_bOcclusionCulling = 0;"]},
+      "tested": "2026-11-24: 449 seconds on a PS VR2 with foveation. The frame rate can fall over a long run."
+    }
+  ]
+}

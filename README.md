@@ -41,7 +41,7 @@ Threshold XR adds a plugin to [NotProton](https://github.com/NotProtonNot/NotPro
 1. Install CrossOver and NotProton, and follow NotProton's own setup.
 2. In Threshold XR, open **Set Up**, turn on **I want to play Windows VR games from Steam** and follow the steps.
 3. Restart Steam once.
-4. In Steam, open the game's **Properties → Compatibility** and pick your NotProton tool. Then turn on **OpenXR (Threshold XR)** under **Developer**.
+4. In Steam, open the game's **Properties → Compatibility** and pick your NotProton tool. Then turn on **OpenXR (Threshold XR)** under **Developer**. [Games we've tested](docs/game-setup.md#games-with-vr-of-their-own) don't need that last step: Threshold XR turns on their settings itself.
 
 The current component set was tested with CrossOver 27.0.0.41428 and NotProton 1.3.1. You need at least CrossOver 26.3 and NotProton 1.3.0. To choose components yourself, see [components and Windows setup](docs/components.md).
 
@@ -52,7 +52,7 @@ For games we have tested, Threshold XR can add a VR mod to your Steam copy. In *
 ## More documentation
 
 - [Mac games](docs/native-games.md) and [headset audio](docs/headset-audio.md)
-- [VR mods for flat games](docs/game-setup.md)
+- [VR mods for flat games, and recommended settings](docs/game-setup.md)
 - [Components, stacks and going back to an earlier one](docs/components.md)
 - [VR game catalogue](docs/vr-catalogue.md)
 - [Developing Threshold XR](docs/development.md), [design](docs/design.md) and [release procedure](docs/distribution.md)

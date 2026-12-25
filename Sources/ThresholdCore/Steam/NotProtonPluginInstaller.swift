@@ -334,7 +334,7 @@ public struct NotProtonPluginInstaller: Sendable {
             }
             throw error
         }
-        // Games with a VR mod name this plugin's files too. A failure here is put right when one starts.
-        _ = GameSetup.settleAll(context: context)
+        // Each game's own entries name this plugin's files too. A failure here is put right when one starts.
+        _ = GameSetup.settleAll(context: context) + RecommendedSettings.settleAll(context: context)
     }
 }
