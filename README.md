@@ -10,7 +10,8 @@ Threshold XR sets up and runs VR on Apple Silicon Macs. It installs the software
 - **Home** shows whether the VR service and the headset are ready, and starts or stops the service.
 - **Applications** lists your VR games and apps, including Steam's, and starts them in the headset.
 - **VR Catalogue** shows which games in your Steam library have VR support or a VR mod.
-- **Settings** covers refresh rate, headset audio and other options for the VR service.
+- **Headset** covers the display, passthrough, play area, floor level, controllers and headset audio.
+- **Settings** covers updates, the app itself and options for the VR service.
 
 Games keep running if you quit Threshold XR. It works with no headset connected too.
 

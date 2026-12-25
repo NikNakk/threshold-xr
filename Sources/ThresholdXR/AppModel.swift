@@ -96,6 +96,9 @@ final class AppModel {
     // MARK: Setup assistant (design §5.9)
 
     var showSetupAssistant = false
+    var showAdvancedSettings = false {
+        didSet { preferences.showAdvancedSettings = showAdvancedSettings }
+    }
     var showDeveloperOptions = false {
         didSet { preferences.showDeveloperOptions = showDeveloperOptions }
     }
@@ -135,7 +138,16 @@ final class AppModel {
             windowsPluginInstalled: windowsPluginInstalled,
             windowsCompatibility: windowsCompatibility,
             crossOverRunnerBuilds: crossOverRunnerBuilds, notProtonVersion: notProtonVersion,
-            followsExperimental: followExperimentalStacks))
+            followsExperimental: followExperimentalStacks,
+            headset: headsetModel, eyeHeight: monadoSettings.isEmpty ? nil : savedSetting("monado.floorEyeHeight")?.decimal,
+            controllersTracked: monado?.installation.isInstalled == true ? controllerCalibration.tracksPosition : nil))
+    }
+
+    /// A newer stack on the channel the user follows than the one in use.
+    var availableUpdate: PublishedStack? {
+        guard let stack = recommendedStack?.stack, let active = stackActivationStatus?.active?.stackID,
+              SetupChecklist.offer(stack.id, active: active) == .update else { return nil }
+        return stack
     }
 
     /// The active published stack's Windows information, otherwise the recommended stack's.
@@ -498,6 +510,7 @@ final class AppModel {
     private(set) var temporaryPlayAreaRestoreChanges: [String: SettingValue?]?
     var hasTemporaryPlayAreaCameras: Bool { temporaryPlayAreaRestoreChanges != nil }
     private(set) var defaultNominalSenseCalibration: URL?
+    private(set) var controllerCalibration = ControllerCalibration.none
     private(set) var activeCalibrationTask: CalibrationTaskKind?
     private(set) var liveRoomScanProgress: RoomScanProgress?
     private(set) var liveSenseCalProgress: SenseCalCaptureProgress?
@@ -536,6 +549,7 @@ final class AppModel {
         catch { NSLog("Threshold XR: support folder migration: \(error.localizedDescription)") }
         self.controller = MonadoController(context: context, policy: Self.policy(from: preferences))
         self.externalComponentRegistrations = preferences.externalComponentRegistrations
+        showAdvancedSettings = preferences.showAdvancedSettings
         showDeveloperOptions = preferences.showDeveloperOptions
         wantsWindowsGames = preferences.wantsWindowsGames
         followExperimentalStacks = preferences.followExperimentalStacks
@@ -594,6 +608,12 @@ final class AppModel {
     }
 
     /// Rebuilds the discovery context after preferences or overrides change.
+    func setAutomaticRuntimeQueries(_ on: Bool) {
+        guard let descriptor = SettingsCatalog.descriptor(id: AppPreferences.Key.automaticRuntimeQueries) else { return }
+        try? preferences.set(.bool(on), for: descriptor)
+        preferencesChanged()
+    }
+
     func preferencesChanged() {
         context = DiscoveryContext.current(
             workspaceRoot: preferences.workspaceRoot,
@@ -783,6 +803,81 @@ final class AppModel {
         }
     }
 
+    /// The headset the pages describe.
+    var headsetModel: HeadsetModel { monado?.headsetModel ?? .assumed }
+
+    private func savedSetting(_ id: String) -> SettingValue? {
+        monadoSettings.first { $0.descriptor.id == id }?.effectiveValue
+    }
+
+    /// The value a control shows: the unsaved change, else the saved one, else Monado's default.
+    func shownSetting(_ id: String) -> SettingValue? {
+        switch monadoSettingDrafts[id] {
+        case let .set(value): value
+        case .reset: SettingsCatalog.descriptor(id: id)?.defaultValue
+        case nil: savedSetting(id)
+        }
+    }
+
+    /// The settings to list in a group, with only the refresh rates this headset has.
+    func settings(page: SettingPage, group: String) -> [MonadoSettingValue] {
+        monadoSettings.filter { shows($0.descriptor) && $0.descriptor.page == page && $0.descriptor.group == group }
+            .map { value in
+                guard value.descriptor.id == "monado.refreshRate", case let .choice(choices) = value.descriptor.type else { return value }
+                var value = value
+                value.descriptor.type = .choice(choices.filter {
+                    $0.value == .integer(0) || $0.value == value.value || headsetModel.refreshRates.contains($0.value.integer ?? 0)
+                })
+                return value
+            }
+    }
+
+    func settingSwitches(page: SettingPage, group: String) -> [SettingSwitch] {
+        guard page == .headset, !monadoSettings.isEmpty else { return [] }
+        return SettingsCatalog.switches.filter { $0.group == group && headsetModel.has($0.feature) }
+    }
+
+    /// The page's groups that have something to show, in the catalogue's order.
+    func settingGroups(page: SettingPage) -> [String] {
+        monadoSettings.map(\.descriptor).filter { shows($0) && $0.page == page }
+            .reduce(into: []) { if !$0.contains($1.group) { $0.append($1.group) } }
+    }
+
+    private func shows(_ descriptor: SettingDescriptor) -> Bool {
+        (showAdvancedSettings || !descriptor.isAdvanced) && (showDeveloperOptions || !descriptor.isDeveloper)
+            && headsetModel.has(descriptor.feature)
+    }
+
+    /// Whether the installed service has every part of the switch.
+    func supports(_ item: SettingSwitch) -> Bool {
+        !monadoSettings.contains { item.on.keys.contains($0.descriptor.id) && $0.recognisedByInstalledService == false }
+    }
+
+    /// Stages a switch, leaving parts that already have the value alone.
+    func stage(_ item: SettingSwitch, on: Bool) {
+        for (id, value) in on ? item.on : item.off {
+            monadoSettingDrafts[id] = savedSetting(id) == value ? nil : .set(value)
+        }
+    }
+
+    /// Why a setting can't be changed yet.
+    func blockedReason(for id: String) -> String? {
+        guard id == "monado.playArea", shownSetting(id) != .bool(true) else { return nil }
+        let cameras = ["monado.psvr2CameraStreams", "monado.wsiPassthrough"]
+        return cameras.allSatisfy { shownSetting($0) == .bool(true) } ? nil : "Turn on Passthrough first."
+    }
+
+    /// Unsaved changes as the user sees them: a switch counts once, however many settings it changes.
+    var draftCount: Int {
+        var remaining = Set(monadoSettingDrafts.keys)
+        var count = 0
+        for item in SettingsCatalog.switches where !remaining.isDisjoint(with: item.on.keys) {
+            remaining.subtract(item.on.keys)
+            count += 1
+        }
+        return count + remaining.count
+    }
+
     var monadoDraftValidationProblem: String? {
         for (id, change) in monadoSettingDrafts {
             guard case let .set(value) = change, let descriptor = SettingsCatalog.descriptor(id: id) else { continue }
@@ -812,6 +907,8 @@ final class AppModel {
             if reload {
                 try await controller.reload()
                 record(.info, "Reloaded Monado to apply updated settings.")
+            } else if let change = changes["monado.brightness"] {
+                await showBrightnessNow(change?.decimal ?? SettingsCatalog.descriptor(id: "monado.brightness")?.defaultValue?.decimal ?? 1)
             }
             await refreshStatus()
             return true
@@ -820,6 +917,22 @@ final class AppModel {
             self.error = UserFacingError("Could not save Monado settings", error)
             await refreshStatus()
             return false
+        }
+    }
+
+    /// The brightness was changed in the headset during this run of the service, which still has the old
+    /// saved value and would use it again after the game until it reloads.
+    private(set) var brightnessShownNow = false
+
+    /// The saved value applies when the service reloads; this changes the headset in use too.
+    private func showBrightnessNow(_ brightness: Double) async {
+        do {
+            if try await controller.applyBrightness(brightness) {
+                brightnessShownNow = true
+                record(.info, "Changed the headset's brightness.")
+            }
+        } catch {
+            record(.warning, "The new brightness is saved, but could not be shown now: \(error.localizedDescription)")
         }
     }
 
@@ -1083,6 +1196,7 @@ final class AppModel {
         eyeCalibrationModified = FileProbe.modificationDate(EyeSetup.calibrationURL(context: context))
         let playAreaURL = SavedPlayArea.fileURL(installation: installation, context: context)
         savedPlayArea = SavedPlayArea.load(from: playAreaURL)
+        controllerCalibration = .current(installation: installation, context: context)
         defaultNominalSenseCalibration = PlayAreaCalibration.defaultNominalCalibrationURL(
             installation: installation,
             context: context
@@ -1105,7 +1219,7 @@ final class AppModel {
                    let decoded = descriptor.decodeFromEnvironment(previous) {
                     restore[id] = decoded
                 } else {
-                    restore[id] = nil
+                    restore[id] = .some(nil) // plain nil would drop the entry, leaving the cameras on
                 }
             }
         }
@@ -1280,7 +1394,7 @@ final class AppModel {
         lastSenseCalReport = nil
         lastSenseCalOutputURL = nil
         calibrationError = nil
-        calibrationMessage = "Wave both Sense controllers slowly across all four headset cameras until every camera reaches 30 observations."
+        calibrationMessage = "Wave both controllers slowly in front of all four headset cameras until every bar is full."
 
         let installation = status.installation
         let env = PlayAreaCalibration.ipcEnvironment(from: installation)
@@ -1312,7 +1426,7 @@ final class AppModel {
                 let exitCode = await session.waitForExit()
                 activeCalibrationSession = nil
                 if session.wasCancelled || exitCode == 130 {
-                    calibrationMessage = "Sense calibration capture cancelled."
+                    calibrationMessage = "Calibration cancelled."
                     return
                 }
                 guard exitCode == 0, let captured = liveSenseCalProgress, !captured.path.isEmpty else {
@@ -1323,7 +1437,7 @@ final class AppModel {
                 }
 
                 activeCalibrationTask = .senseSolve
-                calibrationMessage = "Solving 4-camera Sense calibration…"
+                calibrationMessage = "Working out the calibration…"
                 let outputURL = PlayAreaCalibration.calibratedOutputURL(headsetSerial: headsetSerial, context: context)
                 let report = try await PlayAreaCalibration.runSenseCalibrate(
                     tool: solver,
@@ -1336,14 +1450,14 @@ final class AppModel {
                 if report.runtimeUsable {
                     lastSenseCalOutputURL = outputURL
                     calibrationMessage = String(
-                        format: "Calibration succeeded (RMS %.2f → %.2f px, p95 %.2f px). Apply it to enable Sense 6DoF.",
+                        format: "Calibration succeeded (RMS %.2f → %.2f px, p95 %.2f px). Choose Use This Calibration to start using it.",
                         report.initialRMSPx ?? 0,
                         report.finalRMSPx ?? 0,
                         report.finalP95Px ?? 0
                     )
                     record(.info, "Solved PS VR2 Sense 6DoF calibration to \(outputURL.path).")
                 } else {
-                    calibrationError = "Calibration did not reach runtime quality (\(report.usableFrames) usable frames). Try waving the controllers closer to all four cameras."
+                    calibrationError = "The calibration was not precise enough to use. Try again, moving the controllers slowly in front of all four cameras."
                     calibrationMessage = nil
                 }
             } catch {
@@ -1357,13 +1471,13 @@ final class AppModel {
         guard let outputURL = lastSenseCalOutputURL else { return }
         calibrationError = nil
         showsPlayAreaFeedback = false
-        calibrationMessage = "Applying Sense 6DoF calibration and reloading Monado…"
+        calibrationMessage = "Saving the calibration and reloading the VR service…"
         let ok = await saveMonadoSettings([
             "monado.sense6DoF": .bool(true),
             "monado.sense6DoFCalibration": .text(outputURL.path),
         ], reload: true)
         if ok {
-            calibrationMessage = "Sense 6DoF calibration applied."
+            calibrationMessage = "The controllers now use your calibration."
             record(.info, "Applied Sense 6DoF calibration at \(outputURL.path).")
         } else {
             calibrationMessage = nil

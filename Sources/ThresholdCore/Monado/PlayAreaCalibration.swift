@@ -91,6 +91,54 @@ public struct PlayAreaPrerequisites: Sendable, Equatable {
     }
 }
 
+/// The calibration Monado would track the Sense controllers with, found as
+/// Monado's `psvr2_sense_tracking_find_calibration` finds it.
+public enum ControllerCalibration: Sendable, Equatable {
+    /// Solved for this headset.
+    case own(URL)
+    /// Named in Monado's settings, from somewhere else.
+    case chosen(URL)
+    /// The one that comes with Monado, measured on another headset.
+    case starting(URL)
+    /// Named in Monado's settings, but the file is gone.
+    case missing(URL)
+    /// Games know which way the controllers point, but not where they are.
+    case none
+
+    public var url: URL? {
+        switch self {
+        case let .own(url), let .chosen(url), let .starting(url), let .missing(url): url
+        case .none: nil
+        }
+    }
+
+    /// Whether games can tell where the controllers are.
+    public var tracksPosition: Bool {
+        switch self {
+        case .own, .chosen, .starting: true
+        case .missing, .none: false
+        }
+    }
+
+    public static func installedURL(prefix: URL) -> URL {
+        prefix.appending(path: "share/monado/psvr2/sense_nominal_calibration.json")
+    }
+
+    public static func current(installation: MonadoInstallation, context: DiscoveryContext) -> ControllerCalibration {
+        if let path = installation.agent?.environment["PSVR2_SENSE_6DOF_CALIBRATION"], !path.isEmpty {
+            let url = URL(fileURLWithPath: path)
+            guard FileProbe.exists(url) else { return .missing(url) }
+            return url.path.hasPrefix(context.support("Calibrations").path + "/") ? .own(url) : .chosen(url)
+        }
+        let folder = context.home("Library/Application Support/monado/psvr2")
+        let own = folder.appending(path: "calibration.json")
+        if FileProbe.exists(own) { return .own(own) }
+        let starting = [folder.appending(path: "sense_nominal_calibration.json")]
+            + (installation.prefix.map { [installedURL(prefix: $0)] } ?? [])
+        return starting.first(where: FileProbe.exists).map(ControllerCalibration.starting) ?? .none
+    }
+}
+
 /// Capabilities discovered passively from the installed Monado binaries.
 public struct CalibrationCapabilities: Sendable, Equatable {
     public var monadoCtlURL: URL?

@@ -51,6 +51,8 @@ public enum SettingType: Sendable, Equatable {
     case toggle
     case integer(range: ClosedRange<Int>, unit: String?)
     case decimal(range: ClosedRange<Double>, step: Double, unit: String?)
+    /// A share of the most, from 0 to 1, shown as a percentage on a slider.
+    case fraction(range: ClosedRange<Double>)
     case choice([SettingChoice])
     case filePath(allowedExtensions: [String])
     case directoryPath
@@ -83,6 +85,14 @@ public enum SettingOwner: Sendable, Equatable, Hashable {
     }
 }
 
+/// Which page of the app shows a setting.
+public enum SettingPage: Sendable, Equatable {
+    /// Using the headset: display, passthrough, play area, controllers.
+    case headset
+    /// The app itself, and options for the VR service.
+    case settings
+}
+
 /// Where the value is stored.
 public enum SettingStorage: Sendable, Equatable, Hashable {
     /// Threshold XR's own preferences (`UserDefaults`).
@@ -107,6 +117,9 @@ public struct SettingDescriptor: Sendable, Equatable, Identifiable {
     public var applyMode: SettingApplyMode
     public var isAdvanced: Bool
     public var isDeveloper: Bool
+    public var page: SettingPage
+    /// What a headset must have for the setting to mean anything.
+    public var feature: HeadsetModel.Feature?
 
     public init(
         id: String,
@@ -119,7 +132,9 @@ public struct SettingDescriptor: Sendable, Equatable, Identifiable {
         defaultValue: SettingValue?,
         applyMode: SettingApplyMode,
         isAdvanced: Bool = false,
-        isDeveloper: Bool = false
+        isDeveloper: Bool = false,
+        page: SettingPage = .settings,
+        feature: HeadsetModel.Feature? = nil
     ) {
         self.id = id
         self.title = title
@@ -132,6 +147,8 @@ public struct SettingDescriptor: Sendable, Equatable, Identifiable {
         self.applyMode = applyMode
         self.isAdvanced = isAdvanced
         self.isDeveloper = isDeveloper
+        self.page = page
+        self.feature = feature
     }
 
     public var canChangeLive: Bool { applyMode == .live }
@@ -151,6 +168,9 @@ public struct SettingDescriptor: Sendable, Equatable, Identifiable {
         case let (.decimal(range, _, unit), _):
             guard let v = value.decimal else { return "\(title) must be a number." }
             return range.contains(v) ? nil : "\(title) must be between \(SettingValue.format(range.lowerBound)) and \(SettingValue.format(range.upperBound))\(unit.map { " \($0)" } ?? "")."
+        case let (.fraction(range), _):
+            guard let v = value.decimal else { return "\(title) must be a number." }
+            return range.contains(v) ? nil : "\(title) must be between \(Int(range.lowerBound * 100))% and \(Int(range.upperBound * 100))%."
         case let (.choice(choices), _):
             return choices.contains { $0.value == value } ? nil : "\(value.displayString) is not a valid choice for \(title)."
         case (.filePath, .text(let path)), (.directoryPath, .text(let path)):
@@ -184,7 +204,7 @@ public struct SettingDescriptor: Sendable, Equatable, Identifiable {
             }
         case .integer:
             return Int(trimmed).map(SettingValue.integer)
-        case .decimal:
+        case .decimal, .fraction:
             return Double(trimmed).map(SettingValue.decimal)
         case let .choice(choices):
             return choices.first { encodeForEnvironment($0.value) == trimmed }?.value
@@ -192,5 +212,27 @@ public struct SettingDescriptor: Sendable, Equatable, Identifiable {
         case .filePath, .directoryPath, .text:
             return .text(raw)
         }
+    }
+}
+
+/// Several settings that only work together, offered as one switch. The parts stay ordinary settings,
+/// which developers can still change one by one.
+public struct SettingSwitch: Sendable, Equatable, Identifiable {
+    public enum State: Sendable, Equatable { case on, off, partly }
+
+    public var id: String
+    public var title: String
+    public var detail: String
+    public var group: String
+    public var feature: HeadsetModel.Feature?
+    /// Setting IDs and the values that turn the switch on.
+    public var on: [String: SettingValue]
+    /// What turning it off sets. It may include settings that need this one.
+    public var off: [String: SettingValue]
+
+    /// `value` gives the current value of a setting, its default included.
+    public func state(_ value: (String) -> SettingValue?) -> State {
+        let matching = on.filter { value($0.key) == $0.value }.count
+        return matching == on.count ? .on : matching == 0 ? .off : .partly
     }
 }

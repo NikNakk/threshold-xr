@@ -121,6 +121,9 @@ public struct MonadoStatus: Sendable, Equatable {
         case notDetected
     }
 
+    /// The connected headset's model, or the one Threshold XR assumes without a headset.
+    public var headsetModel: HeadsetModel { headsetUSB.model ?? .assumed }
+
     public var headsetState: HeadsetState {
         if let head = runtimeQuery.snapshot?.headDevice, !head.name.localizedCaseInsensitiveContains("simulated") {
             return .activeInRuntime(head.name)

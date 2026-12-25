@@ -29,7 +29,7 @@ public final class AppPreferences: @unchecked Sendable {
         switch descriptor.type {
         case .toggle: return (object as? Bool).map(SettingValue.bool)
         case .integer: return (object as? Int).map(SettingValue.integer)
-        case .decimal: return (object as? Double).map(SettingValue.decimal)
+        case .decimal, .fraction: return (object as? Double).map(SettingValue.decimal)
         default: return (object as? String).map(SettingValue.text)
         }
     }

@@ -9,6 +9,7 @@ struct SetupAssistantView: View {
     @State private var confirmInstall: PublishedStack?
     @State private var showComposer = false
     @State private var copiedRosettaCommand = false
+    @State private var eyeHeight = ""
 
     var body: some View {
         @Bindable var model = model
@@ -82,6 +83,17 @@ struct SetupAssistantView: View {
         }
     }
 
+    /// A sensible standing eye height, with either decimal separator.
+    private var typedEyeHeight: Double? {
+        Double(eyeHeight.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+            .flatMap { (0.5...2.5).contains($0) ? $0 : nil }
+    }
+
+    private func saveEyeHeight() {
+        guard let height = typedEyeHeight, model.monado?.isServiceRunning != true else { return }
+        Task { _ = await model.saveMonadoSettings(["monado.floorEyeHeight": .decimal(height)], reload: true) }
+    }
+
     static let panelSize = CGSize(width: 620, height: 790)
 
     private static let windowsSteps: Set<SetupChecklist.StepID> = [.rosetta, .developerTools, .windowsTools, .windowsPlugin]
@@ -144,6 +156,19 @@ struct SetupAssistantView: View {
                     }
                 }
                 .disabled(model.isRegisteringSystemRuntime)
+            }
+        case (.eyeHeight, .optional):
+            HStack(spacing: 6) {
+                TextField("Eye height", text: $eyeHeight, prompt: Text(verbatim: 1.6.formatted(.number.precision(.fractionLength(2)))))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 60)
+                    .onSubmit(saveEyeHeight)
+                Text("m").foregroundStyle(.secondary)
+                Button("Save", action: saveEyeHeight)
+                    .disabled(typedEyeHeight == nil || model.busyAction != nil || model.monado?.isServiceRunning == true)
+                    .help(model.monado?.isServiceRunning == true ? "Close any VR games first." : "Saves your eye height for every game.")
             }
         case (.rosetta, .needsAction), (.rosetta, .optional):
             VStack(alignment: .trailing, spacing: 4) {

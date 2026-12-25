@@ -58,7 +58,7 @@ public enum LibMonadoError: Error, LocalizedError, Sendable, Equatable {
     }
 }
 
-/// Read-only access to libmonado, loaded with `dlopen` so Threshold XR has
+/// Access to libmonado, loaded with `dlopen` so Threshold XR has
 /// no link-time dependency on Monado and keeps working when it is absent.
 ///
 /// Connecting is never done blindly: when Monado's socket is absent,
@@ -81,6 +81,8 @@ public final class LibMonado: @unchecked Sendable {
     private typealias RootDeviceString = @convention(c) (OpaquePointer, UInt32, Int32, UnsafeMutablePointer<UnsafePointer<CChar>?>) -> Int32
     private typealias RootDeviceFromRole = @convention(c) (OpaquePointer, UnsafePointer<CChar>, UnsafeMutablePointer<Int32>) -> Int32
 
+    private typealias RootSetBrightness = @convention(c) (OpaquePointer, UInt32, Float, Bool) -> Int32
+
     public let url: URL
     private let handle: UnsafeMutableRawPointer
     private let lock = NSLock()
@@ -97,6 +99,7 @@ public final class LibMonado: @unchecked Sendable {
     private let deviceInfo: RootDeviceInfo?
     private let deviceString: RootDeviceString?
     private let deviceFromRole: RootDeviceFromRole?
+    private let deviceSetBrightness: RootSetBrightness?
 
     public init(url: URL) throws {
         guard let handle = dlopen(url.path, RTLD_NOW | RTLD_LOCAL) else {
@@ -123,6 +126,7 @@ public final class LibMonado: @unchecked Sendable {
         deviceInfo = optional("mnd_root_get_device_info", as: RootDeviceInfo.self)
         deviceString = optional("mnd_root_get_device_info_string", as: RootDeviceString.self)
         deviceFromRole = optional("mnd_root_get_device_from_role", as: RootDeviceFromRole.self)
+        deviceSetBrightness = optional("mnd_root_set_device_brightness", as: RootSetBrightness.self)
         // The library stays loaded for the life of the process; unloading a
         // library that may have started threads is not worth the risk.
     }
@@ -194,6 +198,23 @@ public final class LibMonado: @unchecked Sendable {
             }
         }
         return MonadoRuntimeSnapshot(apiVersion: apiVersionString, clients: clients, devices: devices, takenAt: Date())
+    }
+
+    /// Connects, sets the head device's brightness (0 to 1) and disconnects.
+    /// **Only call when the service is known to be running** (see type docs).
+    public func setHeadBrightness(_ brightness: Double) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard apiVersion.major == 1 else { throw LibMonadoError.incompatibleAPI(apiVersionString) }
+        guard let deviceFromRole, let deviceSetBrightness else { throw LibMonadoError.missingSymbol("mnd_root_set_device_brightness") }
+        var root: OpaquePointer?
+        let created = rootCreate(&root)
+        guard created >= 0, let root else { throw LibMonadoError.connectionFailed(created) }
+        defer { var r: OpaquePointer? = root; rootDestroy(&r) }
+        var head: Int32 = -1
+        try check(deviceFromRole(root, "head", &head), "mnd_root_get_device_from_role")
+        guard head >= 0 else { throw LibMonadoError.operationFailed("mnd_root_get_device_from_role", head) }
+        try check(deviceSetBrightness(root, UInt32(head), Float(brightness), false), "mnd_root_set_device_brightness")
     }
 
     private func check(_ result: Int32, _ name: String) throws {

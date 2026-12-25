@@ -1,92 +1,50 @@
 import SwiftUI
 import ThresholdCore
 
+/// Everything about using the headset. What it shows comes from the headset's ``HeadsetModel``.
 struct HeadsetView: View {
     @Environment(AppModel.self) private var model
-    @State private var confirmQuery = false
-    @State private var showRuntimeDetails = false
-    @State private var initializedDetails = false
 
     var body: some View {
+        let headset = model.headsetModel
         Form {
+            MonadoSettingsNotice()
+            connection(headset)
+            settings("Display")
+            if headset.has(.passthrough) { settings("Passthrough") }
+            if headset.has(.playArea) { HeadsetPlayAreaSection() }
+            settings("Floor & Recentring")
+            if headset.has(.trackedControllers) { HeadsetControllersSection() }
+            if headset.has(.eyeTracking) { HeadsetEyeSetupSection() }
             HeadsetAudioSection()
-            HeadsetEyeSetupSection()
-            HeadsetCalibrationSection()
-            if let status = model.monado {
-                Section("PS VR2") {
-                    LabeledContent("Headset") {
-                        let summary = status.headsetSummary
-                        StatusPill(text: summary.0, tone: summary.2)
-                    }
-                    LabeledContent("USB") {
-                        if let headset = status.headsetUSB.headset {
-                            Text(String(format: "Sony %04X:%04X%@", headset.vendorID, headset.productID,
-                                        headset.productName.map { " · \($0)" } ?? ""))
-                        } else {
-                            Text("Not connected").foregroundStyle(.secondary)
-                        }
-                    }
-                    if model.showDeveloperOptions {
-                        ForEach(status.headsetUSB.otherSonyDevices, id: \.self) { device in
-                            LabeledContent("Other Sony device") {
-                                Text(String(format: "%04X:%04X%@", device.vendorID, device.productID,
-                                            device.productName.map { " · \($0)" } ?? ""))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
+        }
+        .formStyle(.grouped)
+        .modifier(MonadoSettingsSaving())
+    }
 
-                Section {
-                    DisclosureGroup("Runtime devices and clients", isExpanded: $showRuntimeDetails) {
-                        switch status.runtimeQuery {
-                        case let .succeeded(snapshot):
-                            LabeledContent("libmonado API", value: snapshot.apiVersion)
-                            LabeledContent("Read at", value: snapshot.takenAt.formatted(date: .omitted, time: .standard))
-                            ForEach(snapshot.devices) { device in
-                                LabeledContent(device.isHead ? "Head device" : "Device \(device.index)") {
-                                    Text([device.name, device.serial].compactMap { $0 }.joined(separator: " · "))
-                                }
-                            }
-                            ForEach(snapshot.clients) { client in
-                                LabeledContent("Client \(client.id)") {
-                                    HStack {
-                                        Text(client.name.isEmpty ? "Unnamed" : client.name)
-                                        if client.flags.contains(.primaryApplication) { StatusPill(text: "Primary", tone: .good) }
-                                        if client.flags.contains(.sessionFocused) { StatusPill(text: "Focused", tone: .neutral) }
-                                        if client.flags.contains(.sessionOverlay) { StatusPill(text: "Overlay", tone: .inactive) }
-                                    }
-                                }
-                            }
-                        case let .notAttempted(reason):
-                            Text(reason).foregroundStyle(.secondary)
-                        case let .failed(message):
-                            Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                        }
-                        HStack {
-                            Spacer()
-                            Button("Query Runtime Now…") { confirmQuery = true }
-                                .disabled(status.runtimeState != .ready || model.busyAction != nil)
-                        }
-                    }
-                    .onAppear {
-                        if !initializedDetails {
-                            initializedDetails = true
-                            if case .succeeded = status.runtimeQuery {
-                                showRuntimeDetails = true
-                            } else {
-                                showRuntimeDetails = model.showDeveloperOptions
-                            }
-                        }
-                    }
+    @ViewBuilder
+    private func connection(_ headset: HeadsetModel) -> some View {
+        if let status = model.monado {
+            let summary = status.headsetSummary
+            Section {
+                LabeledContent {
+                    StatusPill(text: summary.0, tone: summary.2)
+                } label: {
+                    Text(headset.name)
+                    Text(status.headsetState == .notDetected ? "\(headset.connection)." : summary.1)
+                }
+                if headset.support == .experimental {
+                    Label("We haven't tested this headset much. Some things may not work.", systemImage: "flask")
+                        .font(.callout).foregroundStyle(.orange)
                 }
             }
         }
-        .formStyle(.grouped)
-        .confirmationDialog("Query Monado now?", isPresented: $confirmQuery) {
-            Button("Query") { model.perform(.query) }
-        } message: {
-            Text("Threshold XR will briefly connect as a Monado client. If no other application is connected and idle exit is on, Monado will stop a few seconds afterwards.")
+    }
+
+    @ViewBuilder
+    private func settings(_ group: String) -> some View {
+        if !model.settings(page: .headset, group: group).isEmpty || !model.settingSwitches(page: .headset, group: group).isEmpty {
+            Section(group) { MonadoSettingRows(page: .headset, group: group) }
         }
     }
 }

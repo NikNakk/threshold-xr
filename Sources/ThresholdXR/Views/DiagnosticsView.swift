@@ -10,6 +10,7 @@ struct DiagnosticsView: View {
     enum Tab: String, CaseIterable, Identifiable {
         case serviceLog = "Service Log"
         case activity = "Activity"
+        case runtime = "Headset & Games"
         case environment = "Environment"
         var id: String { rawValue }
     }
@@ -26,6 +27,7 @@ struct DiagnosticsView: View {
             switch tab {
             case .serviceLog: serviceLog
             case .activity: activityLog
+            case .runtime: RuntimeDetailsView()
             case .environment: environment
             }
         }
@@ -168,6 +170,77 @@ struct DiagnosticsView: View {
                 }
             }
             .formStyle(.grouped)
+        }
+    }
+}
+
+/// The headset's USB devices, and what Monado reports about its devices and connected games.
+private struct RuntimeDetailsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmQuery = false
+
+    var body: some View {
+        Form {
+            if let status = model.monado {
+                Section("USB") {
+                    if let headset = status.headsetUSB.headset {
+                        LabeledContent("Headset", value: describe(headset))
+                    } else {
+                        LabeledContent("Headset", value: "Not connected")
+                    }
+                    ForEach(status.headsetUSB.otherDevices, id: \.self) { device in
+                        LabeledContent("Other device", value: describe(device))
+                    }
+                }
+                Section {
+                    details(status)
+                } header: {
+                    HStack {
+                        Text("Devices and games")
+                        Spacer()
+                        Button("Read Now…") { confirmQuery = true }
+                            .disabled(status.runtimeState != .ready || model.busyAction != nil)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .confirmationDialog("Read Monado's devices now?", isPresented: $confirmQuery) {
+            Button("Read") { model.perform(.query) }
+        } message: {
+            Text("Threshold XR will briefly connect as a Monado client. If no other application is connected and idle exit is on, Monado will stop a few seconds afterwards.")
+        }
+    }
+
+    private func describe(_ device: USBDeviceInfo) -> String {
+        String(format: "%04X:%04X", device.vendorID, device.productID) + (device.productName.map { " · \($0)" } ?? "")
+    }
+
+    @ViewBuilder
+    private func details(_ status: MonadoStatus) -> some View {
+        switch status.runtimeQuery {
+        case let .succeeded(snapshot):
+            LabeledContent("libmonado API", value: snapshot.apiVersion)
+            LabeledContent("Read at", value: snapshot.takenAt.formatted(date: .omitted, time: .standard))
+            ForEach(snapshot.devices) { device in
+                LabeledContent(device.isHead ? "Head device" : "Device \(device.index)") {
+                    Text([device.name, device.serial].compactMap { $0 }.joined(separator: " · "))
+                }
+            }
+            ForEach(snapshot.clients) { client in
+                LabeledContent("Client \(client.id)") {
+                    HStack {
+                        Text(client.name.isEmpty ? "Unnamed" : client.name)
+                        if client.flags.contains(.primaryApplication) { StatusPill(text: "Primary", tone: .good) }
+                        if client.flags.contains(.sessionFocused) { StatusPill(text: "Focused", tone: .neutral) }
+                        if client.flags.contains(.sessionOverlay) { StatusPill(text: "Overlay", tone: .inactive) }
+                    }
+                }
+            }
+        case let .notAttempted(reason):
+            Text(reason).foregroundStyle(.secondary)
+        case let .failed(message):
+            Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
         }
     }
 }

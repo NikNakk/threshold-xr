@@ -124,4 +124,27 @@ struct PlayAreaCalibrationTests {
         #expect(code == 0)
         #expect(collected == ["first", "second"])
     }
+
+    @Test func controllerCalibrationIsFoundAsMonadoFindsIt() throws {
+        let home = try TemporaryDirectory()
+        _ = try makeMonadoInstall(in: home)
+        let context = home.context()
+        var installation = MonadoInstallation.discover(context: context)
+        let prefix = try #require(installation.prefix)
+        #expect(ControllerCalibration.current(installation: installation, context: context) == .none)
+
+        let packaged = ControllerCalibration.installedURL(prefix: prefix)
+        try FileManager.default.createDirectory(at: packaged.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: packaged)
+        #expect(ControllerCalibration.current(installation: installation, context: context) == .starting(packaged))
+
+        try home.write("Library/Application Support/monado/psvr2/calibration.json", "{}")
+        guard case .own = ControllerCalibration.current(installation: installation, context: context) else {
+            Issue.record("this headset's own calibration comes first"); return
+        }
+
+        installation.agent?.environment["PSVR2_SENSE_6DOF_CALIBRATION"] = "/nonexistent/calibration.json"
+        let missing = ControllerCalibration.current(installation: installation, context: context)
+        #expect(!missing.tracksPosition, "Monado does not fall back when the named file is gone")
+    }
 }

@@ -17,32 +17,38 @@ public struct USBDeviceInfo: Sendable, Hashable {
     }
 }
 
-/// What USB tells us about the PS VR2 headset, without opening any device.
+/// What USB tells us about the headset, without opening any device.
 public struct HeadsetUSBState: Sendable, Equatable {
-    /// PS VR2 headset (Sony 0x054C, product 0x0CDE, from Monado's psvr2 driver).
     public var headset: USBDeviceInfo?
-    /// Other Sony devices (adapter hubs, controllers) that may help diagnose
+    /// Which known headset `headset` is.
+    public var model: HeadsetModel?
+    /// Other devices from the headset makers (adapters, controllers) that may help diagnose
     /// a headset that is plugged in but not powered.
-    public var otherSonyDevices: [USBDeviceInfo]
+    public var otherDevices: [USBDeviceInfo]
+
+    public init(headset: USBDeviceInfo? = nil, model: HeadsetModel? = nil, otherDevices: [USBDeviceInfo] = []) {
+        self.headset = headset
+        self.model = model
+        self.otherDevices = otherDevices
+    }
+
+    public init(devices: [USBDeviceInfo]) {
+        let vendors = Set(HeadsetModel.known.map(\.usbVendorID))
+        let found = devices.lazy.compactMap { device in HeadsetModel.matching(device).map { (device, $0) } }.first
+        self.init(headset: found?.0, model: found?.1,
+                  otherDevices: devices.filter { vendors.contains($0.vendorID) && HeadsetModel.matching($0) == nil })
+    }
+
+    /// Asks `usb` about each known headset maker.
+    public static func read(_ usb: any USBDeviceEnumerating) -> HeadsetUSBState {
+        HeadsetUSBState(devices: Set(HeadsetModel.known.map(\.usbVendorID)).sorted().flatMap(usb.devices(vendorID:)))
+    }
 
     public var headsetPresent: Bool { headset != nil }
 }
 
 public protocol USBDeviceEnumerating: Sendable {
     func devices(vendorID: Int) -> [USBDeviceInfo]
-}
-
-public enum PSVR2USB {
-    public static let vendorID = 0x054C
-    public static let headsetProductID = 0x0CDE
-
-    public static func state(from devices: [USBDeviceInfo]) -> HeadsetUSBState {
-        let sony = devices.filter { $0.vendorID == vendorID }
-        return HeadsetUSBState(
-            headset: sony.first { $0.productID == headsetProductID },
-            otherSonyDevices: sony.filter { $0.productID != headsetProductID }
-        )
-    }
 }
 
 /// Reads the IOKit USB registry. Passive: it does not open or claim devices,

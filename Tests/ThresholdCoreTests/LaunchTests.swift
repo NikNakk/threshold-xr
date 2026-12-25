@@ -28,6 +28,7 @@ func monadoStatus(
 }
 
 struct FixedQuerier: RuntimeQuerying {
+    func setHeadBrightness(_ brightness: Double, libmonado: URL) throws {}
     var clients: [MonadoClientInfo]
     func snapshot(libmonado: URL) throws -> MonadoRuntimeSnapshot {
         MonadoRuntimeSnapshot(apiVersion: "1.8.0", clients: clients, devices: [], takenAt: Date())

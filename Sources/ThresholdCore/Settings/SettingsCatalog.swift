@@ -1,230 +1,296 @@
 import Foundation
 
 /// The settings Threshold XR exposes. Monado entries are real options read by
-/// the installed service (defaults from the Monado fork's source); the
-/// Settings screen also checks each variable against the installed binary.
+/// the installed service (defaults from the Monado fork's source); the app
+/// also checks each variable against the installed binary.
 public enum SettingsCatalog {
+    /// Every refresh rate a known headset offers. The Headset page lists only the connected one's.
+    private static let refreshRates = Set(HeadsetModel.known.flatMap(\.refreshRates)).sorted()
+
     public static let monado: [SettingDescriptor] = [
-        SettingDescriptor(
+        service(
             id: "monado.refreshRate",
-            title: "Display refresh rate",
-            detail: "Refresh rate Monado requests from the PS VR2 display. Display default leaves the mode unchanged.",
+            title: "Refresh rate",
+            detail: "How many times a second the headset display updates. 120 Hz is smoother but harder for games to keep up with.",
             group: "Display",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_REFRESH_RATE_HZ"),
-            type: .choice([
-                SettingChoice(.integer(0), "Display default"),
-                SettingChoice(.integer(90), "90 Hz"),
-                SettingChoice(.integer(120), "120 Hz"),
-            ]),
-            defaultValue: .integer(0),
-            applyMode: .serviceReload
+            variable: "XRT_MACOS_REFRESH_RATE_HZ",
+            type: .choice([SettingChoice(.integer(0), "Headset default")] + refreshRates.map { SettingChoice(.integer($0), "\($0) Hz") }),
+            defaultValue: .integer(0)
         ),
-        SettingDescriptor(
+        service(
+            id: "monado.brightness",
+            title: "Brightness",
+            detail: "How bright the headset display is.",
+            group: "Display",
+            variable: "PSVR2_DEFAULT_BRIGHTNESS",
+            type: .fraction(range: 0.1...1),
+            defaultValue: .decimal(1),
+            feature: .brightness
+        ),
+        service(
+            id: "monado.renderScale",
+            title: "Render resolution",
+            detail: "How much detail Monado asks games to draw, compared with the display. Lower it if games struggle. Games started already keep the old value.",
+            group: "Display",
+            variable: "XRT_COMPOSITOR_SCALE_PERCENTAGE",
+            type: .integer(range: 50...200, unit: "%"),
+            defaultValue: .integer(140),
+            isAdvanced: true
+        ),
+        service(
             id: "monado.tenBit",
-            title: "10-bit display output",
-            detail: "Use 10-bit per channel output on the PS VR2 WSI presenter when supported. Experimental.",
+            title: "10-bit colour",
+            detail: "Send the headset more shades of each colour. Experimental.",
             group: "Display",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_10BIT"),
+            variable: "XRT_MACOS_10BIT",
             type: .toggle,
             defaultValue: .bool(false),
-            applyMode: .serviceReload,
             isAdvanced: true
         ),
-        SettingDescriptor(
+        service(
             id: "monado.preventDisplaySleep",
-            title: "Prevent Mac display sleep",
-            detail: "Keep macOS from sleeping the display while a VR session is active.",
+            title: "Keep the Mac's display awake in VR",
+            detail: "Stops macOS putting displays to sleep while a game is running in VR.",
             group: "Display",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_PREVENT_DISPLAY_SLEEP"),
+            variable: "XRT_MACOS_PREVENT_DISPLAY_SLEEP",
             type: .toggle,
             defaultValue: .bool(true),
-            applyMode: .serviceReload,
             isAdvanced: true
         ),
-        SettingDescriptor(
-            id: "monado.psvr2CameraStreams",
-            title: "PS VR2 camera streams",
-            detail: "Enable PS VR2 camera streaming for passthrough.",
+        service(
+            id: "monado.passthroughBrightness",
+            title: "Passthrough brightness",
+            detail: "How bright the camera view is.",
             group: "Passthrough",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "PSVR2_CAMERA_STREAMS"),
-            type: .toggle,
-            defaultValue: .bool(false),
-            applyMode: .serviceReload
+            variable: "XRT_MACOS_PASSTHROUGH_BRIGHTNESS_PERCENT",
+            type: .integer(range: 50...300, unit: "%"),
+            defaultValue: .integer(160),
+            isAdvanced: true,
+            feature: .passthrough
         ),
-        SettingDescriptor(
-            id: "monado.wsiPassthrough",
-            title: "WSI camera passthrough",
-            detail: "Enable camera composition when Monado uses its WSI presenter. Requires PS VR2 camera streams.",
-            group: "Passthrough",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_WSI_PASSTHROUGH"),
-            type: .toggle,
-            defaultValue: .bool(false),
-            applyMode: .serviceReload
-        ),
-        SettingDescriptor(
-            id: "monado.systemPassthrough",
-            title: "PS VR2 function-button passthrough",
-            detail: "Double-press the headset function button to switch between the camera view and the active app. Requires PS VR2 camera streams and WSI camera passthrough.",
-            group: "Passthrough",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_SYSTEM_PASSTHROUGH"),
-            type: .toggle,
-            defaultValue: .bool(false),
-            applyMode: .serviceReload
-        ),
-        SettingDescriptor(
+        service(
             id: "monado.playArea",
-            title: "Play-area boundary",
-            detail: "Show the confirmed boundary in the headset. Requires WSI camera passthrough and PS VR2 camera streams.",
-            group: "Tracking space",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_PLAY_AREA"),
+            title: "Show the play-area boundary",
+            detail: "Shows the edge of your play area when you get close to it. Needs passthrough.",
+            group: "Play Area",
+            variable: "XRT_MACOS_PLAY_AREA",
             type: .toggle,
             defaultValue: .bool(false),
-            applyMode: .serviceReload
+            feature: .playArea
         ),
-        SettingDescriptor(
+        service(
             id: "monado.roomScanLive",
-            title: "Live room-mesh preview",
-            detail: "Project live stereo surface triangles and auto-estimated floor height over passthrough while editing the play area.",
-            group: "Tracking space",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_ROOM_SCAN_LIVE"),
+            title: "Show the room scan while setting up",
+            detail: "Draws the surfaces the cameras find over passthrough while you set up the play area.",
+            group: "Play Area",
+            variable: "XRT_MACOS_ROOM_SCAN_LIVE",
             type: .toggle,
             defaultValue: .bool(false),
-            applyMode: .serviceReload,
-            isAdvanced: true
+            isAdvanced: true,
+            feature: .playArea
         ),
-        SettingDescriptor(
+        service(
             id: "monado.floorEyeHeight",
-            title: "Floor calibration eye height",
-            detail: "Your standing eye height. Monado uses it with the head pose to place the STAGE floor automatically. 0 turns automatic floor calibration off.",
-            group: "Tracking space",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_FLOOR_EYE_HEIGHT_M"),
+            title: "Your eye height",
+            detail: "Your standing eye height, about 11 cm less than your height. It sets the floor level when you start a game standing up. 0 turns this off.",
+            group: "Floor & Recentring",
+            variable: "XRT_FLOOR_EYE_HEIGHT_M",
             type: .decimal(range: 0...2.5, step: 0.01, unit: "m"),
-            defaultValue: .decimal(0),
-            applyMode: .serviceReload
+            defaultValue: .decimal(0)
         ),
-        SettingDescriptor(
+        service(
             id: "monado.floorAlign",
-            title: "Centre stage on calibration",
-            detail: "When calibrating the floor, also centre the STAGE under the head and face it the head's direction.",
-            group: "Tracking space",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_FLOOR_ALIGN"),
+            title: "Centre on you when setting the floor",
+            detail: "Also moves the middle of your play space to where you are, facing the way you face.",
+            group: "Floor & Recentring",
+            variable: "XRT_FLOOR_ALIGN",
             type: .toggle,
-            defaultValue: .bool(true),
-            applyMode: .serviceReload
+            defaultValue: .bool(true)
         ),
-        SettingDescriptor(
+        service(
             id: "monado.stageRecenter",
-            title: "Options-button stage recentre",
-            detail: "Holding the right Sense controller's Options button recentres the stage and re-measures the floor.",
-            group: "Tracking space",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_PSSENSE_STAGE_RECENTER"),
+            title: "Hold Options to recentre",
+            detail: "Hold the right controller's Options button to recentre and set the floor again.",
+            group: "Floor & Recentring",
+            variable: "XRT_PSSENSE_STAGE_RECENTER",
             type: .toggle,
-            defaultValue: .bool(true),
-            applyMode: .serviceReload
+            defaultValue: .bool(true)
         ),
-        SettingDescriptor(
+        service(
             id: "monado.stageRecenterHold",
             title: "Recentre hold time",
-            detail: "How long Options must be held to recentre.",
-            group: "Tracking space",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_PSSENSE_STAGE_RECENTER_HOLD_MS"),
+            detail: "How long to hold Options.",
+            group: "Floor & Recentring",
+            variable: "XRT_PSSENSE_STAGE_RECENTER_HOLD_MS",
             type: .integer(range: 200...5000, unit: "ms"),
             defaultValue: .integer(1000),
-            applyMode: .serviceReload,
             isAdvanced: true
         ),
-        SettingDescriptor(
+        service(
             id: "monado.exitWhenIdle",
             title: "Stop when idle",
-            detail: "Exit the service once every application has disconnected, releasing the headset. launchd starts it again when an application connects. Enabled by default when Monado's LaunchAgent is installed.",
-            group: "Service lifecycle",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "IPC_EXIT_WHEN_IDLE"),
+            detail: "Stops the VR service and releases the headset once every game has closed. It starts again by itself.",
+            group: "VR Service",
+            variable: "IPC_EXIT_WHEN_IDLE",
             type: .toggle,
             defaultValue: .bool(false),
-            applyMode: .serviceReload,
-            isAdvanced: true
+            isAdvanced: true,
+            page: .settings
         ),
-        SettingDescriptor(
+        service(
             id: "monado.exitWhenIdleDelay",
             title: "Idle delay",
-            detail: "How long the service waits with no applications before exiting.",
-            group: "Service lifecycle",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "IPC_EXIT_WHEN_IDLE_DELAY_MS"),
+            detail: "How long the service waits with no games before it stops.",
+            group: "VR Service",
+            variable: "IPC_EXIT_WHEN_IDLE_DELAY_MS",
             type: .integer(range: 0...3_600_000, unit: "ms"),
             defaultValue: .integer(1_800_000),
-            applyMode: .serviceReload,
-            isAdvanced: true
+            isAdvanced: true,
+            page: .settings
         ),
-        SettingDescriptor(
+        service(
             id: "monado.exitOnDisplayLoss",
             title: "Stop when the headset display disconnects",
-            detail: "Shut the service down when the PS VR2 display goes away, so it is not left holding the headset's USB interfaces.",
-            group: "Service lifecycle",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "XRT_MACOS_EXIT_ON_DISPLAY_LOSS"),
+            detail: "Stops the service when the headset's display goes away, so that it does not keep hold of the headset.",
+            group: "VR Service",
+            variable: "XRT_MACOS_EXIT_ON_DISPLAY_LOSS",
             type: .toggle,
             defaultValue: .bool(true),
-            applyMode: .serviceReload,
-            isAdvanced: true
+            isAdvanced: true,
+            page: .settings
         ),
-        SettingDescriptor(
+        service(
             id: "monado.sense6DoF",
-            title: "Sense controller optical tracking",
-            detail: "Track the Sense controllers in 6DoF with the headset cameras. Experimental; requires a calibration file.",
+            title: "Track where the controllers are",
+            detail: "Off, games only know which way the controllers point.",
             group: "Controllers",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "PSVR2_SENSE_6DOF"),
+            variable: "PSVR2_SENSE_6DOF",
             type: .toggle,
             defaultValue: .bool(false),
-            applyMode: .serviceReload,
-            isAdvanced: true
+            isAdvanced: true,
+            feature: .trackedControllers
         ),
-        SettingDescriptor(
+        service(
             id: "monado.sense6DoFCalibration",
-            title: "Camera calibration file",
-            detail: "Absolute path of the mode-4 camera calibration used by Sense optical tracking.",
+            title: "Controller calibration file",
+            detail: "Unset uses this headset's calibration if there is one, else the starting calibration that comes with Monado.",
             group: "Controllers",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "PSVR2_SENSE_6DOF_CALIBRATION"),
+            variable: "PSVR2_SENSE_6DOF_CALIBRATION",
             type: .filePath(allowedExtensions: ["json"]),
             defaultValue: nil,
-            applyMode: .serviceReload,
-            isAdvanced: true
+            isAdvanced: true,
+            feature: .trackedControllers
         ),
-        SettingDescriptor(
-            id: "monado.timingTrace",
-            title: "PS VR2 timing traces",
-            detail: "Write per-frame timing CSV files for diagnosis. Adds disk I/O during sessions.",
-            group: "Diagnostics",
-            owner: .component(.monado),
-            storage: .monadoServiceEnvironment(variable: "PSVR2_TIMING_TRACE"),
+        service(
+            id: "monado.psvr2CameraStreams",
+            title: "Headset camera streams",
+            detail: "Part of Passthrough. The play area needs it too.",
+            group: "Parts of combined settings",
+            variable: "PSVR2_CAMERA_STREAMS",
             type: .toggle,
             defaultValue: .bool(false),
-            applyMode: .serviceReload,
-            isAdvanced: true,
-            isDeveloper: true
+            isDeveloper: true,
+            page: .settings,
+            feature: .passthrough
+        ),
+        service(
+            id: "monado.wsiPassthrough",
+            title: "Camera view composition",
+            detail: "Part of Passthrough. The play area needs it too.",
+            group: "Parts of combined settings",
+            variable: "XRT_MACOS_WSI_PASSTHROUGH",
+            type: .toggle,
+            defaultValue: .bool(false),
+            isDeveloper: true,
+            page: .settings,
+            feature: .passthrough
+        ),
+        service(
+            id: "monado.systemPassthrough",
+            title: "Function-button passthrough",
+            detail: "Part of Passthrough. Double-press the headset's function button for the camera view.",
+            group: "Parts of combined settings",
+            variable: "XRT_MACOS_SYSTEM_PASSTHROUGH",
+            type: .toggle,
+            defaultValue: .bool(false),
+            isDeveloper: true,
+            page: .settings,
+            feature: .passthrough
+        ),
+        service(
+            id: "monado.aswMode",
+            title: "Half-rate mode",
+            detail: "Part of Smooth motion. Automatic asks games for half the refresh rate only while they miss it.",
+            group: "Parts of combined settings",
+            variable: "U_PACING_APP_ASW_MODE",
+            type: .choice([SettingChoice(.text("off"), "Off"), SettingChoice(.text("auto"), "Automatic"), SettingChoice(.text("force"), "Always")]),
+            defaultValue: .text("off"),
+            isDeveloper: true,
+            page: .settings
+        ),
+        service(
+            id: "monado.aswMotion",
+            title: "Generated frames",
+            detail: "Part of Smooth motion. Fills in the frames between a game's own from the movement in them.",
+            group: "Parts of combined settings",
+            variable: "XRT_COMPOSITOR_ASW_MOTION",
+            type: .toggle,
+            defaultValue: .bool(false),
+            isDeveloper: true,
+            page: .settings
+        ),
+        service(
+            id: "monado.timingTrace",
+            title: "Timing traces",
+            detail: "Writes a record of every frame for diagnosis. Uses disk space during sessions.",
+            group: "Diagnostics",
+            variable: "PSVR2_TIMING_TRACE",
+            type: .toggle,
+            defaultValue: .bool(false),
+            isDeveloper: true,
+            page: .settings
         ),
     ]
+
+    /// Settings that only work together, offered as one switch.
+    public static let switches: [SettingSwitch] = [
+        SettingSwitch(
+            id: "smoothMotion",
+            title: "Smooth motion when a game can't keep up",
+            detail: "When a game misses the refresh rate, it runs at half and the frames between are filled in. This can cause faint smearing around moving things. Also called ASW.",
+            group: "Display",
+            feature: nil,
+            on: ["monado.aswMode": .text("auto"), "monado.aswMotion": .bool(true)],
+            off: ["monado.aswMode": .text("off"), "monado.aswMotion": .bool(false)]
+        ),
+        SettingSwitch(
+            id: "passthrough",
+            title: "Passthrough",
+            detail: "Double-press the headset's function button to see your room through its cameras. Turning this off also hides the play-area boundary.",
+            group: "Passthrough",
+            feature: .passthrough,
+            on: ["monado.psvr2CameraStreams": .bool(true), "monado.wsiPassthrough": .bool(true), "monado.systemPassthrough": .bool(true)],
+            off: ["monado.psvr2CameraStreams": .bool(false), "monado.wsiPassthrough": .bool(false),
+                  "monado.systemPassthrough": .bool(false), "monado.playArea": .bool(false)]
+        ),
+    ]
+
+    private static func service(
+        id: String, title: String, detail: String, group: String, variable: String, type: SettingType,
+        defaultValue: SettingValue?, isAdvanced: Bool = false, isDeveloper: Bool = false,
+        page: SettingPage = .headset, feature: HeadsetModel.Feature? = nil
+    ) -> SettingDescriptor {
+        SettingDescriptor(
+            id: id, title: title, detail: detail, group: group, owner: .component(.monado),
+            storage: .monadoServiceEnvironment(variable: variable), type: type, defaultValue: defaultValue,
+            applyMode: .serviceReload, isAdvanced: isAdvanced, isDeveloper: isDeveloper, page: page, feature: feature)
+    }
 
     public static let app: [SettingDescriptor] = [
         SettingDescriptor(
             id: AppPreferences.Key.automaticRuntimeQueries,
-            title: "Read runtime details automatically",
-            detail: "Ask Monado for its clients and devices while an application is connected. Threshold XR never connects when that could start the service or trigger its idle exit.",
+            title: "Follow what the VR service is doing",
+            detail: "Reads the running games and devices while something is connected. Headset audio needs it to switch by itself.",
             group: "Monitoring",
             owner: .thresholdXR,
             storage: .appPreferences(key: AppPreferences.Key.automaticRuntimeQueries),
@@ -252,7 +318,8 @@ public enum SettingsCatalog {
             storage: .appPreferences(key: AppPreferences.Key.workspaceRoot),
             type: .directoryPath,
             defaultValue: .text("~/Code"),
-            applyMode: .live
+            applyMode: .live,
+            isDeveloper: true
         ),
         SettingDescriptor(
             id: AppPreferences.Key.windowsRigRoot,
@@ -263,7 +330,8 @@ public enum SettingsCatalog {
             storage: .appPreferences(key: AppPreferences.Key.windowsRigRoot),
             type: .directoryPath,
             defaultValue: .text("~/Windows"),
-            applyMode: .live
+            applyMode: .live,
+            isDeveloper: true
         ),
     ]
 

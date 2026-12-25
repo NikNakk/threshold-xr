@@ -138,11 +138,11 @@ extension MonadoStatus {
         case let .activeInRuntime(name):
             return ("In use", name, .good)
         case .connected:
-            return ("Connected", "PS VR2 is on USB.", .neutral)
+            return ("Connected", "\(headsetModel.name) is on USB.", .neutral)
         case .notDetected:
-            let detail = headsetUSB.otherSonyDevices.isEmpty
+            let detail = headsetUSB.otherDevices.isEmpty
                 ? "Not detected on USB."
-                : "Headset not found; another Sony USB device is present (adapter or controller)."
+                : "Headset not found; another \(headsetModel.name) USB device may be present (adapter or controller)."
             return ("Not connected", detail, .inactive)
         }
     }

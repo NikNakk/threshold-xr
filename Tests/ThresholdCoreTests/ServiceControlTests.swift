@@ -191,6 +191,8 @@ struct FakeUSB: USBDeviceEnumerating {
 
 final class CountingQuerier: RuntimeQuerying, @unchecked Sendable {
     var count = 0
+    var brightness: [Double] = []
+    func setHeadBrightness(_ brightness: Double, libmonado: URL) throws { self.brightness.append(brightness) }
     func snapshot(libmonado: URL) throws -> MonadoRuntimeSnapshot {
         count += 1
         return MonadoRuntimeSnapshot(
@@ -220,6 +222,8 @@ struct MonadoControllerTests {
         #expect(status.runtimeState == .stopped)
         #expect(status.headsetState == .connected)
         #expect(querier.count == 0, "an idle service must never be connected to")
+        #expect(try await controller.applyBrightness(0.5) == false)
+        #expect(querier.brightness.isEmpty, "nor to change the brightness, which would start it")
     }
 
     @Test func runningListeningWithClientIsReadyAndQueried() async throws {
@@ -240,6 +244,8 @@ struct MonadoControllerTests {
         #expect(status.headsetState == .activeInRuntime("PS VR2"))
         #expect(status.connectedClientEstimate == 1)
         #expect(querier.count == 1)
+        #expect(try await controller.applyBrightness(0.5))
+        #expect(querier.brightness == [0.5])
         // Rate-limited: a second automatic refresh reuses the snapshot.
         _ = await controller.refresh()
         #expect(querier.count == 1)

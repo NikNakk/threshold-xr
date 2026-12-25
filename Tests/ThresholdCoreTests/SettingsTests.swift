@@ -48,6 +48,47 @@ struct SettingDescriptorTests {
     }
 }
 
+@Suite("Headset pages and combined settings")
+struct HeadsetSettingsTests {
+    /// The groups HeadsetView lists. A setting in any other group would not be shown anywhere.
+    @Test func everyHeadsetSettingHasAPlace() {
+        let shown: Set<String> = ["Display", "Passthrough", "Play Area", "Floor & Recentring", "Controllers"]
+        let groups = SettingsCatalog.monado.filter { $0.page == .headset }.map(\.group) + SettingsCatalog.switches.map(\.group)
+        #expect(Set(groups).subtracting(shown).isEmpty)
+    }
+
+    @Test func switchesUseRealSettingsAndTheirValues() throws {
+        for item in SettingsCatalog.switches {
+            for (id, value) in item.on.merging(item.off, uniquingKeysWith: { on, _ in on }) {
+                #expect(try #require(SettingsCatalog.descriptor(id: id)).validate(value) == nil)
+            }
+            #expect(Set(item.on.keys).isSubset(of: item.off.keys), "turning it off undoes everything turning it on did")
+            #expect(item.state { item.on[$0] } == .on)
+            #expect(item.state { item.off[$0] } == .off)
+        }
+        let passthrough = try #require(SettingsCatalog.switches.first { $0.id == "passthrough" })
+        #expect(passthrough.state { .bool($0 == "monado.wsiPassthrough") } == .partly)
+        #expect(passthrough.off["monado.playArea"] == .bool(false), "the boundary needs the cameras")
+    }
+
+    @Test func fractionsAreSavedAsMonadoReadsThem() throws {
+        let brightness = try #require(SettingsCatalog.descriptor(id: "monado.brightness"))
+        #expect(brightness.encodeForEnvironment(.decimal(0.65)) == "0.65")
+        #expect(brightness.decodeFromEnvironment("0.65") == .decimal(0.65))
+        #expect(brightness.validate(.decimal(0)) != nil, "a black display looks broken")
+        #expect(brightness.validate(.decimal(1)) == nil)
+    }
+
+    @Test func aHeadsetWithoutAFeatureHidesItsSettings() throws {
+        var plain = HeadsetModel.psvr2
+        plain.features = []
+        let passthrough = try #require(SettingsCatalog.switches.first { $0.id == "passthrough" })
+        #expect(HeadsetModel.psvr2.has(passthrough.feature) && !plain.has(passthrough.feature))
+        #expect(plain.has(nil), "settings every headset has stay")
+        #expect(HeadsetModel.known.allSatisfy { !$0.refreshRates.isEmpty && !$0.usbProductIDs.isEmpty })
+    }
+}
+
 @Suite("Monado settings store")
 struct MonadoSettingsStoreTests {
     @Test func readsCurrentValuesAndInstalledSupport() throws {

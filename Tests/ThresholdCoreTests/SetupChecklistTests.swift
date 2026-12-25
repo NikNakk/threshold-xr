@@ -32,6 +32,26 @@ struct SetupChecklistTests {
         #expect(list[.headset]?.required == false, "setup never depends on the headset")
     }
 
+    @Test func eyeHeightAndControllersAreOfferedButNeverRequired() {
+        var values = inputs()
+        #expect(SetupChecklist(values)[.eyeHeight] == nil, "the settings could not be read")
+        #expect(SetupChecklist(values)[.controllers] == nil)
+        values.eyeHeight = 0
+        values.controllersTracked = false
+        var list = SetupChecklist(values)
+        guard case .optional? = list[.eyeHeight]?.state, case .optional? = list[.controllers]?.state else {
+            Issue.record("expected both to be offered"); return
+        }
+        #expect(!list.needsAttention)
+        values.eyeHeight = 1.72
+        values.controllersTracked = true
+        list = SetupChecklist(values)
+        #expect(list[.eyeHeight]?.state.isDone == true)
+        #expect(list[.controllers] == nil, "nothing to say when they are tracked")
+        values.installState = .notInstalled
+        #expect(SetupChecklist(values)[.eyeHeight] == nil, "there is nowhere to save it yet")
+    }
+
     @Test func unloadedServiceAndOtherRuntimeNeedAction() {
         let list = SetupChecklist(inputs(service: .notLoaded, selects: false))
         guard case .needsAction? = list[.service]?.state, case .needsAction? = list[.registration]?.state else {

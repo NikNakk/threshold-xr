@@ -15,6 +15,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let status = model.monado {
                     readinessCard(status)
+                    if let update = model.availableUpdate { UpdateCard(stack: update) }
                     if let report = status.lastRun, report.hasProblems {
                         LastRunProblems(report: report, logPath: status.installation.agent?.standardErrorPath) {
                             selection = .diagnostics
@@ -116,9 +117,9 @@ struct HomeView: View {
             return "Finish setup to install and configure your OpenXR runtime."
         }
         if status.headsetState == .notDetected {
-            return "Everything is configured. Connect your PS VR2 when you are ready and launch any VR game — Monado starts automatically."
+            return "Everything is configured. Connect your \(status.headsetModel.name) when you are ready and launch any VR game — Monado starts automatically."
         }
-        return "Your PS VR2 and OpenXR runtime are ready. Launch Threshold Home or start a VR game directly from Applications or Steam."
+        return "Your \(status.headsetModel.name) and OpenXR runtime are ready. Launch Threshold Home or start a VR game directly from Applications or Steam."
     }
 
     // MARK: Status
@@ -200,9 +201,9 @@ struct HomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 if !status.pendingEnvironmentChanges.isEmpty {
-                    Label("Saved Monado settings are waiting for a service reload.", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+                    Label("Saved settings are waiting for the VR service to reload.", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
                         .foregroundStyle(.orange)
-                        .onTapGesture { selection = .settings }
+                        .onTapGesture { selection = .headset }
                 }
             }
             .padding(6)
@@ -442,6 +443,48 @@ private struct ModeRow<Accessory: View>: View {
             }
             Spacer()
             accessory
+        }
+    }
+}
+
+/// Offers the newer VR components on the followed channel. It is not a problem, so Home stays ready to play.
+private struct UpdateCard: View {
+    @Environment(AppModel.self) private var model
+    let stack: PublishedStack
+    @State private var confirmInstall = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(stack.channel == .experimental ? "Experimental update available" : "Update available").font(.headline)
+                Text("Newer VR components: \(SetupChecklist.friendlyStackName(stack.id)).")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if model.busyAction == .installStack {
+                ProgressView().controlSize(.small)
+                Text("Updating…").foregroundStyle(.secondary)
+            } else {
+                Button("Update…") { confirmInstall = true }
+                    .disabled(model.busyAction != nil || model.isInstallingRelease)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.25)))
+        .confirmationDialog("Update to \(SetupChecklist.friendlyStackName(stack.id))?", isPresented: $confirmInstall) {
+            Button("Update") { Task { await model.installAndActivate(stack) } }
+        } message: {
+            Text("Threshold XR downloads the components, checks them and starts using them. Close any VR games first, because this interrupts them. You can go back later from Components.")
+        }
+        .alert(item: Binding(get: { model.showSetupAssistant ? nil : model.stackActivationError },
+                             set: { model.stackActivationError = $0 })) { error in
+            Alert(title: Text(error.title), message: Text(error.message), dismissButton: .default(Text("OK")))
         }
     }
 }

@@ -76,7 +76,7 @@ struct ContentView: View {
         Binding(
             get: { selection },
             set: { next in
-                if selection == .settings, next != .settings, !model.monadoSettingDrafts.isEmpty {
+                if next != selection, !model.monadoSettingDrafts.isEmpty {
                     pendingSelection = next
                 } else {
                     selection = next
@@ -96,7 +96,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $model.showSetupAssistant) { SetupAssistantView().environment(model) }
         .confirmationDialog(
-            "You have unsaved Monado settings",
+            "You have unsaved settings",
             isPresented: Binding(get: { pendingSelection != nil }, set: { if !$0 { pendingSelection = nil } }),
             titleVisibility: .visible
         ) {
@@ -118,12 +118,12 @@ struct ContentView: View {
                 pendingSelection = nil
                 selection = next
             }
-            Button("Stay in Settings", role: .cancel) {
+            Button("Stay Here", role: .cancel) {
                 pendingSelection = nil
             }
         } message: {
-            let count = model.monadoSettingDrafts.count
-            Text("Save or discard your \(count) unsaved Monado \(count == 1 ? "change" : "changes") before leaving Settings.")
+            let count = model.draftCount
+            Text("Save or discard your \(count) unsaved \(count == 1 ? "change" : "changes") before leaving this page.")
         }
         .toolbar {
             ToolbarItem {
@@ -181,9 +181,8 @@ struct SidebarList: View {
 
     private func badge(for item: SidebarItem) -> Int {
         switch item {
-        case .settings:
-            let pending = model.monado?.pendingEnvironmentChanges.isEmpty == false ? 1 : 0
-            return model.monadoSettingDrafts.count + pending
+        case .headset:
+            return model.monado?.pendingEnvironmentChanges.isEmpty == false ? 1 : 0
         default: return 0
         }
     }

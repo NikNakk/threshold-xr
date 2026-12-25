@@ -38,7 +38,7 @@ Use **More → Roll Back or Switch Stack…** to change the active stack.
 
 ## Managed dependencies
 
-Enable **Settings → Stacks → Show developer options**. Start with an active release stack.
+Enable **Settings → Show developer options**. Start with an active release stack.
 
 - **Use existing binaries** in **Components → Developer → Local Build Overrides…**.
   Click **Scan Build Folder…** and choose a checkout or build directory. The scanner
@@ -95,7 +95,7 @@ under Application Support.
 
 ## Monado presets and recording
 
-**Settings → Monado Service Preset** switches between Headset, Headset 120 Hz,
+**Settings → Service preset** (with developer options on) switches between Headset, Headset 120 Hz,
 Simulator and Developer. Presets use the same LaunchAgent backup folder as
 individual settings. The bundled `threshold-xr-service` helper provides the same
 actions for scripts. Steam applications have a **Windows XR → Record a Session…**

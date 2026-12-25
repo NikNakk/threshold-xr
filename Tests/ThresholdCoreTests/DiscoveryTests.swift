@@ -235,13 +235,14 @@ struct ComponentDiscoveryTests {
         #expect(info.shortCommit == "abcdef012")
     }
 
-    @Test func classifiesPSVR2USBDevices() {
-        let state = PSVR2USB.state(from: [
+    @Test func recognisesKnownHeadsetsOnUSB() {
+        let state = HeadsetUSBState(devices: [
             USBDeviceInfo(vendorID: 0x054C, productID: 0x0CDE, productName: "PS VR2"),
             USBDeviceInfo(vendorID: 0x054C, productID: 0x0610),
         ])
         #expect(state.headsetPresent)
-        #expect(state.otherSonyDevices.map(\.productID) == [0x0610])
+        #expect(state.model == .psvr2)
+        #expect(state.otherDevices.map(\.productID) == [0x0610])
     }
 }
 

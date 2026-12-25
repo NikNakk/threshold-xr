@@ -3,22 +3,16 @@ import SwiftUI
 import ThresholdCore
 import UniformTypeIdentifiers
 
-/// Play-area setup, live stereo room scanning, and 4-camera Sense 6DoF self-calibration on the Headset page.
-struct HeadsetCalibrationSection: View {
+/// Play-area setup and live room scanning on the Headset page.
+struct HeadsetPlayAreaSection: View {
     @Environment(AppModel.self) private var model
-    @State private var chosenNominalURL: URL?
 
     var body: some View {
-        if let status = model.monado {
-            playAreaSection(status)
-            senseCalibrationSection(status)
-        }
+        if model.monado != nil { section }
     }
 
-    // MARK: Play Area
-
     @ViewBuilder
-    private func playAreaSection(_ status: MonadoStatus) -> some View {
+    private var section: some View {
         let caps = model.calibrationCapabilities
         let prereqs = model.playAreaPrerequisites
         let isBusy = model.activeCalibrationTask != nil || model.busyAction != nil
@@ -35,9 +29,11 @@ struct HeadsetCalibrationSection: View {
             }
 
             if let saved = model.savedPlayArea {
-                LabeledContent("Floor height") {
-                    Text(String(format: "%.2f m (tracking origin)", saved.floorY))
-                        .foregroundStyle(.secondary)
+                if model.showDeveloperOptions {
+                    LabeledContent("Floor height") {
+                        Text(String(format: "%.2f m (tracking origin)", saved.floorY))
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 if let modified = saved.modified {
                     LabeledContent("Last saved") {
@@ -133,8 +129,10 @@ struct HeadsetCalibrationSection: View {
                 }
             }
 
-            if isPlayAreaFeedback {
-                feedbackView
+            MonadoSettingRows(page: .headset, group: "Play Area")
+
+            if model.showsPlayAreaFeedback {
+                CalibrationFeedback()
             }
         }
     }
@@ -154,64 +152,52 @@ struct HeadsetCalibrationSection: View {
             .foregroundStyle(.secondary)
         }
     }
+}
 
-    // MARK: Sense 6DoF Calibration
+/// Whether the controllers are tracked, and calibrating them to this headset.
+struct HeadsetControllersSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var chosenNominalURL: URL?
+
+    var body: some View {
+        if model.monado?.installation.isInstalled == true { section }
+    }
 
     @ViewBuilder
-    private func senseCalibrationSection(_ status: MonadoStatus) -> some View {
+    private var section: some View {
         let caps = model.calibrationCapabilities
-        let env = status.installation.agent?.environment ?? [:]
-        let sense6DoFEnabled = ["1", "true", "yes", "on"].contains((env["PSVR2_SENSE_6DOF"] ?? "").lowercased())
-        let currentCalPath = env["PSVR2_SENSE_6DOF_CALIBRATION"]
+        let calibration = model.controllerCalibration
         let nominalURL = chosenNominalURL ?? model.defaultNominalSenseCalibration
         let isBusy = model.activeCalibrationTask != nil || model.busyAction != nil
 
-        Section("Sense 6DoF Calibration") {
-            LabeledContent("Status") {
-                if sense6DoFEnabled, let currentCalPath, !currentCalPath.isEmpty {
-                    StatusPill(text: "Calibrated & Enabled", tone: .good)
-                } else if let currentCalPath, !currentCalPath.isEmpty {
-                    StatusPill(text: "File Configured", tone: .neutral)
-                } else {
-                    StatusPill(text: "Not Calibrated", tone: .inactive)
-                }
+        Section("Controllers") {
+            LabeledContent {
+                status(calibration)
+            } label: {
+                Text("Position tracking")
+                Text(explanation(calibration)).fixedSize(horizontal: false, vertical: true)
             }
 
-            if let currentCalPath, !currentCalPath.isEmpty {
-                LabeledContent("Active file") {
-                    Text(model.abbreviate(currentCalPath))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-
-            if !caps.supportsSenseCalibration {
-                Text("Requires a Monado build with `monado-ctl --sense-cal` and `monado-sense-calibrate`.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("Refines 4-camera Sense controller optical tracking from a nominal PS VR2 calibration using privacy-safe LED centroids (zero camera images are stored).")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-
-                LabeledContent("Nominal prior") {
-                    HStack(spacing: 8) {
-                        if let nominalURL {
-                            Text(model.abbreviate(nominalURL.path))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        } else {
-                            Text("Not selected").foregroundStyle(.secondary)
+            if caps.supportsSenseCalibration {
+                if nominalURL == nil || model.showAdvancedSettings {
+                    LabeledContent("Start calibrating from") {
+                        HStack(spacing: 8) {
+                            if let nominalURL {
+                                Text(model.abbreviate(nominalURL.path))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            } else {
+                                Text("Not selected").foregroundStyle(.secondary)
+                            }
+                            Button("Choose…") { pickNominalCalibration() }
+                                .disabled(isBusy)
                         }
-                        Button("Choose…") { pickNominalCalibration() }
-                            .disabled(isBusy)
                     }
                 }
 
                 HStack(spacing: 10) {
-                    Button("Calibrate Sense Controllers") {
+                    Button("Calibrate Controllers") {
                         if let nominalURL {
                             model.startSenseCalibration(nominalURL: nominalURL)
                         }
@@ -223,11 +209,12 @@ struct HeadsetCalibrationSection: View {
                     }
 
                     if let report = model.lastSenseCalReport, report.runtimeUsable, model.lastSenseCalOutputURL != nil {
-                        Button("Apply & Reload Service") {
+                        Button("Use This Calibration") {
                             Task { await model.applySolvedSenseCalibration() }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(isBusy)
+                        .help("Reloads the VR service, which ends VR in any game that is running.")
                     }
                 }
 
@@ -236,14 +223,45 @@ struct HeadsetCalibrationSection: View {
                 } else if model.activeCalibrationTask == .senseSolve {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("Solving 4-camera extrinsics…").foregroundStyle(.secondary)
+                        Text("Working out the calibration…").foregroundStyle(.secondary)
                     }
                 }
 
-                if !isPlayAreaFeedback {
-                    feedbackView
+                if !model.showsPlayAreaFeedback {
+                    CalibrationFeedback()
                 }
             }
+
+            MonadoSettingRows(page: .headset, group: "Controllers")
+        }
+    }
+
+    private var isOff: Bool { model.shownSetting("monado.sense6DoF") == .bool(false) }
+
+    @ViewBuilder
+    private func status(_ calibration: ControllerCalibration) -> some View {
+        if isOff {
+            StatusPill(text: "Off", tone: .inactive)
+        } else {
+            switch calibration {
+            case .own: StatusPill(text: "Calibrated", tone: .good)
+            case .chosen: StatusPill(text: "On", tone: .good)
+            case .starting: StatusPill(text: "On, Not Calibrated", tone: .neutral)
+            case .missing, .none: StatusPill(text: "Not Working", tone: .caution)
+            }
+        }
+    }
+
+    private func explanation(_ calibration: ControllerCalibration) -> String {
+        if isOff {
+            return "Games know which way the controllers point, but not where they are. Turn on “Track where the controllers are” with Show Advanced."
+        }
+        return switch calibration {
+        case .own: "The controllers are calibrated to this headset."
+        case let .chosen(url): "Using the calibration file \(url.lastPathComponent)."
+        case .starting: "The controllers work with a calibration made on another headset. Calibrate them to yours for more precise hands. No camera images are saved."
+        case let .missing(url): "The calibration file \(url.lastPathComponent) is missing, so games can't tell where the controllers are. Calibrate again, or reset the file with Show Advanced."
+        case .none: "These VR components have no starting calibration, so games can't tell where the controllers are. Install newer components, or choose a file."
         }
     }
 
@@ -254,14 +272,14 @@ struct HeadsetCalibrationSection: View {
                     .font(.callout)
                 Spacer()
                 if progress.isReadyToSolve {
-                    StatusPill(text: "Ready to Solve", tone: .good)
+                    StatusPill(text: "Ready", tone: .good)
                 }
             }
             ForEach(0..<min(4, progress.observations.count), id: \.self) { index in
                 let count = progress.observations[index]
                 let target = SenseCalCaptureProgress.targetObservationsPerCamera
                 HStack(spacing: 8) {
-                    Text("Camera \(index)")
+                    Text("Camera \(index + 1)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(width: 64, alignment: .leading)
@@ -276,12 +294,23 @@ struct HeadsetCalibrationSection: View {
         .padding(.vertical, 4)
     }
 
-    private var isPlayAreaFeedback: Bool {
-        model.showsPlayAreaFeedback
+    private func pickNominalCalibration() {
+        let panel = NSOpenPanel()
+        panel.title = "Choose a Starting Calibration"
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            chosenNominalURL = url
+        }
     }
+}
 
-    @ViewBuilder
-    private var feedbackView: some View {
+/// What the last calibration or play-area step said.
+private struct CalibrationFeedback: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
         if let error = model.calibrationError {
             Label(error, systemImage: "exclamationmark.triangle")
                 .font(.callout)
@@ -290,17 +319,6 @@ struct HeadsetCalibrationSection: View {
             Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
-        }
-    }
-
-    private func pickNominalCalibration() {
-        let panel = NSOpenPanel()
-        panel.title = "Choose Nominal PS VR2 Sense Calibration"
-        panel.allowedContentTypes = [.json]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        if panel.runModal() == .OK, let url = panel.url {
-            chosenNominalURL = url
         }
     }
 }

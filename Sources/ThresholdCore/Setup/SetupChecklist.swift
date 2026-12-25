@@ -4,7 +4,7 @@ import Foundation
 /// Pure, so the rules are testable without launchd, a network or a headset.
 public struct SetupChecklist: Sendable, Equatable {
     public enum StepID: String, Sendable, CaseIterable {
-        case stack, service, registration, headset, rosetta, developerTools, windowsTools, windowsPlugin
+        case stack, service, registration, headset, eyeHeight, controllers, rosetta, developerTools, windowsTools, windowsPlugin
     }
 
     public enum State: Sendable, Equatable {
@@ -52,13 +52,20 @@ public struct SetupChecklist: Sendable, Equatable {
         /// Builds of the CrossOver runners set up in NotProton, e.g. `26.3.0.39832`.
         public var crossOverRunnerBuilds: [String] = []
         public var notProtonVersion: String? = nil
+        /// The headset to describe.
+        public var headset: HeadsetModel = .assumed
+        /// The saved eye height in metres, 0 when unset, or nil when the settings can't be read.
+        public var eyeHeight: Double? = nil
+        /// Whether games can tell where the controllers are, or nil when nothing is installed.
+        public var controllersTracked: Bool? = nil
 
         public init(installState: MonadoStatus.InstallState?, serviceState: MonadoStatus.ServiceState?,
                     selectsInstalledRuntime: Bool, headsetConnected: Bool, activeStackID: String?,
                     activeStackHasWindowsPlugin: Bool, recommended: PublishedStack?, catalogueError: String?,
                     wantsWindowsGames: Bool, windows: WindowsSetupRequirements?, windowsPluginInstalled: Bool,
                     windowsCompatibility: WindowsCompatibility? = nil, crossOverRunnerBuilds: [String] = [],
-                    notProtonVersion: String? = nil, followsExperimental: Bool = false) {
+                    notProtonVersion: String? = nil, followsExperimental: Bool = false,
+                    headset: HeadsetModel = .assumed, eyeHeight: Double? = nil, controllersTracked: Bool? = nil) {
             self.installState = installState; self.serviceState = serviceState
             self.selectsInstalledRuntime = selectsInstalledRuntime; self.headsetConnected = headsetConnected
             self.activeStackID = activeStackID; self.activeStackHasWindowsPlugin = activeStackHasWindowsPlugin
@@ -68,6 +75,7 @@ public struct SetupChecklist: Sendable, Equatable {
             self.windowsCompatibility = windowsCompatibility
             self.crossOverRunnerBuilds = crossOverRunnerBuilds; self.notProtonVersion = notProtonVersion
             self.followsExperimental = followsExperimental
+            self.headset = headset; self.eyeHeight = eyeHeight; self.controllersTracked = controllersTracked
         }
     }
 
@@ -213,12 +221,25 @@ public struct SetupChecklist: Sendable, Equatable {
 
         // 4. The headset. Setup does not depend on it.
         steps.append(Step(id: .headset, title: "Headset", state: inputs.headsetConnected
-            ? .done("PS VR2 connected.") : .optional("Connect the PS VR2 through its PC adapter when you're ready to play. You can finish setup without it."),
+            ? .done("\(inputs.headset.name) connected.") : .optional("\(inputs.headset.connection) when you're ready to play. You can finish setup without it."),
             required: false))
+
+        // 5. What games need to know about the player and the controllers. Games run without them.
+        if installed, let height = inputs.eyeHeight {
+            steps.append(Step(id: .eyeHeight, title: "Your eye height", state: height > 0
+                ? .done("\(height.formatted(.number.precision(.fractionLength(2)))) m. Games use it to find the floor.")
+                : .optional("Measure from the floor to your eyes, standing up. It is about 11 cm less than your height. Without it, the floor may be at the wrong level in games."),
+                required: false))
+        }
+        if installed, inputs.controllersTracked == false, inputs.headset.has(.trackedControllers) {
+            steps.append(Step(id: .controllers, title: "Controllers", state:
+                .optional("Games can tell which way your controllers point, but not where they are. Install newer VR components when there are some, or see Controllers on the Headset page."),
+                required: false))
+        }
 
         guard inputs.wantsWindowsGames else { self.steps = steps; return }
 
-        // 5–8. Windows VR games from Steam, through NotProton.
+        // Windows VR games from Steam, through NotProton.
         let rosetta: State = switch inputs.windows?.rosettaReceiptFound {
         case nil where inputs.windows == nil: .checking
         case true?: .done("Installed.")

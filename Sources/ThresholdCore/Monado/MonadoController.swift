@@ -42,7 +42,7 @@ public struct RuntimeQueryPolicy: Sendable, Equatable {
             return .skip("The service is not listening on its IPC socket yet.")
         }
         if explicitRequest { return .query }
-        guard automaticQueriesEnabled else { return .skip("Automatic runtime queries are turned off in Settings.") }
+        guard automaticQueriesEnabled else { return .skip("Automatic runtime queries are turned off. Turn on “Follow what the VR service is doing” in Settings.") }
         let idleExit = Self.isTrue(agentEnvironment["IPC_EXIT_WHEN_IDLE"])
         if sockets.connectedCount == 0 && idleExit {
             return .skip("No applications are connected. Querying now would start Monado's idle-exit timer, so details are read only while an application is connected.")
@@ -59,6 +59,7 @@ public struct RuntimeQueryPolicy: Sendable, Equatable {
 /// Reads a runtime snapshot through libmonado.
 public protocol RuntimeQuerying: Sendable {
     func snapshot(libmonado: URL) throws -> MonadoRuntimeSnapshot
+    func setHeadBrightness(_ brightness: Double, libmonado: URL) throws
 }
 
 /// Keeps one loaded libmonado per path.
@@ -69,13 +70,20 @@ public final class LibMonadoQuerier: RuntimeQuerying, @unchecked Sendable {
     public init() {}
 
     public func snapshot(libmonado: URL) throws -> MonadoRuntimeSnapshot {
-        let library: LibMonado = try lock.withLock {
-            if let existing = libraries[libmonado] { return existing }
-            let loaded = try LibMonado(url: libmonado)
-            libraries[libmonado] = loaded
+        try library(libmonado).snapshot()
+    }
+
+    public func setHeadBrightness(_ brightness: Double, libmonado: URL) throws {
+        try library(libmonado).setHeadBrightness(brightness)
+    }
+
+    private func library(_ url: URL) throws -> LibMonado {
+        try lock.withLock {
+            if let existing = libraries[url] { return existing }
+            let loaded = try LibMonado(url: url)
+            libraries[url] = loaded
             return loaded
         }
-        return try library.snapshot()
     }
 }
 
@@ -171,7 +179,7 @@ public actor MonadoController {
             socketFileExists: FileProbe.isSocket(socketURL),
             sockets: socketSummary,
             runtimeQuery: query,
-            headsetUSB: PSVR2USB.state(from: usb.devices(vendorID: PSVR2USB.vendorID)),
+            headsetUSB: HeadsetUSBState.read(usb),
             checkedAt: Date()
         )
         status.lastRun = runReport(installation)
@@ -204,6 +212,17 @@ public actor MonadoController {
         let newServiceDate = value.serviceExecutable.flatMap(FileProbe.modificationDate)?.timeIntervalSince1970 ?? 0
         cachedInstallation = ("\(plistDate)|\(override)|\(newServiceDate)", value)
         return value
+    }
+
+    /// Changes the brightness of the headset a game is using now. Returns false, without connecting,
+    /// when no game has it: the saved setting applies when the service next starts.
+    public func applyBrightness(_ brightness: Double) async throws -> Bool {
+        let status = await refresh()
+        guard status.isServiceRunning, status.runtimeQuery.snapshot?.headDevice != nil,
+              (status.connectedClientEstimate ?? 0) > 0,
+              let library = status.installation.libmonadoURL else { return false }
+        try querier.setHeadBrightness(brightness, libmonado: library)
+        return true
     }
 
     // MARK: Service actions

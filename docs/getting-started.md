@@ -33,13 +33,16 @@ Then drag **Threshold XR** from the `build` folder to Applications.
 
 1. Beside **VR components**, choose **Install…**. If there is no stable set yet, choose **Use Experimental** first.
 2. Beside **Default VR runtime**, choose **Use Threshold XR** if it asks.
-3. For Windows games, turn on **I want to play Windows VR games from Steam** and work through the extra steps. Restart Steam at the end.
+3. Beside **Your eye height**, enter the distance from the floor to your eyes, about 11 cm less than your height. Games use it to find the floor.
+4. For Windows games, turn on **I want to play Windows VR games from Steam** and work through the extra steps. Restart Steam at the end.
 
 You can finish setup without the headset.
 
 ## 4. Connect the headset
 
 Connect the PS VR2 through its PC adapter: USB and the display connection both have to reach the Mac. **Home** says **Ready to Play** when everything is in place. The VR service starts by itself when a game needs it.
+
+The **Headset** page has the brightness, refresh rate, passthrough, play area and sound. If the controllers feel slightly out of place, choose **Calibrate Controllers** there.
 
 ## 5. Play
 

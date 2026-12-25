@@ -8,12 +8,12 @@ struct HeadsetAudioSection: View {
     private var device: HeadsetAudioDevice? { state.selectedDevice }
 
     var body: some View {
-        Section("Headset Audio") {
+        Section("Audio") {
             Picker("Headset output", selection: Binding(
                 get: { state.pairedUID },
                 set: { model.headsetAudio.selectOutput(uid: $0) }
             )) {
-                Text("Detect PS VR2 automatically").tag(String?.none)
+                Text("Detect the headset automatically").tag(String?.none)
                 if let paired = state.pairedUID, device == nil {
                     Text("Paired output (disconnected)").tag(Optional(paired))
                 }
@@ -30,8 +30,12 @@ struct HeadsetAudioSection: View {
                 set: { model.headsetAudio.setAutomaticRouting($0) }
             ))
             if state.automaticRouting && !model.preferences.automaticRuntimeQueries {
-                Text("Automatic routing requires automatic runtime queries in Settings.")
-                    .font(.callout).foregroundStyle(.secondary)
+                HStack {
+                    Text("Threshold XR needs to follow what the VR service is doing to know when a session starts.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Turn On") { model.setAutomaticRuntimeQueries(true) }
+                }
             }
 
             Toggle(isOn: Binding(

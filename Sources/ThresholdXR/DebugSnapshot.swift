@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 import ThresholdCore
 
-/// Developer aid: `threshold-xr --snapshot <dir> [--appearance dark|light]`
+/// Developer aid: `threshold-xr --snapshot <dir> [--appearance dark|light]
+/// [--snapshot-width N] [--snapshot-height N]`
 /// renders each screen to PNG from inside the app's own process (no Screen
 /// Recording permission needed), then quits. Used for documentation and for
 /// checking layouts without a display session.
@@ -176,10 +177,14 @@ enum DebugSnapshot {
             index + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[index + 1]) : nil
         }
         let snapshotWidth = max(860, requestedWidth ?? 1120)
+        let heightIndex = CommandLine.arguments.firstIndex(of: "--snapshot-height")
+        let snapshotHeight = max(600, heightIndex.flatMap { index in
+            index + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[index + 1]) : nil
+        } ?? 780)
         for item in SidebarItem.allCases where item.applicationSource.map(model.showsApplications(from:)) ?? true {
             let root = SnapshotRoot(item: item).environment(model)
             let host = NSHostingView(rootView: root)
-            host.frame = NSRect(x: 0, y: 0, width: snapshotWidth, height: 780)
+            host.frame = NSRect(x: 0, y: 0, width: snapshotWidth, height: snapshotHeight)
             let window = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: appearanceName)
             window.contentView = host
