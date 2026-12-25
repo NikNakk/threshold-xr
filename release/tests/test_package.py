@@ -206,7 +206,7 @@ class PackageTests(unittest.TestCase):
             prefix.mkdir()
             source = root / 'driver.c'
             source.write_text('int drv(void) { return 1; }')
-            subprocess.run(['clang', '-arch', 'x86_64', '-dynamiclib', '-o', str(prefix / 'libdrv.dylib'),
+            subprocess.run(['clang', '-arch', 'x86_64', '-mmacosx-version-min=14.0', '-dynamiclib', '-o', str(prefix / 'libdrv.dylib'),
                             str(source), '-install_name', '@rpath/libdrv.dylib'],
                            check=True, capture_output=True)
             previous = os.environ.get('PLATFORM')
@@ -219,6 +219,23 @@ class PackageTests(unittest.TestCase):
                     os.environ.pop('PLATFORM', None)
                 else:
                     os.environ['PLATFORM'] = previous
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'Mach-O versions require macOS')
+    def test_files_needing_a_newer_macos_are_refused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            prefix = Path(temporary).resolve()
+            source = prefix / 'library.c'
+            source.write_text('int library(void) { return 1; }')
+
+            def build(name, *flags):
+                subprocess.run(['clang', *flags, '-dynamiclib', '-o', str(prefix / name), str(source)],
+                               check=True, capture_output=True)
+            build('oldest.dylib', '-arch', 'x86_64', '-mmacosx-version-min=10.13')
+            build('ours.dylib', '-mmacosx-version-min=14.0')
+            package.check_minimum_macos(prefix)
+            build('new.dylib', '-mmacosx-version-min=15.0')
+            with self.assertRaisesRegex(ValueError, 'than 14.0: new.dylib needs macOS 15.0$'):
+                package.check_minimum_macos(prefix)
 
     @unittest.skipUnless(sys.platform == 'darwin', 'Mach-O relocation requires macOS')
     def test_symlinked_dependency_reuses_staged_client_name(self):

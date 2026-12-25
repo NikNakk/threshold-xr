@@ -94,6 +94,10 @@ DXMT and source inputs used by the bridge are recorded in `build-inputs.txt` ins
 the artifact. These transitive SDK downloads are recorded, not yet locked by a
 centrally maintained build-input manifest.
 
+Monado's arm64 half also carries Khronos's MoltenVK, pinned by checksum, for macOS 14
+and 15. `package.py` refuses any Mac file that needs a newer macOS than 14, whichever
+runner built it, so libraries we ship are built from source rather than copied from Homebrew.
+
 The packager recursively bundles linked non-system dylibs, changes their references
 to `@loader_path`, removes absolute rpaths, rewrites runtime/ICD library paths, checks
 architecture, and signs modified Mach-O files ad hoc. Unresolved dependencies and
