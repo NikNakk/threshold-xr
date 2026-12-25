@@ -1,0 +1,32 @@
+{
+  "schema": "threshold-xr/steam-versions-1",
+  "games": [
+    {
+      "steam_app_id": 546560,
+      "name": "Half-Life: Alyx",
+      "platform": "linux",
+      "depot": "546564",
+      "support_libraries": "alyx",
+      "openxr_name": "alyx_host",
+      "trial": true,
+      "tested": "24 December 2026: started from Steam's folder. Still to confirm in the headset from Steam's Play button."
+    },
+    {
+      "steam_app_id": 617830,
+      "name": "SUPERHOT VR",
+      "platform": "android",
+      "depot": "617833",
+      "openxr_name": "Unity Application",
+      "tested": "25 December 2026: played in a headset, about 86 fps."
+    },
+    {
+      "steam_app_id": 1079800,
+      "name": "Pistol Whip",
+      "platform": "android",
+      "depot": "1079802",
+      "openxr_name": "Unity Application",
+      "trial": true,
+      "tested": "25 December 2026: played in a headset. Its sound fix is still to be heard in one."
+    }
+  ]
+}

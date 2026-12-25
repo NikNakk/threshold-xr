@@ -14,13 +14,18 @@ public struct SteamGame: Sendable, Hashable, Identifiable {
     public var setup: GameSetup?
     /// The NotProton settings Threshold XR recommends, for a game with VR of its own.
     public var recommended: RecommendedSettings?
+    /// How Threshold XR sets up its Linux or Android version, for a game it can run that way.
+    public var steamVersion: SteamVersionSetup?
+    /// False for a game in the player's library that Steam can only install once it is set up.
+    public var isInstalled = true
     /// Steam's library artwork, when cached.
     public var coverArt: URL?
 
     public var id: UInt32 { appID }
 
     public init(appID: UInt32, name: String, installFolder: URL, hasVRLaunch: Bool, vrMod: SteamVRMod? = nil,
-                setup: GameSetup? = nil, recommended: RecommendedSettings? = nil, coverArt: URL? = nil) {
+                setup: GameSetup? = nil, recommended: RecommendedSettings? = nil, steamVersion: SteamVersionSetup? = nil,
+                isInstalled: Bool = true, coverArt: URL? = nil) {
         self.appID = appID
         self.name = name
         self.installFolder = installFolder
@@ -28,6 +33,8 @@ public struct SteamGame: Sendable, Hashable, Identifiable {
         self.vrMod = vrMod
         self.setup = setup
         self.recommended = recommended
+        self.steamVersion = steamVersion
+        self.isInstalled = isInstalled
         self.coverArt = coverArt
     }
 }
@@ -62,19 +69,32 @@ public enum SteamLibrary {
     }
 
     static func scan(context: DiscoveryContext, recipes: [UInt32: GameRecipe] = GameRecipe.bundled,
-                     showsUnreleased: Bool = false) throws -> Scan {
+                     versions: [UInt32: SteamVersionGame] = SteamVersionGame.bundled, showsUnreleased: Bool = false) throws -> Scan {
         let steam = root(context: context)
         let installed = installedApps(steam: steam)
-        guard !installed.isEmpty else { return Scan() }
+        let offered = versions.compactMapValues { game -> SteamVersionSetup? in
+            guard installed[game.steamAppID] != nil || isInLibrary(game.steamAppID, steam: steam) else { return nil }
+            let setup = SteamVersionSetup(game: game, home: context.homeDirectory)
+            return setup.isOffered(showsUnreleased: showsUnreleased) ? setup : nil
+        }
+        func cover(_ appID: UInt32) -> URL? {
+            let cover = steam.appending(path: "appcache/librarycache/\(appID)/library_600x900.jpg")
+            return FileProbe.exists(cover) ? cover : nil
+        }
+        // Steam can't install these on a Mac until they are set up, so they are listed before that.
+        let waiting = offered.filter { installed[$0.key] == nil }.map { appID, setup in
+            SteamGame(appID: appID, name: setup.game.name, installFolder: steam.appending(path: "steamapps/common"), hasVRLaunch: false,
+                      steamVersion: setup, isInstalled: false, coverArt: cover(appID))
+        }
+        guard !installed.isEmpty else { return Scan(games: waiting.sorted { $0.name < $1.name }) }
         let appInfo = metadata(for: Set(installed.keys), in: steam.appending(path: "appcache"))
         let settings = SteamSettings.read(steam: steam)
-        let games = installed.compactMap { appID, app -> SteamGame? in
+        let games = waiting + installed.compactMap { appID, app -> SteamGame? in
             guard let info = appInfo[appID], isGame(info) else { return nil }
             let mod = isVR(info) ? nil : SteamVRMod.detect(appID: appID, installFolder: app.folder, steam: settings)
             let setup = recipes[appID].map { GameSetup(recipe: $0, installFolder: app.folder, home: context.homeDirectory) }
                 .flatMap { $0.isOffered(showsUnreleased: showsUnreleased) ? $0 : nil }
             guard isVR(info) || mod != nil || setup != nil else { return nil }
-            let cover = steam.appending(path: "appcache/librarycache/\(appID)/library_600x900.jpg")
             return SteamGame(
                 appID: appID,
                 name: info["common"]?["name"]?.string ?? app.name,
@@ -84,15 +104,21 @@ public enum SteamLibrary {
                 setup: setup,
                 recommended: RecommendedSettings.bundled[appID].map { RecommendedSettings(game: $0, home: context.homeDirectory) }
                     .flatMap { $0.isOffered(showsUnreleased: showsUnreleased) ? $0 : nil },
-                coverArt: FileProbe.exists(cover) ? cover : nil
+                steamVersion: offered[appID],
+                coverArt: cover(appID)
             )
         }
-        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        let scan = Scan(games: games, missingMetadataCount: installed.count - appInfo.count)
+        let sorted = games.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let scan = Scan(games: sorted, missingMetadataCount: installed.count - appInfo.count)
         if appInfo.isEmpty, let warning = scan.warning {
             throw MetadataUnavailable(errorDescription: warning)
         }
         return scan
+    }
+
+    /// Whether Steam's library on this Mac has shown the game.
+    private static func isInLibrary(_ appID: UInt32, steam: URL) -> Bool {
+        FileProbe.isDirectory(steam.appending(path: "appcache/librarycache/\(appID)"))
     }
 
     private struct MetadataUnavailable: LocalizedError {

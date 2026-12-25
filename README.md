@@ -47,12 +47,14 @@ The current component set was tested with CrossOver 27.0.0.41428 and NotProton 1
 
 ## Flat games with a VR mod
 
-For games we have tested, Threshold XR can add a VR mod to your Steam copy. In **Applications**, choose **Set Up VR…** beside the game. You then get **Play in VR** and **Play Flat**, with recommended settings filled in. The first mods aren't published yet; see [VR mods for flat games](docs/game-setup.md).
+For games we have tested, Threshold XR can add a VR mod to your Steam copy. In **Applications**, choose **Set Up VR…** beside the game. You then get **Play in VR** and **Play Flat**, with recommended settings filled in. The first mods aren't published yet; see [VR mods for flat games](docs/game-setup.md#vr-mods-for-flat-games).
+
+Threshold XR can also play the Linux or Android version of some VR games straight from Steam, starting with SUPERHOT VR. Choose **Set Up…** beside the game; see [Linux and Android versions from Steam](docs/game-setup.md#linux-and-android-versions-from-steam).
 
 ## More documentation
 
 - [Mac games](docs/native-games.md) and [headset audio](docs/headset-audio.md)
-- [VR mods for flat games, and recommended settings](docs/game-setup.md)
+- [Setting up games: VR mods, Linux and Android versions, and recommended settings](docs/game-setup.md)
 - [Components, stacks and going back to an earlier one](docs/components.md)
 - [VR game catalogue](docs/vr-catalogue.md)
 - [Developing Threshold XR](docs/development.md), [design](docs/design.md) and [release procedure](docs/distribution.md)

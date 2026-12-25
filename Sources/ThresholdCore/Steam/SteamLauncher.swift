@@ -85,6 +85,8 @@ public enum SteamLauncher {
     /// "Launch in VR"), otherwise `steam://rungameid/<appid>`. A game we recommend settings for may need
     /// another of its launch entries.
     public static func url(for game: SteamGame) -> URL {
+        // The other choices belong to the Windows version.
+        if game.steamVersion != nil { return URL(string: "steam://rungameid/\(game.appID)")! }
         if let choice = game.recommended?.game.steamChoice { return URL(string: "steam://launch/\(game.appID)/\(choice.type)")! }
         return URL(string: game.hasVRLaunch ? "steam://launch/\(game.appID)/VR" : "steam://rungameid/\(game.appID)")!
     }

@@ -108,6 +108,9 @@ enum DebugSnapshot {
             for setup in model.launchTargets.compactMap(\.gameSetup) {
                 await save(GameSetupView(setup: setup), GameSetupView.panelSize, "game-setup-\(setup.recipe.id)", wait: .seconds(3))
             }
+            for version in model.launchTargets.compactMap(\.steamVersion) {
+                await save(SteamVersionView(setup: version), SteamVersionView.panelSize, "steam-version-\(version.game.steamAppID)", wait: .seconds(3))
+            }
             for game in model.launchTargets.compactMap(\.nativeGame) {
                 await save(NativeGameSettingsView(game: game), NSSize(width: 520, height: 900), "native-settings-\(game.id)")
             }

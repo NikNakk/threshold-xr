@@ -265,6 +265,8 @@ private struct ApplicationRow: View {
     @State private var showNativeSettings = false
     @State private var showDetails = false
     @State private var showGameSetup = false
+    @State private var showSteamVersion = false
+    @State private var versionStatus: SteamVersionSetup.Status?
     @State private var gameStatus: GameSetup.Status?
     @State private var recommendedStatus: RecommendedSettings.Status?
     @State private var recommendedChoice = RecommendedSettings.Choice()
@@ -280,7 +282,7 @@ private struct ApplicationRow: View {
         let issues = model.launches.preflight(target, monado: model.monado)
             .filter { !(active != nil && $0.message.contains("already running")) }
             // A game with a VR mod recipe has its own buttons for this.
-            .filter { target.gameSetup == nil || target.unavailableReasons.isEmpty || !$0.message.contains(target.unavailableReasons[0]) }
+            .filter { (target.gameSetup == nil && target.steamVersion == nil) || target.unavailableReasons.isEmpty || !$0.message.contains(target.unavailableReasons[0].trimmingCharacters(in: ["."])) }
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
@@ -320,6 +322,13 @@ private struct ApplicationRow: View {
                                 .padding(.horizontal, 6).padding(.vertical, 1)
                                 .background(.quaternary, in: Capsule())
                                 .help("Not a VR game in Steam: runs in VR through the \(setup.recipe.mod.name) mod")
+                        }
+                        if let version = target.steamVersion {
+                            Text("\(version.game.platform.title) version")
+                                .font(.caption.weight(.medium))
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
+                                .help("Threshold XR runs the game's \(version.game.platform.title) version")
                         }
                         if let record = active ?? latest {
                             StatusPill(text: record.phase.title, tone: record.phase.tone)
@@ -366,6 +375,9 @@ private struct ApplicationRow: View {
                 }
                 .padding(.leading, 44)
             }
+            if let versionStatus, versionStatus.isSetUp, let problem = versionStatus.problem {
+                Text(problem).font(.caption).foregroundStyle(.secondary).padding(.leading, 44)
+            }
             if let recommendedStatus, target.recommendedSettings != nil {
                 if let attention = recommendedStatus.attention {
                     Label {
@@ -405,6 +417,15 @@ private struct ApplicationRow: View {
             guard let setup = target.gameSetup else { return }
             gameStatus = await Task.detached { try? setup.status() }.value
         }
+        .task(id: "\(target.hashValue) \(showSteamVersion) \(active == nil)") { await updateVersion() }
+        // Steam may have finished a download while the player was there.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            guard target.steamVersion != nil else { return }
+            Task {
+                await updateVersion()
+                if let versionStatus, versionStatus.problem != target.unavailableReasons.first { await model.discoverComponents() }
+            }
+        }
         // Also after a preset is saved, which takes over from the recommended settings.
         .task(id: "\(target.hashValue) \(showWindowsPreset) \(active == nil)") {
             guard target.recommendedSettings != nil, !showWindowsPreset else { return }
@@ -412,6 +433,9 @@ private struct ApplicationRow: View {
         }
         .sheet(isPresented: $showGameSetup) {
             if let setup = target.gameSetup { GameSetupView(setup: setup).environment(model) }
+        }
+        .sheet(isPresented: $showSteamVersion) {
+            if let version = target.steamVersion { SteamVersionView(setup: version).environment(model) }
         }
         .sheet(isPresented: $showNativeSettings) {
             if let game = target.nativeGame { NativeGameSettingsView(game: game).environment(model) }
@@ -423,6 +447,11 @@ private struct ApplicationRow: View {
                                     settings: NotProtonGameSettings(context: model.context))
             }
         }
+    }
+
+    private func updateVersion() async {
+        guard let version = target.steamVersion else { return }
+        versionStatus = await Task.detached { version.status() }.value
     }
 
     /// Applies a change to the recommended settings, then reads what the next start will use.
@@ -522,6 +551,10 @@ private struct ApplicationRow: View {
                     Button("VR Mod…") { showGameSetup = true }
                         .help("Update, repair or remove the mod")
                 }
+            } else if let version = target.steamVersion {
+                if versionStatus?.isSetUp == true {
+                    Button(version.game.platform == .android ? "Setup and Saves…" : "Setup…") { showSteamVersion = true }
+                }
             } else if target.source != .steam {
                 Button("Edit…", action: edit).disabled(active != nil)
                 if let remove {
@@ -578,6 +611,11 @@ private struct ApplicationRow: View {
                         .disabled(gameStatus == nil)
                         .help("Add a VR mod to this game")
                 }
+            } else if let version = target.steamVersion, versionStatus?.isSetUp != true {
+                Button("Set Up…") { showSteamVersion = true }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(versionStatus == nil)
+                    .help("Play the game's \(version.game.platform.title) version through Steam")
             } else {
                 Button {
                     model.launch(target)

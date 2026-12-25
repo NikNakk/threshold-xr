@@ -389,6 +389,10 @@ final class AppModel {
         refreshStackActivation()
         await refreshStatus(duringStackSwitch: true)
         await refreshLocalPackages()
+        let context = context
+        if let problem = await Task.detached(operation: { SteamVersionSetup.refreshTool(context: context) }).value {
+            record(.warning, "Could not update the Steam compatibility tool: \(problem)")
+        }
         await discoverComponents()
         return outcome
     }
@@ -565,6 +569,9 @@ final class AppModel {
                 GameSetup.settleAll(context: context) + RecommendedSettings.settleAll(context: context)
             }).value {
                 record(.warning, "Could not update the game settings for \(problem)")
+            }
+            if let problem = await Task.detached(operation: { SteamVersionSetup.refreshTool(context: context) }).value {
+                record(.warning, "Could not update the Steam compatibility tool: \(problem)")
             }
         }
         Task {

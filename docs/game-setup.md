@@ -1,4 +1,8 @@
-# VR mods for flat games
+# Setting up games
+
+This page covers VR mods for flat games, [Linux and Android versions from Steam](#linux-and-android-versions-from-steam) and [recommended settings](#games-with-vr-of-their-own) for games with VR of their own.
+
+## VR mods for flat games
 
 Threshold XR can add a VR mod to a flat Steam game and start it in VR or flat. Only mods we made or tested ourselves are offered. Each has a recipe in `Sources/ThresholdCore/Resources/GameRecipes`.
 
@@ -9,7 +13,7 @@ Threshold XR can add a VR mod to a flat Steam game and start it in VR or flat. O
 
 A mod that isn't published is only listed with developer options on, or once it is set up.
 
-## For players
+### For players
 
 In **Applications**, choose **Set Up VR…** beside the game, then **Install**. After that:
 
@@ -23,9 +27,9 @@ If a Windows game updates to a version we haven't tested, VR is unavailable and 
 
 For Windows games, VR needs a NotProton that knows which game is starting before it chooses a plugin's files. NotProton 1.3.3 doesn't, so for now this needs our build of it. Setup says so if yours can't do it.
 
-## How it works
+### How mods work
 
-### Windows games
+#### Windows games
 
 The mod's files sit beside the game and do nothing until `THRESHOLD_XR_MODE` is `vr`. NotProton reads two files each time a game starts, which is why Steam doesn't need restarting:
 
@@ -36,17 +40,17 @@ A play button turns on the entry it needs, starts the game through Steam, and pu
 
 NotProton lets a plugin's settings win over `NOTPROTON_ENV_…` launch options, so Threshold XR reads the launch options and leaves out anything set there.
 
-### Mac games
+#### Mac games
 
 The recipe's `mac_copy` section describes a copy called `NAME VR (Threshold XR)`, made beside the game. On an APFS drive it shares the game's storage, so it is quick and takes almost no extra space. Threshold XR checks the game's own files, applies the mod's patches with macOS's `bspatch`, adds the mod's files, gives the copy its own bundle ID, and checks every result before the copy is put in place. Players don't need Mono or developer tools.
 
 The copy runs directly, with Steam open, using the OpenXR runtime built for the game's processor type. `{data}` in a recipe's settings becomes the game's folder in Threshold XR's data, which holds its saves and logs. A later game update doesn't affect a copy that is already installed.
 
-### Both
+#### Both
 
 The record of what was installed is in `~/Library/Application Support/Threshold XR/Game Mods`. Files are checked against the recipe's SHA-256 before anything in the game's folder changes, and a failed install puts everything back.
 
-## Adding a game
+### Adding a game
 
 1. Make sure we may distribute the mod. A Windows mod must do nothing without `THRESHOLD_XR_MODE`; a Mac mod must keep its saves where its recipe says.
 2. Publish its files on a GitHub release. They must be separate files, not an archive.
@@ -58,6 +62,41 @@ The record of what was installed is in `~/Library/Application Support/Threshold 
 Before a release is public, turn on developer options and use **Use Local Files…** to install from a folder. The files must still match the recipe.
 
 To try a recipe on a copy of a home folder, set `THRESHOLD_GAME_SETUP_HOME` to the copy and `THRESHOLD_GAME_SETUP_FILES` to the mod's folder, then run `swift test --filter setsUpACopyOfARealGame`. For a Mac game, `THRESHOLD_GAME_SETUP_RUNTIME` (an OpenXR runtime manifest) also starts the VR copy for 40 seconds.
+
+## Linux and Android versions from Steam
+
+Some VR games have no Mac version, but have a Linux or Android version for Valve's Steam Frame that Threshold XR can run. Steam downloads it, keeps it up to date and starts it from its own Play button. The list is `Sources/ThresholdCore/Resources/SteamVersions/steam-versions.json`.
+
+| Game | Version | Tested |
+| --- | --- | --- |
+| SUPERHOT VR | Android | 25 December 2026: played in a headset, about 86 fps |
+| Pistol Whip (trial) | Android | 25 December 2026: played in a headset. Its sound fix is still to be heard in one |
+| Half-Life: Alyx (trial) | Linux | 24 December 2026: started from Steam's folder. Steam's Play button is still to be confirmed in a headset |
+
+A trial game is only listed with developer options on, or once it is set up. These games are VR only, so there is no flat choice.
+
+### Setting one up
+
+In **Applications**, choose **Set Up…** beside the game, then **Set Up**. The game is listed as soon as it is in your Steam library, because Steam can't install it before this. If Steam is open, it quits and opens again, so let downloads finish and quit any running game first. Then install the game in Steam, or let it replace the version you have.
+
+Alyx also needs some Linux libraries. Setup downloads them from Debian and checks each one.
+
+**Stop Using…** goes back to what Steam used for the game before. The game and its saves stay.
+
+### Saves
+
+Alyx uses Steam Cloud. Steam doesn't sync the Android versions' saves on a Mac, so Threshold XR backs them up before and after each game and keeps the last 10 different ones. Under **Setup and Saves…** you can go back to one, or keep the backups in iCloud Drive as well to carry on from another Mac.
+
+### How Steam starts them
+
+Steam needs two things, and reads both only when it starts:
+
+- A compatibility tool that says it runs Linux or Android games. Setup copies it from the selected stack to `compatibilitytools.d/threshold-xr`. It looks up the stack's runner at every start, so changing stacks doesn't need Steam to restart. Threshold XR updates the copy when it opens and when the stack changes.
+- The choice of that tool for the game, in `config/config.vdf`. Setup changes only that entry, while Steam is closed, and keeps the earlier file in `~/Library/Application Support/Threshold XR/Backups/Steam`.
+
+A tool folder with a `config.json` belongs to a developer: it names another runner, and Threshold XR uses it without changing it. The stack needs a runtime that includes `steam-tool`. With an older one, these games are only listed with developer options on.
+
+To try setup on a copy of a home folder, run `THRESHOLD_STEAM_VERSIONS_HOME=<copy> swift test --filter setsUpACopyOfAHome`.
 
 ## Games with VR of their own
 
@@ -90,6 +129,6 @@ An entry can't supply arguments, but two other things can:
 - `steam_choice` names one of the game's own start choices in Steam. EXD's **OpenXR (DirectX 11)** choice carries all the arguments it needs. Threshold XR asks Steam for it; a player who starts EXD from Steam picks it there.
 - `settings_file` adds lines to a script the game runs at startup. Talos needs `gfx_strAPI = "Vulkan"` in its `UserCfg.lua`. Our lines go first, so the player's own still win, and are taken out when the settings are turned off. Talos also remembers Vulkan in its saved settings, so it stays on Vulkan until changed in the game.
 
-### Adding a game
+### Adding settings for a game
 
 First play it in a headset with only launch options. Then list the same options in `vr-games.json`, and say in `tested` what you saw. To write the entries into a copy of a home folder, set `THRESHOLD_VR_GAMES_HOME` to it and run `swift test --filter writesEntriesIntoACopy`.

@@ -51,6 +51,8 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
     public var gameSetup: GameSetup?
     /// The settings Threshold XR recommends for a game with VR of its own (kind `.steamGame`).
     public var recommendedSettings: RecommendedSettings?
+    /// How Threshold XR sets up the game's Linux or Android version (kind `.steamGame`).
+    public var steamVersion: SteamVersionSetup?
     /// How a game with a recipe starts; VR unless the player asks for flat.
     public var playMode = GamePlayMode.vr
     /// The game this target starts (kind `.nativeGame`).
@@ -168,12 +170,18 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
             openXRApplicationName: game.name
         )
         steamAppID = game.appID
-        steamInstallFolder = game.installFolder
+        steamInstallFolder = game.isInstalled ? game.installFolder : nil
         steamVRMod = game.vrMod
         gameSetup = game.setup
         recommendedSettings = game.recommended
         if let setup = game.setup, (try? setup.status())?.isInstalled != true {
             unavailableReasons = ["set up its VR mod in Threshold XR first"]
+        }
+        steamVersion = game.steamVersion
+        if let version = game.steamVersion {
+            openXRApplicationName = version.game.openXRName
+            hostProcessName = version.game.platform.hostName
+            if let problem = version.status().problem { unavailableReasons = [problem] }
         }
         if let mac = game.setup?.recipe.macCopy {
             openXRApplicationName = mac.openXRName
@@ -275,7 +283,7 @@ public enum LaunchPreflight {
         }
 
         for reason in target.unavailableReasons {
-            issues.append(.init(.blocking, "\(target.title) cannot start: \(reason)."))
+            issues.append(.init(.blocking, "\(target.title) cannot start: \(reason.hasSuffix(".") ? String(reason.dropLast()) : reason)."))
         }
 
         // Flat play needs neither the runtime nor the headset.
