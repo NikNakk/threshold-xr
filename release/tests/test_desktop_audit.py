@@ -37,6 +37,14 @@ class DesktopAuditTests(unittest.TestCase):
             text=True, capture_output=True,
         )
 
+    def test_lists_every_file_the_app_bundles(self):
+        for target in ('ThresholdCore', 'ThresholdXRService'):
+            source = RELEASE.parent / 'Sources' / target / 'Resources'
+            tracked = subprocess.check_output(['git', 'ls-files', '-z', '.'], cwd=source, text=True).split('\0')
+            for name in filter(None, tracked):
+                listed = f'Contents/Resources/ThresholdXR_{target}.bundle/Contents/Resources/{name}'
+                self.assertIn(listed, self.files, 'add it to release/distribution-policy.json')
+
     def test_accepts_matching_archive(self):
         self.pack()
         result = self.audit()

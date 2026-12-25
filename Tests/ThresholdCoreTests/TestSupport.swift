@@ -151,3 +151,9 @@ gui/501/org.freedesktop.monado.service = {
 \tlast exit code = 0
 }
 """
+
+/// Empty defaults kept in the temporary folder. A plain suite name leaves a file in ~/Library/Preferences,
+/// even after its domain is removed.
+func temporaryDefaults() -> UserDefaults {
+    UserDefaults(suiteName: FileManager.default.temporaryDirectory.appending(path: "threshold-tests-\(UUID().uuidString)").path)!
+}

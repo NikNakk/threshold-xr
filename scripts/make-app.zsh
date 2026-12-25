@@ -103,6 +103,16 @@ fi
 [[ -n "$catalogue_commit" ]] || catalogue_commit='{}'
 print -r -- "$catalogue_commit" > "$app/Contents/Resources/vr-catalogue-version.json"
 cp "$repo/docs/third-party/PCVR-Mods-Installer-Hub-MIT.txt" "$app/Contents/Resources/"
+# Help > Licences opens this.
+{
+  print 'Threshold XR\n'
+  cat "$repo/LICENSE"
+  print '\n\n'
+  # Links only work in the repository.
+  sed -E 's/\[([^]]*)\]\([^)]*\)/\1/g' "$repo/THIRD-PARTY-NOTICES.md"
+  print '\n\nPCVR Mods Installer Hub, whose list the VR catalogue uses\n'
+  cat "$repo/docs/third-party/PCVR-Mods-Installer-Hub-MIT.txt"
+} > "$app/Contents/Resources/Licences.txt"
 
 # Every standard macOS icon size from 1024px artwork
 # (Resources/AppIcon.png and ThresholdHome/Resources/AppIcon.png).
@@ -179,7 +189,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 EOF
 plutil -lint -s "$app/Contents/Info.plist"
 
-codesign "${sign_options[@]}" --identifier "$bundle_id" "$app"
+codesign "${sign_options[@]}" --entitlements "$repo/Resources/ThresholdXR.entitlements" --identifier "$bundle_id" "$app"
 codesign --verify --deep --strict "$app"
 
 target="$destination/$name.app"

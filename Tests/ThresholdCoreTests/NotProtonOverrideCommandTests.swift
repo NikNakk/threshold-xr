@@ -85,9 +85,7 @@ struct NotProtonOverrideCommandTests {
     @Test func readsTheAppsSavedUEVRFolder() throws {
         let dir = try TemporaryDirectory()
         let uevr = try dir.mkdir("UEVR")
-        let suite = "threshold-tests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = temporaryDefaults()
         defaults.set(try JSONEncoder().encode(["uevr": uevr.path]), forKey: Command.uevrDefaultsKey)
         #expect(Command.savedUEVRFolder(defaults) == nil)
         _ = try dir.write("UEVR/UEVRBackend.dll", "")

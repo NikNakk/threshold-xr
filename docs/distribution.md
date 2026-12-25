@@ -11,7 +11,7 @@ build, the package tests, and ad hoc bundle signing on an arm64 macOS runner.
 | Source or asset | Distribution |
 | --- | --- |
 | Threshold XR desktop, threshold-wine-xr bridge, Monado, xrizer, DXMT, and KosmicKrisp (the public `NikNakk/mesa` fork) | Build from their appropriate release source. Stage the desktop bundle separately from component releases. Mesa's archives must keep its licence notices. |
-| threshold-runtime and threshold-foveation | Public source since 7 December 2026: [NikNakk/threshold-runtime](https://github.com/NikNakk/threshold-runtime) (MIT) and [NikNakk/threshold-foveation](https://github.com/NikNakk/threshold-foveation) (MIT, with its Metal implementation under LGPL-2.1-or-later). Neither has a component release yet, so stacks do not pin them: runtime hosts come from a local build, and public Monado builds leave out angular foveation profiles until CI builds against threshold-foveation. |
+| threshold-runtime and threshold-foveation | Public source: [NikNakk/threshold-runtime](https://github.com/NikNakk/threshold-runtime) (MIT) and [NikNakk/threshold-foveation](https://github.com/NikNakk/threshold-foveation) (MIT, with its Metal implementation under LGPL-2.1-or-later). Runtime releases are pinned by stacks. |
 | SwiftXR and Threshold Home | Public source: [NikNakk/SwiftXR](https://github.com/NikNakk/SwiftXR), and Threshold Home in this repository (`ThresholdHome/`). The desktop ZIP is built without Threshold Home for now. |
 | Steam client, Steamworks-derived payloads, CrossOver, local developer builds and game files | Acquired separately or imported locally. The distribution policy excludes proprietary assets from public archives. |
 
@@ -23,7 +23,7 @@ CrossOver from CodeWeavers and follow Apple’s Rosetta installation instruction
 ## Archive verification
 
 The desktop inventory in `release/distribution-policy.json` lists the files
-expected in the app. `release/audit-desktop.py` checks the bundle against that
+expected in the app; a test fails when a new bundled resource is missing from it. `release/audit-desktop.py` checks the bundle against that
 inventory and compares every archived file with the reviewed bundle. The
 release and CI scripts verify the extracted app’s signature. The release
 script also validates the extracted notarization ticket.
@@ -44,7 +44,9 @@ SIGN_IDENTITY='Developer ID Application: …' NOTARY_PROFILE=threshold-xr \
 ```
 
 The script builds the desktop app and signs it with the hardened runtime,
-submits it to the Apple notary service, staples and validates the ticket, then
+with one entitlement: Threshold XR loads `libmonado` from the component set in
+use, which has another signature, so `Resources/ThresholdXR.entitlements` turns
+off library validation. It submits the app to the Apple notary service, staples and validates the ticket, then
 writes `Threshold-XR.zip`. Test the downloaded ZIP on a separate Mac before
 publishing. CI uses ad hoc signing and keeps distribution credentials out of
 pull-request jobs.

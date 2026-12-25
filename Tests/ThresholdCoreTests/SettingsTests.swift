@@ -127,10 +127,7 @@ struct MonadoSettingsStoreTests {
 @Suite("App preferences")
 struct AppPreferencesTests {
     func makeDefaults() -> UserDefaults {
-        let name = "threshold-tests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
+        temporaryDefaults()
     }
 
     @Test func usesDefaultsUntilSet() throws {

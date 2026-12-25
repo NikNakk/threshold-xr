@@ -6,6 +6,10 @@ struct ThresholdXRApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
 
+    private static func repository(_ path: String) -> URL {
+        URL(string: "https://github.com/NikNakk/threshold-xr/\(path)")!
+    }
+
     var body: some Scene {
         Window("Threshold XR", id: "main") {
             ContentView()
@@ -46,6 +50,16 @@ struct ThresholdXRApp: App {
                     }
                 }
                 .keyboardShortcut("r", modifiers: .command)
+            }
+            CommandGroup(replacing: .help) {
+                Link("Getting Started", destination: Self.repository("blob/main/docs/getting-started.md"))
+                Link("Tested Games", destination: Self.repository("blob/main/docs/tested-games.md"))
+                Link("Report a Problem…", destination: Self.repository("issues"))
+                // Only the packaged app has it.
+                if let licences = Bundle.main.url(forResource: "Licences", withExtension: "txt") {
+                    Divider()
+                    Button("Licences") { NSWorkspace.shared.open(licences) }
+                }
             }
         }
     }
