@@ -446,6 +446,38 @@ struct StackActivationTests {
         #expect(try LaunchAgentDefinition.load(from: fixture.serviceAgent).environment["VK_DRIVER_FILES"] == manifest.path)
     }
 
+    @Test func olderMacOSUsesTheMoltenVKBesideMonadoUntilItIsUpdated() async throws {
+        let fixture = try Fixture()
+        let older = StackActivation(context: fixture.home.context(runsKosmicKrisp: false), runner: fixture.runner)
+        let original = try Data(contentsOf: fixture.serviceAgent)
+        // Published before MoltenVK was included.
+        let error = await #expect(throws: ReleaseError.self) { try await older.activate(release: fixture.release, composition: nil) }
+        #expect(error?.localizedDescription.contains("need macOS 26 or later") == true)
+        #expect(try Data(contentsOf: fixture.serviceAgent) == original)
+
+        let prefix = "Library/Application Support/Threshold XR/Components/monado/test/macos-arm64"
+        let manifest = try fixture.home.write("\(prefix)/share/vulkan/icd.d/MoltenVK_icd.json",
+                                              #"{"ICD":{"library_path":"../../../lib/libMoltenVK.dylib"}}"#)
+        _ = try fixture.home.write("\(prefix)/lib/libMoltenVK.dylib", "fixture")
+        try LaunchStackTests.recordInventories(fixture.release.stack, root: ReleaseInstaller.defaultRoot(home: fixture.home.url))
+        func driver() throws -> String? { try LaunchAgentDefinition.load(from: fixture.serviceAgent).environment["VK_DRIVER_FILES"] }
+        _ = try await older.activate(release: fixture.release, composition: nil)
+        #expect(try driver().map { FileProbe.resolved(URL(fileURLWithPath: $0)).path } == FileProbe.resolved(manifest).path)
+        let environment = try LaunchAgentDefinition.load(from: fixture.serviceAgent).environment
+        #expect(MacGraphics.isOutdated(serviceEnvironment: environment, runtimeManifest: fixture.runtime.path, runsKosmicKrisp: true))
+        #expect(!MacGraphics.isOutdated(serviceEnvironment: environment, runtimeManifest: fixture.runtime.path, runsKosmicKrisp: false))
+
+        // The same components after macOS is updated.
+        _ = try await fixture.activation.activate(release: fixture.release, composition: nil)
+        let selected = try JSONDecoder().decode(LaunchStack.self, from: Data(contentsOf: fixture.selection))
+        #expect(try driver() == selected.native.components["kk_icd"])
+    }
+
+    @Test func macOSVersionsAreToldApart() {
+        // An app built with an earlier SDK is told macOS 26 is 16.
+        #expect([14, 15, 16, 26, 27].map { MacGraphics.runsKosmicKrisp(major: $0) } == [false, false, true, true, true])
+    }
+
     @Test func publishedStackKeepsTheRuntimeHostsAlreadySelected() async throws {
         let fixture = try Fixture()
         let host = fixture.home.url.appending(path: "runtime/bin/alyx_host")

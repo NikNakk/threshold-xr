@@ -109,7 +109,7 @@ public struct NotProtonGameSettings: Sendable {
             pluginVariants: scripts.contains { $0.contains("np_feat_pick_variants()") },
             windowsOpenVR: plugin("_OPENVR") && bridgeData.range(of: Data(openVR.utf8)) != nil,
             companions: scripts.contains { $0.contains(companions) } && bridgeData.range(of: Data(companions.utf8)) != nil,
-            openXR: plugin(), vulkan: plugin("_VULKAN"), zink: plugin("_OPENGL"), foveation: plugin("_FOVEATION")
+            openXR: plugin(), vulkan: context.runsKosmicKrisp && plugin("_VULKAN"), zink: context.runsKosmicKrisp && plugin("_OPENGL"), foveation: plugin("_FOVEATION")
         )
     }
 

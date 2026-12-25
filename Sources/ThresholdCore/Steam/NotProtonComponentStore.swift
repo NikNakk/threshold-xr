@@ -201,11 +201,13 @@ public struct NotProtonComponentStore: Sendable {
     }
 
     /// Picks the best component versions from a stack's registered releases for unmodified CrossOver runners.
-    /// Automatically enables Vulkan (KosmicKrisp) and OpenGL (Zink) when the bridge carries the Vulkan interop layer.
+    /// Automatically enables Vulkan (KosmicKrisp) and OpenGL (Zink) when the bridge carries the Vulkan interop layer
+    /// and `includeVulkan` says this Mac can run KosmicKrisp.
     public static func autoSelection(
         registered: [Role: Version],
         includeFEX: Bool,
-        includeUEVR: Bool
+        includeUEVR: Bool,
+        includeVulkan: Bool = true
     ) -> [Role: String]? {
         guard Role.allCases.filter(\.required).allSatisfy({ registered[$0] != nil }) else { return nil }
         var selection: [Role: String] = [:]
@@ -217,7 +219,7 @@ public struct NotProtonComponentStore: Sendable {
         if fexReady {
             selection[.monadoArm64] = registered[.monadoArm64]?.id
         }
-        if registered[.bridge]?.vulkanLayer == true, let kk = registered[.kosmickrisp] {
+        if includeVulkan, registered[.bridge]?.vulkanLayer == true, let kk = registered[.kosmickrisp] {
             selection[.kosmickrisp] = kk.id
             if fexReady, let kkArm64 = registered[.kosmickrispArm64] {
                 selection[.kosmickrispArm64] = kkArm64.id
@@ -246,7 +248,7 @@ public struct NotProtonComponentStore: Sendable {
         let registered = try await register(pinned, runnerBuild: picked.base.build)
         let validUEVR = uevr.flatMap { FileProbe.exists($0.appending(path: "UEVRBackend.dll")) ? $0 : nil }
         guard let selection = Self.autoSelection(registered: registered, includeFEX: !picked.fex.isEmpty,
-                                                 includeUEVR: validUEVR != nil),
+                                                 includeUEVR: validUEVR != nil, includeVulkan: context.runsKosmicKrisp),
               let monadoTag = registered[.monado]?.buildTag else {
             throw ReleaseError.invalid("This stack does not contain all required Windows XR components.")
         }

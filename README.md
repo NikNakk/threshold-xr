@@ -17,7 +17,7 @@ Games keep running if you quit Threshold XR. It works with no headset connected 
 
 ## What you need
 
-- A Mac with Apple Silicon and macOS 14 or later.
+- A Mac with Apple Silicon and macOS 26 or later. macOS 14 and 15 should run [fewer games](docs/tested-games.md#macos-14-and-15), but we haven't tried them yet.
 - A PS VR2 with its PC adapter, connected to the Mac by USB and as a display.
 - Xcode 16 or later, to build the app.
 - For Windows VR games: [Steam](https://store.steampowered.com/about/), [CrossOver](https://www.codeweavers.com/crossover) (paid, with a free trial), [NotProton](https://github.com/NotProtonNot/NotProton), [Rosetta](https://support.apple.com/en-us/102527) and Apple's command line tools, which come with Xcode. Set Up checks for each of these. Mac and Quest apps need none of these.

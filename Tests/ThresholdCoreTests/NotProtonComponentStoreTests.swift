@@ -104,6 +104,9 @@ struct NotProtonComponentStoreTests {
             .xrizer: "x-1", .kosmickrisp: "kk-x64", .kosmickrispArm64: "kk-arm64", .zink: "z-1",
         ])
 
+        let olderMac = NotProtonComponentStore.autoSelection(registered: registered, includeFEX: true, includeUEVR: false, includeVulkan: false)
+        #expect(olderMac == [.monado: "m-x64", .monadoArm64: "m-arm64", .bridge: "b-1", .dxmt: "d-1", .xrizer: "x-1"])
+
         var legacy = registered
         legacy[.bridge] = try version(.bridge, id: "b-old", fex: false, vulkanLayer: false)
         let dxmtOnly = NotProtonComponentStore.autoSelection(registered: legacy, includeFEX: true, includeUEVR: true)

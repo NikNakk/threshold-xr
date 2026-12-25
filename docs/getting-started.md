@@ -4,7 +4,7 @@ This guide takes you from a new installation to your first VR game. You don't ne
 
 ## 1. Check what you need
 
-- A Mac with Apple Silicon and macOS 14 or later.
+- A Mac with Apple Silicon and macOS 26 or later. macOS 14 and 15 should run [fewer games](tested-games.md#macos-14-and-15), but we haven't tried them yet.
 - A PlayStation VR2 and its PC adapter. It is the only headset Threshold XR is tested with.
 - A game from the [tested games](tested-games.md). Others may work, but these are the ones we've tried.
 

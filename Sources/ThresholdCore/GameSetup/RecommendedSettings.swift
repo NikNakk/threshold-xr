@@ -27,6 +27,8 @@ public struct RecommendedSettings: Sendable, Hashable {
         public var tested: String
 
         public var isTrial: Bool { trial ?? false }
+        /// Vulkan and OpenGL games reach the headset through KosmicKrisp.
+        var needsKosmicKrisp: Bool { options.contains("VULKAN") || options.contains("OPENGL") }
 
         enum CodingKeys: String, CodingKey {
             case name, options, variants, env, trial, tested
@@ -142,11 +144,16 @@ public struct RecommendedSettings: Sendable, Hashable {
 
     public let game: Game
     let home: URL
+    let runsKosmicKrisp: Bool
 
-    public init(game: Game, home: URL) {
+    public init(game: Game, home: URL, runsKosmicKrisp: Bool = MacGraphics.runsKosmicKrisp) {
         self.game = game
         self.home = home
+        self.runsKosmicKrisp = runsKosmicKrisp
     }
+
+    /// The game can't start on this version of macOS, unless the player uses settings of their own.
+    public var needsNewerMacOS: Bool { status() == .unavailable(MacGraphics.requirement) }
 
     /// Whether to list the settings: they are confirmed, turned on here, or wanted for development.
     func isOffered(showsUnreleased: Bool) -> Bool { !game.isTrial || showsUnreleased || (try? choice().isOn) == true }
@@ -227,6 +234,7 @@ public struct RecommendedSettings: Sendable, Hashable {
             let context = DiscoveryContext(homeDirectory: home, userID: getuid(), environment: [:])
             if try NotProtonGameSettings(context: context).read(appID: game.steamAppID) != nil { return (.ownPreset, []) }
         } catch { return (.ownPreset, []) }
+        if game.needsKosmicKrisp, !runsKosmicKrisp { return (.unavailable(MacGraphics.requirement), []) }
         let plugin = rows.pluginSections
         guard plugin.contains(where: { $0.key == NotProtonGameRows.pluginKey }) else {
             return (.unavailable("Install Windows support in Set Up Threshold XR to play this."), [])
@@ -310,7 +318,7 @@ public struct RecommendedSettings: Sendable, Hashable {
     /// Returns what went wrong, by game.
     public static func settleAll(context: DiscoveryContext, games: [UInt32: Game] = bundled) -> [String] {
         games.values.sorted { $0.steamAppID < $1.steamAppID }.compactMap { game in
-            do { try RecommendedSettings(game: game, home: context.homeDirectory).settle(); return nil }
+            do { try RecommendedSettings(game: game, home: context.homeDirectory, runsKosmicKrisp: context.runsKosmicKrisp).settle(); return nil }
             catch { return "\(game.name): \(error.localizedDescription)" }
         }
     }

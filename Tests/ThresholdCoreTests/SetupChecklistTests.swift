@@ -32,6 +32,13 @@ struct SetupChecklistTests {
         #expect(list[.headset]?.required == false, "setup never depends on the headset")
     }
 
+    @Test func componentsChosenForAnOlderMacOSAreInstalledAgain() {
+        var values = inputs(active: "stack-stable-20261206")
+        #expect(SetupChecklist(values)[.stack]?.state.isDone == true)
+        values.chosenForOlderMacOS = true
+        #expect(SetupChecklist(values).needsAttention)
+    }
+
     @Test func eyeHeightAndControllersAreOfferedButNeverRequired() {
         var values = inputs()
         #expect(SetupChecklist(values)[.eyeHeight] == nil, "the settings could not be read")

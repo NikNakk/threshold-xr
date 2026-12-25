@@ -90,6 +90,15 @@ struct SteamVersionSetupTests {
                 "a game has one kind of setup")
     }
 
+    @Test func linuxAndAndroidVersionsNeedANewerMacOS() async throws {
+        let fixture = try Fixture()
+        let older = SteamVersionSetup(game: fixture.game, home: fixture.home.url, runsKosmicKrisp: false)
+        #expect(older.status().problem == "It needs macOS 26 or later.")
+        let steam = FakeSteam(), before = fixture.steamConfig
+        await #expect(throws: ReleaseError.self) { try await older.setUp(client: steam) }
+        #expect(steam.events.isEmpty && fixture.steamConfig == before)
+    }
+
     @Test func setsUpWhileSteamIsClosedAndChangesOneEntry() async throws {
         let fixture = try Fixture()
         let steam = FakeSteam()

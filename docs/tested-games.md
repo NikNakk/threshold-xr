@@ -27,4 +27,17 @@ These need **Show developer options** turned on in Settings.
 | Viewfinder | Windows, with our VR mod | Playable. The mod isn't published yet |
 | Return of the Obra Dinn | Mac, with a VR mod | The mod can't be published until its original author agrees |
 
+## macOS 14 and 15
+
+We've only run Threshold XR on macOS 27 so far. On macOS 14 and 15 it uses a different graphics driver, MoltenVK, which can't run every game:
+
+| Kind of game | macOS 14 and 15 | macOS 26 or later |
+| --- | --- | --- |
+| Mac games | Should work | Yes |
+| Windows games that use DirectX 11, such as Viewfinder and EXD | Should work | Yes |
+| Windows games that use Vulkan or OpenGL, such as Google Earth VR, Half-Life 2: VR Mod and The Talos Principle VR | No | Yes |
+| Linux and Android versions, such as Half-Life: Alyx and SUPERHOT VR | No | Yes |
+
+The app says so for the games it sets up itself. Other Steam games can still show **Launch** even if they won't work. If you update macOS after setting up, open **Set Up** and install the VR components again.
+
 [Setting up games](game-setup.md) explains how each kind is set up.

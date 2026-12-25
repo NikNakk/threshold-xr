@@ -42,6 +42,20 @@ How the app is put together, built and tested. To use it, start with the [README
 
 Threshold XR keeps its data in `~/Library/Application Support/Threshold XR`: installed components and stacks, local packages, managed NotProton compositions, Quest imports, user profiles and backups. Older tools also used `ThresholdXR` (no space). At startup Threshold XR moves anything left there into the one folder and leaves `ThresholdXR` as a symlink to it, so paths recorded under the old name (Quest receipts, NotProton plugin descriptors, launch stacks) keep working.
 
+## Graphics drivers and older macOS
+
+The VR service draws with KosmicKrisp, which needs Metal 4 and so macOS 26. On macOS 14 and 15 the app gives it MoltenVK instead: Khronos's own build, unmodified, packaged with Monado as `share/vulkan/icd.d/MoltenVK_icd.json`. Nothing that relies on our KosmicKrisp changes is offered there: Windows games on Vulkan or OpenGL, and the Linux and Android hosts. `MacGraphics` holds the rule.
+
+To see the app as it is on an older Mac, set a version. This changes only what the app chooses, so it does not replace testing on that macOS:
+
+```bash
+THRESHOLD_XR_MACOS_VERSION=15 swift run threshold-xr --snapshot /tmp/older-mac
+```
+
+Without `--snapshot` the app also turns off the settings of games that need macOS 26, until it is next opened normally.
+
+To try a headset session on MoltenVK, set the service's `VK_DRIVER_FILES` to a MoltenVK manifest from outside the managed components, such as Homebrew's. The app keeps a driver chosen that way.
+
 ## Build and run
 
 You need Apple Silicon, macOS 14 or later, and Xcode 16 or later (Swift 6). There are no third-party dependencies.

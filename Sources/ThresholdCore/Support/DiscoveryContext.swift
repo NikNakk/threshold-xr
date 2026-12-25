@@ -21,6 +21,8 @@ public struct DiscoveryContext: Sendable {
     /// are looked up: `/`, or a temporary folder in tests so the machine's own
     /// installs are not found.
     public var systemRoot: URL
+    /// Whether this version of macOS can run KosmicKrisp (`MacGraphics`).
+    public var runsKosmicKrisp: Bool
 
     public init(
         homeDirectory: URL,
@@ -29,8 +31,10 @@ public struct DiscoveryContext: Sendable {
         workspaceRoot: URL? = nil,
         windowsRigRoot: URL? = nil,
         pathOverrides: [String: String] = [:],
-        systemRoot: URL = URL(fileURLWithPath: "/")
+        systemRoot: URL = URL(fileURLWithPath: "/"),
+        runsKosmicKrisp: Bool = MacGraphics.runsKosmicKrisp
     ) {
+        self.runsKosmicKrisp = runsKosmicKrisp
         self.systemRoot = systemRoot
         self.homeDirectory = homeDirectory
         self.userID = userID

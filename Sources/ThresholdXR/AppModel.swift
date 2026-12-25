@@ -128,7 +128,7 @@ final class AppModel {
 
     var setupChecklist: SetupChecklist {
         let active = stackActivationStatus?.active
-        return SetupChecklist(.init(
+        var inputs = SetupChecklist.Inputs(
             installState: monado?.installState, serviceState: monado?.serviceState,
             selectsInstalledRuntime: monado?.isSessionRuntime ?? false,
             headsetConnected: monado.map { $0.headsetState != .notDetected } ?? false,
@@ -140,7 +140,9 @@ final class AppModel {
             crossOverRunnerBuilds: crossOverRunnerBuilds, notProtonVersion: notProtonVersion,
             followsExperimental: followExperimentalStacks,
             headset: headsetModel, eyeHeight: monadoSettings.isEmpty ? nil : savedSetting("monado.floorEyeHeight")?.decimal,
-            controllersTracked: monado?.installation.isInstalled == true ? controllerCalibration.tracksPosition : nil))
+            controllersTracked: monado?.installation.isInstalled == true ? controllerCalibration.tracksPosition : nil)
+        inputs.chosenForOlderMacOS = monado?.installation.usesMoltenVKNeedlessly ?? false
+        return SetupChecklist(inputs)
     }
 
     /// A newer stack on the channel the user follows than the one in use.

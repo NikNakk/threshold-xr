@@ -66,10 +66,12 @@ public struct SteamVersionGame: Sendable, Hashable, Decodable {
 public struct SteamVersionSetup: Sendable, Hashable {
     public let game: SteamVersionGame
     let home: URL
+    let runsKosmicKrisp: Bool
 
-    public init(game: SteamVersionGame, home: URL) {
+    public init(game: SteamVersionGame, home: URL, runsKosmicKrisp: Bool = MacGraphics.runsKosmicKrisp) {
         self.game = game
         self.home = home
+        self.runsKosmicKrisp = runsKosmicKrisp
     }
 
     public enum Download: Sendable, Equatable {
@@ -81,6 +83,8 @@ public struct SteamVersionSetup: Sendable, Hashable {
     }
 
     public struct Status: Sendable, Equatable {
+        /// This version of macOS can run it.
+        public var isMacSupported = true
         /// The selected stack can run games from Steam.
         public var isRuntimeReady: Bool
         public var isToolInstalled: Bool
@@ -96,6 +100,7 @@ public struct SteamVersionSetup: Sendable, Hashable {
 
         /// Why the game can't start yet, in the player's terms.
         public var problem: String? {
+            if !isMacSupported { return MacGraphics.requirement }
             if !isRuntimeReady { return "Install the latest VR files in Set Up Threshold XR first." }
             if !isSetUp { return "Set it up first." }
             switch download {
@@ -146,7 +151,7 @@ public struct SteamVersionSetup: Sendable, Hashable {
 
     public func status() -> Status {
         let tool = installedTool
-        return Status(isRuntimeReady: runtime != nil, isToolInstalled: tool != nil,
+        return Status(isMacSupported: runsKosmicKrisp, isRuntimeReady: runtime != nil, isToolInstalled: tool != nil,
                       isChosen: SteamSettings.read(steam: steam).compatTools[game.steamAppID] == game.platform.toolName,
                       hasLibraries: hasLibraries, download: download(), developmentRunner: developmentRunner(tool))
     }
@@ -188,6 +193,7 @@ public struct SteamVersionSetup: Sendable, Hashable {
     /// Installs what the game needs and chooses it in Steam. Steam is closed for a moment if it has to change.
     public func setUp(client: any SteamClientControlling = SteamClient(),
                       progress: @escaping @Sendable (String) -> Void = { _ in }) async throws {
+        guard runsKosmicKrisp else { throw ReleaseError.invalid(MacGraphics.requirement) }
         guard let runtime else { throw ReleaseError.invalid("Install the latest VR files in Set Up Threshold XR first.") }
         if !hasLibraries, let name = game.supportLibraries {
             progress("Downloading the support libraries…")

@@ -36,6 +36,12 @@ public struct MonadoInstallation: Sendable, Equatable {
 
     public var isInstalled: Bool { serviceExecutable.map(FileProbe.isExecutableFile) ?? false }
 
+    /// Set up on an older macOS, before this Mac could use KosmicKrisp.
+    public var usesMoltenVKNeedlessly: Bool {
+        guard let agent, let runtimeManifest else { return false }
+        return MacGraphics.isOutdated(serviceEnvironment: agent.environment, runtimeManifest: runtimeManifest.url.path)
+    }
+
     public var serviceLogURLs: [URL] {
         [agent?.standardErrorPath, agent?.standardOutPath].compactMap { $0 }.map { URL(fileURLWithPath: $0) }
     }

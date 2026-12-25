@@ -84,7 +84,12 @@ public struct ApplicationCatalog: Sendable, Equatable {
         case let .success(profiles):
             let configuration = configuration ?? FrameworkConfiguration(context: context)
             let taken = Set(catalog.targets.map(\.id))
-            catalog.targets += profiles.map(configuration.target).filter { !taken.contains($0.id) }
+            catalog.targets += profiles.map { profile in
+                var target = configuration.target(profile)
+                // The Linux and Android hosts draw with KosmicKrisp.
+                if !context.runsKosmicKrisp { target.unavailableReasons.insert(MacGraphics.requirement, at: 0) }
+                return target
+            }.filter { !taken.contains($0.id) }
         case let .failure(error):
             catalog.problems.append(Problem(source: .framework, message: error.localizedDescription))
         }

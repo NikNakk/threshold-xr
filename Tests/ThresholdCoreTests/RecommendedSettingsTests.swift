@@ -98,6 +98,21 @@ struct RecommendedSettingsTests {
         #expect(fixture.rows.first?.values("stage") == ["/two"])
     }
 
+    @Test func vulkanAndOpenGLGamesNeedANewerMacOS() throws {
+        let fixture = try Fixture()
+        try fixture.chooseTool("tool-b")
+        _ = try fixture.settings().settle()
+        let older = RecommendedSettings(game: Fixture.earth, home: fixture.home.url, runsKosmicKrisp: false)
+        #expect(older.needsNewerMacOS && !fixture.settings().needsNewerMacOS)
+        #expect(try older.settle() == .unavailable("It needs macOS 26 or later."))
+        #expect(fixture.rows.isEmpty, "Steam's Play button does not try either")
+        // The player's own settings may use DirectX.
+        try older.choose(isOn: false)
+        #expect(!older.needsNewerMacOS)
+        let needing = RecommendedSettings.bundled.values.filter(\.needsKosmicKrisp).map(\.steamAppID).sorted()
+        #expect(needing == [348_250, 552_440, 658_920])
+    }
+
     @Test func playersChoicesWin() throws {
         let fixture = try Fixture()
         try fixture.chooseTool("tool-b")

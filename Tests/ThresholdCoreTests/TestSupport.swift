@@ -48,13 +48,14 @@ final class TemporaryDirectory: @unchecked Sendable {
         return dir
     }
 
-    func context(overrides: [String: String] = [:], environment: [String: String] = [:]) -> DiscoveryContext {
+    func context(overrides: [String: String] = [:], environment: [String: String] = [:], runsKosmicKrisp: Bool = true) -> DiscoveryContext {
         DiscoveryContext(
             homeDirectory: url,
             userID: 501,
             environment: environment,
             pathOverrides: overrides,
-            systemRoot: url.appending(path: "system-root")
+            systemRoot: url.appending(path: "system-root"),
+            runsKosmicKrisp: runsKosmicKrisp
         )
     }
 }

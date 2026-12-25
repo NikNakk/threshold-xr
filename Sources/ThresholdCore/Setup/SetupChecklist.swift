@@ -58,6 +58,8 @@ public struct SetupChecklist: Sendable, Equatable {
         public var eyeHeight: Double? = nil
         /// Whether games can tell where the controllers are, or nil when nothing is installed.
         public var controllersTracked: Bool? = nil
+        /// macOS was updated after setup, and the components chosen then leave out what it can now run.
+        public var chosenForOlderMacOS = false
 
         public init(installState: MonadoStatus.InstallState?, serviceState: MonadoStatus.ServiceState?,
                     selectsInstalledRuntime: Bool, headsetConnected: Bool, activeStackID: String?,
@@ -185,7 +187,9 @@ public struct SetupChecklist: Sendable, Equatable {
             stack = .checking
         } else if installed {
             let using = inputs.activeStackID.map { "Using \(Self.friendlyStackName($0))." } ?? "Using the Monado installation already on this Mac."
-            if let latest = inputs.recommended, let active = inputs.activeStackID, Self.offer(latest.id, active: active) == .update {
+            if inputs.chosenForOlderMacOS, inputs.recommended != nil {
+                stack = .needsAction("macOS has been updated since these were set up. Install them again to play more games.")
+            } else if let latest = inputs.recommended, let active = inputs.activeStackID, Self.offer(latest.id, active: active) == .update {
                 stack = .done(using + " A newer set is available: \(Self.friendlyStackName(latest.id)).")
             } else {
                 stack = .done(using)

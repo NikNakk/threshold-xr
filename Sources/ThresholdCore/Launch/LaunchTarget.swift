@@ -177,6 +177,7 @@ public struct LaunchTarget: Sendable, Hashable, Identifiable {
         if let setup = game.setup, (try? setup.status())?.isInstalled != true {
             unavailableReasons = ["set up its VR mod in Threshold XR first"]
         }
+        if game.recommended?.needsNewerMacOS == true { unavailableReasons = [MacGraphics.requirement] }
         steamVersion = game.steamVersion
         if let version = game.steamVersion {
             openXRApplicationName = version.game.openXRName
@@ -282,7 +283,8 @@ public enum LaunchPreflight {
             }
         }
 
-        for reason in target.unavailableReasons {
+        for var reason in target.unavailableReasons {
+            if reason == MacGraphics.requirement { reason = "it" + reason.dropFirst(2) }
             issues.append(.init(.blocking, "\(target.title) cannot start: \(reason.hasSuffix(".") ? String(reason.dropLast()) : reason)."))
         }
 

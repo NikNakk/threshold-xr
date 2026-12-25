@@ -481,15 +481,21 @@ public struct StackActivation: Sendable {
 
     private func monadoDriverEnvironment(_ environment: [String: String], for stack: LaunchStack,
                                          previousSelection: Data?) throws -> [String: String] {
-        guard let stackICD = stack.native.components["kk_icd"] else { return environment }
-        let previous = previousSelection.flatMap { try? JSONDecoder().decode(LaunchStack.self, from: $0) }
-        let previousPath = previous?.native.components["kk_icd"].map {
-            FileProbe.resolved(URL(fileURLWithPath: $0)).path
+        // The VR service's driver: KosmicKrisp, or the MoltenVK beside Monado where macOS is too old for it.
+        func driver(_ stack: LaunchStack) -> String? {
+            context.runsKosmicKrisp ? stack.native.components["kk_icd"] : MacGraphics.moltenVK(besideRuntime: stack.native.runtimeJSON).path
         }
-        let managedRoots = [
-            packageRoot.appending(path: "packages/kosmickrisp"),
-            ReleaseInstaller.defaultRoot(home: context.homeDirectory).appending(path: "kosmickrisp"),
-        ].map { FileProbe.resolved($0).path + "/" }
+        guard let stackICD = driver(stack) else { return environment }
+        let previous = previousSelection.flatMap { try? JSONDecoder().decode(LaunchStack.self, from: $0) }
+        // Both, because macOS may have been updated since.
+        let previousPaths = previous.map { stack in
+            [stack.native.components["kk_icd"], MacGraphics.moltenVK(besideRuntime: stack.native.runtimeJSON).path]
+                .compactMap { $0.map { FileProbe.resolved(URL(fileURLWithPath: $0)).path } }
+        } ?? []
+        let managedRoots = ["kosmickrisp", "monado"].flatMap { component in
+            [packageRoot.appending(path: "packages/\(component)"),
+             ReleaseInstaller.defaultRoot(home: context.homeDirectory).appending(path: component)]
+        }.map { FileProbe.resolved($0).path + "/" }
         let configured = environment["VK_DRIVER_FILES"] ?? environment["VK_ICD_FILENAMES"]
         let paths = configured?.split(separator: ":", omittingEmptySubsequences: false).map(String.init) ?? []
         // Keep explicit, usable drivers outside the managed store, such as Homebrew MoltenVK.
@@ -497,13 +503,16 @@ public struct StackActivation: Sendable {
         let followsExplicitOverride = !paths.isEmpty && paths.allSatisfy { path in
             guard Self.usableVulkanICD(path) else { return false }
             let resolved = FileProbe.resolved(URL(fileURLWithPath: path)).path
-            return resolved != previousPath && !managedRoots.contains { resolved.hasPrefix($0) }
+            return !previousPaths.contains(resolved) && !managedRoots.contains { resolved.hasPrefix($0) }
         }
         var updated = environment
         if followsExplicitOverride {
             updated["VK_DRIVER_FILES"] = configured
         } else {
             guard Self.usableVulkanICD(stackICD) else {
+                guard context.runsKosmicKrisp else {
+                    throw ReleaseError.invalid("These VR components need macOS 26 or later. Update macOS, or choose a newer set if there is one.")
+                }
                 throw ReleaseError.invalid("The stack’s Vulkan driver manifest or library is unavailable: \(stackICD).")
             }
             updated["VK_DRIVER_FILES"] = stackICD

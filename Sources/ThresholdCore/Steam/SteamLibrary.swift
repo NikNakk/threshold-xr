@@ -74,7 +74,7 @@ public enum SteamLibrary {
         let installed = installedApps(steam: steam)
         let offered = versions.compactMapValues { game -> SteamVersionSetup? in
             guard installed[game.steamAppID] != nil || isInLibrary(game.steamAppID, steam: steam) else { return nil }
-            let setup = SteamVersionSetup(game: game, home: context.homeDirectory)
+            let setup = SteamVersionSetup(game: game, home: context.homeDirectory, runsKosmicKrisp: context.runsKosmicKrisp)
             return setup.isOffered(showsUnreleased: showsUnreleased) ? setup : nil
         }
         func cover(_ appID: UInt32) -> URL? {
@@ -102,7 +102,7 @@ public enum SteamLibrary {
                 hasVRLaunch: launchEntries(info).contains { $0["type"]?.string?.lowercased() == "vr" },
                 vrMod: mod,
                 setup: setup,
-                recommended: RecommendedSettings.bundled[appID].map { RecommendedSettings(game: $0, home: context.homeDirectory) }
+                recommended: RecommendedSettings.bundled[appID].map { RecommendedSettings(game: $0, home: context.homeDirectory, runsKosmicKrisp: context.runsKosmicKrisp) }
                     .flatMap { $0.isOffered(showsUnreleased: showsUnreleased) ? $0 : nil },
                 steamVersion: offered[appID],
                 coverArt: cover(appID)

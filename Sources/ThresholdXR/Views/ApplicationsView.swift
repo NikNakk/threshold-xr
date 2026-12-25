@@ -279,10 +279,11 @@ private struct ApplicationRow: View {
     var body: some View {
         let active = model.launches.activeRecord(for: target.id)
         let latest = model.launches.latestRecord(for: target.id)
-        let issues = model.launches.preflight(target, monado: model.monado)
+        let found = model.launches.preflight(target, monado: model.monado)
+        let issues = found
             .filter { !(active != nil && $0.message.contains("already running")) }
-            // A game with a VR mod recipe has its own buttons for this.
-            .filter { (target.gameSetup == nil && target.steamVersion == nil) || target.unavailableReasons.isEmpty || !$0.message.contains(target.unavailableReasons[0].trimmingCharacters(in: ["."])) }
+            // These games show the reason themselves.
+            .filter { (target.gameSetup == nil && target.steamVersion == nil && target.recommendedSettings == nil) || target.unavailableReasons.isEmpty || !$0.message.localizedCaseInsensitiveContains(target.unavailableReasons[0].trimmingCharacters(in: ["."])) }
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
@@ -356,7 +357,7 @@ private struct ApplicationRow: View {
                     }
                 }
                 Spacer()
-                controls(active: active, latest: latest, issues: issues)
+                controls(active: active, latest: latest, canLaunch: LaunchPreflight.canLaunch(found))
             }
             if let problem = (active ?? latest)?.monadoProblem {
                 Label {
@@ -375,7 +376,7 @@ private struct ApplicationRow: View {
                 }
                 .padding(.leading, 44)
             }
-            if let versionStatus, versionStatus.isSetUp, let problem = versionStatus.problem {
+            if let versionStatus, versionStatus.isSetUp || !versionStatus.isMacSupported, let problem = versionStatus.problem {
                 Text(problem).font(.caption).foregroundStyle(.secondary).padding(.leading, 44)
             }
             if let recommendedStatus, target.recommendedSettings != nil {
@@ -541,7 +542,7 @@ private struct ApplicationRow: View {
     }
 
     @ViewBuilder
-    private func controls(active: LaunchRecord?, latest: LaunchRecord?, issues: [LaunchIssue]) -> some View {
+    private func controls(active: LaunchRecord?, latest: LaunchRecord?, canLaunch: Bool) -> some View {
         HStack(spacing: 8) {
             if target.source == .native {
                 Button("Settings…") { showNativeSettings = true }
@@ -604,7 +605,7 @@ private struct ApplicationRow: View {
                         Label("Play in VR", systemImage: "play.fill")
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.isSwitchingStack || gameStatus.vrProblem != nil || !LaunchPreflight.canLaunch(issues))
+                    .disabled(model.isSwitchingStack || gameStatus.vrProblem != nil || !canLaunch)
                 } else {
                     Button("Set Up VR…") { showGameSetup = true }
                         .buttonStyle(.borderedProminent)
@@ -614,7 +615,7 @@ private struct ApplicationRow: View {
             } else if let version = target.steamVersion, versionStatus?.isSetUp != true {
                 Button("Set Up…") { showSteamVersion = true }
                     .buttonStyle(.borderedProminent)
-                    .disabled(versionStatus == nil)
+                    .disabled(versionStatus?.isMacSupported != true)
                     .help("Play the game's \(version.game.platform.title) version through Steam")
             } else {
                 Button {
@@ -623,7 +624,7 @@ private struct ApplicationRow: View {
                     Label("Launch", systemImage: "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.isSwitchingStack || !LaunchPreflight.canLaunch(issues))
+                .disabled(model.isSwitchingStack || !canLaunch)
             }
         }
     }

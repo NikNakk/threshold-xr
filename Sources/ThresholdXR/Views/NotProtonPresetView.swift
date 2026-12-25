@@ -27,6 +27,9 @@ struct NotProtonPresetView: View {
                                         .disabled(graphics == .vulkan && !features.vulkan || graphics == .zink && !features.zink)
                                 }
                             }
+                            if !MacGraphics.runsKosmicKrisp {
+                                Text("Vulkan and OpenGL games need macOS 26 or later.").font(.caption).foregroundStyle(.secondary)
+                            }
                             Toggle("OpenVR through xrizer", isOn: $preset.openVR).disabled(!features.windowsOpenVR)
                             Picker("Foveation", selection: $preset.foveation) {
                                 ForEach(NotProtonGameSettings.Foveation.allCases) { Text($0.title).tag($0) }
