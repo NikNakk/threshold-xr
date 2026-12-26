@@ -29,6 +29,18 @@ struct NotProtonPluginInstallerTests {
         #expect(plugin.contains("companion = \"\(installedRoot.path)/uevr/inject.exe\""))
     }
 
+    /// A new stack's plugin keeps UEVR only if the one it replaces had it.
+    @Test func findsTheUEVRFolderInUse() throws {
+        let home = try TemporaryDirectory()
+        let installer = NotProtonPluginInstaller(context: home.context())
+        #expect(installer.installedUEVRFolder == nil)
+        try home.write(support + "/variants/threshold-xr.conf", marker)
+        try home.write(support + "/plugins/threshold-xr.conf", marker + "\n[THRESHOLD_XR]\nenv = A=1\n")
+        #expect(installer.installedUEVRFolder == nil)
+        try home.write(support + "/plugins/threshold-xr.conf", marker + "\n[THRESHOLD_XR_UEVR]\nenv = MWXR_UEVR_DIR=/Games/UEVR 1/x\nenv = MWXR_UEVR_PROFILES=/Games/profiles\n")
+        #expect(installer.installedUEVRFolder?.path == "/Games/UEVR 1/x")
+    }
+
     @Test func preflightsBothDescriptorsBeforeReplacingEither() throws {
         let home = try TemporaryDirectory()
         try configureNotProton(home)

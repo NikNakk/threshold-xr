@@ -40,6 +40,14 @@ public struct NotProtonPluginInstaller: Sendable {
         }
     }
 
+    /// The UEVR folder the installed plugin uses, or `nil` when it was built without UEVR.
+    public var installedUEVRFolder: URL? {
+        guard isPluginInstalled, let text = try? String(contentsOf: support.appending(path: Self.files[1]), encoding: .utf8) else { return nil }
+        let prefix = "env = MWXR_UEVR_DIR="
+        return text.split(separator: "\n").first { $0.hasPrefix(prefix) }
+            .map { URL(fileURLWithPath: String($0.dropFirst(prefix.count))) }
+    }
+
     private struct Manifest: Decodable {
         let schema: String
         let crossoverBuild: String

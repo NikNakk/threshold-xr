@@ -137,6 +137,9 @@ public actor MonadoController {
         var job: LaunchdJobStatus?
         var jobError: String?
         do { job = try await service.status() } catch { jobError = error.localizedDescription }
+        if jobError == nil, job?.isRunning != true {
+            for log in installation.serviceLogURLs { MonadoServiceLog.shorten(log) }
+        }
 
         let socketURL = installation.socketURL(context: context)
         let socketSummary = job?.pid.flatMap { sockets.sockets(of: $0) }

@@ -246,7 +246,8 @@ public struct NotProtonComponentStore: Sendable {
         }
         let pinned = Self.releases(of: stack, installed: installed)
         let registered = try await register(pinned, runnerBuild: picked.base.build)
-        let validUEVR = uevr.flatMap { FileProbe.exists($0.appending(path: "UEVRBackend.dll")) ? $0 : nil }
+        // Without a folder saved by the app, keep the one in use rather than dropping UEVR.
+        let validUEVR = (uevr ?? installer.installedUEVRFolder).flatMap { FileProbe.exists($0.appending(path: "UEVRBackend.dll")) ? $0 : nil }
         guard let selection = Self.autoSelection(registered: registered, includeFEX: !picked.fex.isEmpty,
                                                  includeUEVR: validUEVR != nil, includeVulkan: context.runsKosmicKrisp),
               let monadoTag = registered[.monado]?.buildTag else {
