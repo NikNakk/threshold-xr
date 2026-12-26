@@ -154,8 +154,9 @@ def opengl_records(root,scope):
             ('overrides','opengl32=n,b'),('env','GALLIUM_DRIVER=zink'),('env','KK_IMPLICIT_RUNTIME_FLIP=1'),
             # Google Earth VR asks for a 3.2 compatibility context, which Zink refuses
             # without this. Its samplers need KosmicKrisp's custom border colours; this row
-            # comes after the foveation row, so it keeps that row's fdm_rate too.
-            ('env','MESA_GL_VERSION_OVERRIDE=3.2COMPAT'),('env','MESA_KK_EXPERIMENTAL=custom_border,fdm_rate'),*scope]),
+            # comes after the foveation row, so it keeps that row's fdm_rate too. Without
+            # dxmt_gl_interop, DXMT refuses the images and xrizer copies each eye on the CPU.
+            ('env','MESA_GL_VERSION_OVERRIDE=3.2COMPAT'),('env','MESA_KK_EXPERIMENTAL=custom_border,fdm_rate,dxmt_gl_interop'),*scope]),
     ]
 
 def companion_value(path):
