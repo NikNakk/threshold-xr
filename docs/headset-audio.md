@@ -6,6 +6,23 @@ Open **Headset → Headset Audio**. Threshold XR detects a uniquely named PS VR2
 
 Software volume requires macOS 14.2 or later and the **System Audio Recording** grant for the bundled Threshold XR app. Approve it when macOS prompts. If the grant was declined, enable it in Privacy & Security and use **Retry Software Audio**. Core Audio may deliver silent buffers when capture is unavailable. If audio disappears when software processing starts, switch back to unity gain and unmute, or release the headset output. [Apple’s capture sample and permission flow](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps)
 
+## Command line
+
+With Threshold XR open, these work from a terminal or script, including while the Mac is locked:
+
+```sh
+threshold-xr-service headset-audio status
+threshold-xr-service headset-audio mute      # stays muted until unmute or release
+threshold-xr-service headset-audio unmute
+threshold-xr-service headset-audio volume 35
+threshold-xr-service headset-audio use       # same as Use Headset Output
+threshold-xr-service headset-audio release   # same as Release Headset Output
+```
+
+`mute` takes control of the headset's sound if the headset is already the macOS output. Otherwise it saves the setting for the next time Threshold XR sends sound there, and does not switch output. It returns an error if the headset is the current output and could still be heard. `status` separates a mute that is applied from one that is only saved.
+
+The app does the work, because it holds the routing lease and the recording permission. The command reaches it through `control.sock` in the Headset Audio support folder. Only the same user can open it.
+
 ## Core Audio design
 
 - HAL enumeration reads output and input stream configuration, device UID, transport, format and native control availability. Volume and mute are detected and used independently. Threshold XR prefers a readable, writable main output control and can fall back to per-channel properties when every channel exposes the control.

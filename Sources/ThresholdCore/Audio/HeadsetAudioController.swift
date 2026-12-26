@@ -29,8 +29,8 @@ public struct HeadsetAudioState: Equatable, Sendable {
     public fileprivate(set) var automaticRouting = false
     public internal(set) var managingOutput = false
     public fileprivate(set) var wantsOutput = false
-    public fileprivate(set) var level = HeadsetAudioLevel()
-    public fileprivate(set) var tapStatus = TapStatus.idle
+    public internal(set) var level = HeadsetAudioLevel()
+    public internal(set) var tapStatus = TapStatus.idle
     public fileprivate(set) var tapMetrics: HeadsetAudioTapMetrics?
     public fileprivate(set) var routingStatus = "Idle"
     public fileprivate(set) var error: String?
@@ -64,6 +64,7 @@ public final class HeadsetAudioController: @unchecked Sendable {
     private var levels: [String: HeadsetAudioLevel] = [:]
     private var endpoints: [HeadsetHAL.Endpoint] = []
     private var owner: Int32 = -1
+    private var server: HeadsetAudioServer?
     private var listeners: [Listener] = []
     private var deviceListeners: [Listener] = []
     private var watchedDevice: AudioDeviceID?
@@ -109,6 +110,16 @@ public final class HeadsetAudioController: @unchecked Sendable {
             }
             self.installSystemListeners()
             self.refresh()
+            if self.owner >= 0 {
+                do {
+                    self.server = try HeadsetAudioServer(url: HeadsetAudioSocket.url(in: self.directory)) { [weak self] in
+                        self?.perform($0) ?? HeadsetAudioReport(HeadsetAudioState())
+                    }
+                } catch {
+                    // Only the command line needs this. Audio control still works.
+                    NSLog("Headset audio commands are unavailable: %@", error.localizedDescription)
+                }
+            }
         }
     }
 
@@ -202,11 +213,38 @@ public final class HeadsetAudioController: @unchecked Sendable {
         }
     }
 
+    /// Runs a command-line request and reports the state it leaves.
+    func perform(_ command: HeadsetAudioCommand) -> HeadsetAudioReport {
+        switch command {
+        case .status: break
+        case .mute:
+            setMuted(true)
+            // A mute saved earlier changes nothing above, and is silent only
+            // while Threshold XR controls the output.
+            queue.async {
+                guard !self.stopped, self.managedUID == nil, let uid = self.state.selectedUID,
+                      self.defaultUID() == uid else { return }
+                self.manual = true
+                self.suppressAutomatic = false
+                self.tapFailed = false
+                self.state.error = nil
+                self.refresh()
+            }
+        case .unmute: setMuted(false)
+        case .volume(let volume): setVolume(volume)
+        case .use: useHeadsetOutput()
+        case .release: restoreOutput()
+        }
+        return queue.sync { HeadsetAudioReport(state) }
+    }
+
     /// The app calls this during normal termination, before its process exits.
     public func shutdown() {
         queue.sync {
             guard !stopped else { return }
             stopped = true
+            server?.stop()
+            server = nil
             nextFormatRefresh?.cancel()
             removeListeners(deviceListeners)
             removeListeners(listeners)
