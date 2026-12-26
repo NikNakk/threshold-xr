@@ -19,6 +19,9 @@ enum ThresholdXRService {
             if action == "native" {
                 exit(try await native(args))
             }
+            if action == "headset-audio" {
+                exit(try headsetAudio(args))
+            }
             if action == "status" && args.isEmpty {
                 print(try service.current().title)
                 return
@@ -58,6 +61,20 @@ enum ThresholdXRService {
             FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
             exit(1)
         }
+    }
+
+    /// Headset sound, through the running app.
+    private static func headsetAudio(_ args: [String]) throws -> Int32 {
+        if args == ["--help"] || args == ["-h"] {
+            print(HeadsetAudioCommand.usage)
+            return 0
+        }
+        let command = try HeadsetAudioCommand.parse(args)
+        let report = try command.run(directory: DiscoveryContext.current().support("Headset Audio"))
+        print(report.summary)
+        guard let failure = command.failure(in: report) else { return 0 }
+        FileHandle.standardError.write(Data((failure + "\n").utf8))
+        return 1
     }
 
     /// Local Build Overrides → native components (the Monado service and its driver), without the app.
@@ -104,7 +121,7 @@ enum ThresholdXRService {
 
     private struct Usage: LocalizedError {
         var errorDescription: String? {
-            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH] | native --help | notproton --help | dev --help"
+            "Usage: threshold-xr-service status | headset | headset-120 | developer | restore-headset | simulator [--rotate] [--pitch DEG] [--yaw DEG] [--size WxH] | headset-audio --help | native --help | notproton --help | dev --help"
         }
     }
 }

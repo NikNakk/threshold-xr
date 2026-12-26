@@ -6,6 +6,84 @@ import Testing
 
 @Suite("Headset audio")
 struct HeadsetAudioTests {
+    @Test func parsesCommands() throws {
+        #expect(try HeadsetAudioCommand.parse(["mute"]) == .mute)
+        #expect(try HeadsetAudioCommand.parse(["volume", "35"]) == .volume(0.35))
+        for bad in [[], ["mute", "now"], ["volume"], ["volume", "101"], ["volume", "-1"], ["volume", "loud"], ["toggle"]] {
+            #expect(throws: HeadsetAudioCommand.UsageError()) { try HeadsetAudioCommand.parse(bad) }
+        }
+    }
+
+    @Test func savedMuteIsNotReportedAsSilent() {
+        var state = HeadsetAudioState()
+        #expect(HeadsetAudioCommand.mute.failure(in: HeadsetAudioReport(state)) != nil)
+
+        state.devices = [device("headset", "PS VR2", nativeMute: true)]
+        state.selectedUID = "headset"
+        state.level.muted = true
+        // Another output is current: the mute is saved for later, as asked.
+        #expect(HeadsetAudioCommand.mute.failure(in: HeadsetAudioReport(state)) == nil)
+        #expect(!HeadsetAudioReport(state).silent)
+
+        state.defaultOutputUID = "headset"
+        #expect(HeadsetAudioCommand.mute.failure(in: HeadsetAudioReport(state)) != nil)
+        state.managingOutput = true
+        #expect(HeadsetAudioReport(state).silent)
+        #expect(HeadsetAudioCommand.mute.failure(in: HeadsetAudioReport(state)) == nil)
+
+        // Without a hardware mute, silence needs the running tap.
+        state.devices = [device("headset", "PS VR2")]
+        #expect(!HeadsetAudioReport(state).silent)
+        state.tapStatus = .running
+        #expect(HeadsetAudioReport(state).silent)
+    }
+
+    @Test func socketCarriesCommandsAndReplacesAStaleFile() throws {
+        let directory = URL(filePath: "/tmp/txr-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = HeadsetAudioSocket.url(in: directory)
+        #expect(throws: (any Error).self) { try HeadsetAudioCommand.status.run(directory: directory) }
+        try Data("stale".utf8).write(to: url)
+
+        let server = try HeadsetAudioServer(url: url) { command in
+            var report = HeadsetAudioReport(HeadsetAudioState())
+            if case .volume(let volume) = command { report.volume = volume }
+            return report
+        }
+        #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
+        #expect(try HeadsetAudioCommand.volume(0.25).run(directory: directory).volume == 0.25)
+
+        // A client that sends nonsense does not stop the next one.
+        let fd = try HeadsetAudioSocket.open(url) { connect($0, $1, $2) }
+        #expect(HeadsetAudioSocket.write(Data("nonsense".utf8), to: fd))
+        #expect(HeadsetAudioSocket.read(from: fd) == nil)
+        close(fd)
+        #expect(try HeadsetAudioCommand.volume(0.5).run(directory: directory).volume == 0.5)
+
+        server.stop()
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func runningControllerAnswersUntilShutdown() throws {
+        let directory = URL(filePath: "/tmp/txr-\(UUID().uuidString.prefix(8))")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let controller = HeadsetAudioController(directory: directory) { _ in }
+        controller.start()
+        #expect(!controller.perform(.status).managing)  // Waits for start on the audio queue.
+        #expect(try !HeadsetAudioCommand.status.run(directory: directory).managing)
+
+        // A second instance does not own the output, and must leave the first one's socket alone.
+        let second = HeadsetAudioController(directory: directory) { _ in }
+        second.start()
+        #expect(second.perform(.status).error != nil)
+        second.shutdown()
+        #expect(try HeadsetAudioCommand.status.run(directory: directory).error == nil)
+
+        controller.shutdown()
+        #expect(throws: (any Error).self) { try HeadsetAudioCommand.status.run(directory: directory) }
+    }
+
     @Test func identifiesOnlyAnUnambiguousHeadset() {
         let display = device("display", "DisplayPort")
         let psvr = device("headset", "PlayStation VR 2")
