@@ -953,6 +953,18 @@
     },
     {
       "kept": {
+        "source": "steam-store",
+        "value": "Grand Theft Auto IV: The Complete Edition"
+      },
+      "kind": "name-mismatch",
+      "other": {
+        "source": "pcvr-mods-hub",
+        "value": "GTA IV"
+      },
+      "subject": "steam-12210"
+    },
+    {
+      "kept": {
         "source": "pcvr-mods-hub",
         "value": 1536370
       },
@@ -1023,13 +1035,49 @@
     },
     {
       "kept": {
-        "source": "awesome-flat2vr",
-        "value": "Hochgeschwindigkeitsrennfahrer/Grand-Theft-Auto-IV-VR-Mod"
+        "source": "curated",
+        "value": "NikNakk/threshold-native-xr"
       },
       "kind": "repository-missing",
       "other": {
         "source": "github-releases",
         "value": "not found"
+      },
+      "subject": "dead-island-2/threshold-native-xr"
+    },
+    {
+      "kept": {
+        "source": "pcvr-mods-hub",
+        "value": "vaas993/theHunterCotW-VR"
+      },
+      "kind": "repository-missing",
+      "other": {
+        "source": "github-releases",
+        "value": "not found"
+      },
+      "subject": "pcvr-mods-hub:thehunter-call-of-the-wild-vr"
+    },
+    {
+      "kept": {
+        "source": "curated",
+        "value": "NikNakk/threshold-native-xr"
+      },
+      "kind": "repository-missing",
+      "other": {
+        "source": "github-releases",
+        "value": "not found"
+      },
+      "subject": "stray/threshold-native-xr"
+    },
+    {
+      "kept": {
+        "source": "override",
+        "value": "Reviewed: Grand Theft Auto IV VR is for Grand Theft Auto IV, Steam AppID 12210"
+      },
+      "kind": "stale-override",
+      "other": {
+        "source": "awesome-flat2vr",
+        "value": "no record with this key"
       },
       "subject": "awesome-flat2vr:grand-theft-auto-iv-vr"
     }
@@ -13470,7 +13518,7 @@
         }
       ],
       "id": "steam-409710",
-      "name": "BioShock™ Remastered",
+      "name": "BioShock: Legacy Edition",
       "provenance": {
         "editions": "pcvr-mods-hub",
         "editions[steam].native_vr": "steam-store",
@@ -13509,7 +13557,7 @@
         }
       ],
       "id": "steam-409720",
-      "name": "BioShock™ 2 Remastered",
+      "name": "BioShock 2: Legacy Edition",
       "provenance": {
         "editions": "pcvr-mods-hub",
         "editions[epic]": "pcvr-mods-hub",
@@ -16603,7 +16651,7 @@
         }
       ],
       "id": "steam-8870",
-      "name": "BioShock Infinite",
+      "name": "BioShock Infinite: Legacy Edition",
       "provenance": {
         "editions": "pcvr-mods-hub",
         "editions[epic]": "pcvr-mods-hub",
@@ -17324,7 +17372,7 @@
       "id": "awesome-flat2vr:abiotic-factor-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-03",
+        "checked": "2026-12-11",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -17352,8 +17400,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "Abiotic"
+        "date": "2026-12-10",
+        "version": "Truevr"
       },
       "type": "uevr",
       "xr": {
@@ -17984,7 +18032,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-28",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -18013,8 +18061,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-04",
-        "version": "v0.1.20"
+        "date": "2026-12-27",
+        "version": "v0.2.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18035,7 +18083,7 @@
       "id": "awesome-flat2vr:bc2vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -18063,8 +18111,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v0.1.178"
+        "date": "2026-12-25",
+        "version": "v0.1.209"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18187,7 +18235,7 @@
       "id": "awesome-flat2vr:bendy-and-the-ink-machine-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-16",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -18215,8 +18263,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "1.1"
+        "date": "2026-12-15",
+        "version": "1.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18290,7 +18338,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-26",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -18319,8 +18367,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-07",
-        "version": "v0.3.1"
+        "date": "2026-12-25",
+        "version": "v0.4.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18342,7 +18390,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-02",
+        "checked": "2026-12-15",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -18371,8 +18419,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-01",
-        "version": "v0.2.0"
+        "date": "2026-12-14",
+        "version": "v0.3.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18549,7 +18597,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-14",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -18578,8 +18626,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v0.4.2"
+        "date": "2026-12-14",
+        "version": "v0.4.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18650,7 +18698,7 @@
       "id": "awesome-flat2vr:breakpoint-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-05",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -18678,8 +18726,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "alpha-1"
+        "date": "2026-12-23",
+        "version": "beta-2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18701,7 +18749,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-07",
+        "checked": "2026-12-14",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -18730,8 +18778,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-06",
-        "version": "v1.0.3"
+        "date": "2026-12-12",
+        "version": "v2.0.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -18753,7 +18801,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-24",
+        "checked": "2026-12-14",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -18782,8 +18830,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-23",
-        "version": "v2.10"
+        "date": "2026-12-14",
+        "version": "v2.11"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -19211,7 +19259,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-29",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -19240,8 +19288,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "1.8.1"
+        "date": "2026-12-26",
+        "version": "1.8.3"
       },
       "type": "uevr",
       "xr": {
@@ -19262,7 +19310,7 @@
       "id": "awesome-flat2vr:cry-of-fear-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-03",
+        "checked": "2026-12-16",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -19290,8 +19338,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v0.7.0"
+        "date": "2026-12-15",
+        "version": "v0.8.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -19410,6 +19458,7 @@
       ],
       "game": "steam-1401590",
       "id": "awesome-flat2vr:ddv-vr",
+      "licence": "MIT",
       "listing": {
         "added_by": "bot",
         "checked": "2026-12-02",
@@ -19428,14 +19477,15 @@
         "editions": "awesome-flat2vr",
         "game": "awesome-flat2vr",
         "id": "awesome-flat2vr",
+        "licence": "github-releases",
         "listing": "awesome-flat2vr",
         "maturity": "awesome-flat2vr",
         "name": "awesome-flat2vr",
         "project.download": "awesome-flat2vr",
         "project.homepage": "awesome-flat2vr",
         "project.repository": "awesome-flat2vr",
-        "release.date": "github-releases",
-        "release.version": "github-releases",
+        "release.date": "awesome-flat2vr",
+        "release.version": "awesome-flat2vr",
         "type": "rule:flat2vr-category-mod",
         "xr.motion_controls": "awesome-flat2vr"
       },
@@ -19767,7 +19817,7 @@
       "licence": "LGPL-2.1",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-23",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -19796,8 +19846,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v0.8.6"
+        "date": "2026-12-22",
+        "version": "v0.9.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -19818,7 +19868,7 @@
       "id": "awesome-flat2vr:dirt-town-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -19846,8 +19896,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v0.9.85"
+        "date": "2026-12-24",
+        "version": "v1.1.7"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -19869,7 +19919,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-05",
+        "checked": "2026-12-21",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -19898,8 +19948,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.2.0"
+        "date": "2026-12-20",
+        "version": "v1.8.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -19921,7 +19971,7 @@
       "licence": "custom",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -19950,8 +20000,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1669"
+        "date": "2026-12-23",
+        "version": "v1792"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -20120,9 +20170,10 @@
       ],
       "game": "steam-1845910",
       "id": "awesome-flat2vr:dragon-age-the-veilguard-vr",
+      "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-25",
+        "checked": "2026-12-11",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -20138,6 +20189,7 @@
         "editions": "awesome-flat2vr",
         "game": "awesome-flat2vr",
         "id": "awesome-flat2vr",
+        "licence": "github-releases",
         "listing": "awesome-flat2vr",
         "maturity": "awesome-flat2vr",
         "name": "awesome-flat2vr",
@@ -20150,8 +20202,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-05",
-        "version": "v1.0"
+        "date": "2026-12-10",
+        "version": "v1.0.4"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -20377,7 +20429,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-24",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -20406,8 +20458,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-23",
-        "version": "v0.1.102"
+        "date": "2026-12-26",
+        "version": "v0.1.105"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -20458,8 +20510,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v1.0.1"
+        "date": "2026-12-18",
+        "version": "v1.0.2-proton.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -20817,7 +20869,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-29",
+        "checked": "2026-12-23",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -20846,8 +20898,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-17",
-        "version": "test-release"
+        "date": "2026-12-22",
+        "version": "v0.2.0-alpha.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -21071,7 +21123,7 @@
       "licence": "custom",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -21100,8 +21152,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v0.8.1"
+        "date": "2026-12-27",
+        "version": "v0.9.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -21224,7 +21276,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-03",
+        "checked": "2026-12-15",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -21253,8 +21305,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v1.3.16"
+        "date": "2026-12-15",
+        "version": "v1.3.25"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -21328,7 +21380,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-20",
+        "checked": "2026-12-11",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -21357,8 +21409,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-16",
-        "version": "v0.3.0.2-beta"
+        "date": "2026-12-10",
+        "version": "v0.3.1.1-beta"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -21379,7 +21431,7 @@
       "id": "awesome-flat2vr:gothic-ii-gold-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-25",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -21407,8 +21459,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-23",
-        "version": "v1.01"
+        "date": "2026-12-24",
+        "version": "v1.04"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -21429,7 +21481,7 @@
       "id": "awesome-flat2vr:gotvr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -21457,64 +21509,12 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "GoTVRRelease-0.2"
+        "date": "2026-12-24",
+        "version": "GoTVRRelease-0.5"
       },
       "type": "dedicated_mod",
       "xr": {
         "motion_controls": "yes"
-      }
-    },
-    {
-      "authors": [
-        "Hochgeschwindigkeitsrennfahrer"
-      ],
-      "distribution": {
-        "kind": "github-release"
-      },
-      "editions": [
-        "steam"
-      ],
-      "game": "steam-12210",
-      "id": "awesome-flat2vr:grand-theft-auto-iv-vr",
-      "licence": "MIT",
-      "listing": {
-        "added_by": "bot",
-        "checked": "2026-10-09",
-        "source": "awesome-flat2vr"
-      },
-      "maturity": "wip",
-      "name": "Grand Theft Auto IV VR",
-      "project": {
-        "download": "https://github.com/Hochgeschwindigkeitsrennfahrer/Grand-Theft-Auto-IV-VR-Mod/releases/latest",
-        "homepage": "https://github.com/Hochgeschwindigkeitsrennfahrer/gtaiv-dxvk-vr/",
-        "repository": "Hochgeschwindigkeitsrennfahrer/Grand-Theft-Auto-IV-VR-Mod"
-      },
-      "provenance": {
-        "authors": "awesome-flat2vr",
-        "distribution.kind": "awesome-flat2vr",
-        "editions": "awesome-flat2vr",
-        "game": "awesome-flat2vr",
-        "id": "awesome-flat2vr",
-        "licence": "awesome-flat2vr",
-        "listing": "awesome-flat2vr",
-        "maturity": "awesome-flat2vr",
-        "name": "awesome-flat2vr",
-        "project.download": "awesome-flat2vr",
-        "project.homepage": "awesome-flat2vr",
-        "project.repository": "awesome-flat2vr",
-        "release.date": "awesome-flat2vr",
-        "release.version": "awesome-flat2vr",
-        "type": "rule:flat2vr-category-mod",
-        "xr.motion_controls": "awesome-flat2vr"
-      },
-      "release": {
-        "date": "2026-08-04",
-        "version": "GTA4VR"
-      },
-      "type": "dedicated_mod",
-      "xr": {
-        "motion_controls": "no"
       }
     },
     {
@@ -21531,7 +21531,7 @@
       "id": "awesome-flat2vr:grid-autosport-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -21559,8 +21559,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-04",
-        "version": "v0.2.17"
+        "date": "2026-12-28",
+        "version": "v0.2.24"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -21684,7 +21684,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-03",
+        "checked": "2026-12-20",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -21713,8 +21713,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-27",
-        "version": "v1.3"
+        "date": "2026-12-19",
+        "version": "v1.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -21979,7 +21979,7 @@
       "licence": "custom",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-23",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -22008,8 +22008,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v0.5.0"
+        "date": "2026-12-22",
+        "version": "v0.5.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -22031,7 +22031,7 @@
       "licence": "custom",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -22060,8 +22060,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "v0.9.0"
+        "date": "2026-12-27",
+        "version": "v0.97.1"
       },
       "type": "uevr",
       "xr": {
@@ -22232,9 +22232,10 @@
       ],
       "game": "steam-6850",
       "id": "awesome-flat2vr:hitman-2-silent-assassin-vr",
+      "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-01",
+        "checked": "2026-12-28",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -22250,6 +22251,7 @@
         "editions": "awesome-flat2vr",
         "game": "awesome-flat2vr",
         "id": "awesome-flat2vr",
+        "licence": "github-releases",
         "listing": "awesome-flat2vr",
         "maturity": "awesome-flat2vr",
         "name": "awesome-flat2vr",
@@ -22262,8 +22264,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-10-31",
-        "version": "alpha-2-rc1"
+        "date": "2026-12-27",
+        "version": "alpha-4"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -22484,7 +22486,7 @@
       "id": "awesome-flat2vr:howtofish-vrmod",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-10-28",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -22512,8 +22514,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-10-27",
-        "version": "v1.0.0"
+        "date": "2026-12-25",
+        "version": "v1.1.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -22535,7 +22537,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-11",
+        "checked": "2026-12-21",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -22564,8 +22566,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-11",
-        "version": "v1.0.1"
+        "date": "2026-12-21",
+        "version": "v1.0.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -23142,7 +23144,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-09",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -23194,7 +23196,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-09",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -23246,7 +23248,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-09",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -23695,7 +23697,7 @@
       "licence": "Apache-2.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-14",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -23724,8 +23726,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "v0.3.0-alpha"
+        "date": "2026-12-13",
+        "version": "v0.4.1-alpha"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -23747,7 +23749,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-29",
+        "checked": "2026-12-09",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -24057,7 +24059,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-20",
+        "checked": "2026-12-09",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -24086,8 +24088,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-18",
-        "version": "v1.1.1"
+        "date": "2026-12-08",
+        "version": "v1.2.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -24213,7 +24215,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-10",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -24242,8 +24244,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v0.1.0"
+        "date": "2026-12-09",
+        "version": "v0.2.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -24317,7 +24319,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-28",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -24346,8 +24348,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v0.8.2"
+        "date": "2026-12-27",
+        "version": "v0.9.14"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -24671,7 +24673,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-03",
+        "checked": "2026-12-14",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -24700,8 +24702,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.5.0"
+        "date": "2026-12-12",
+        "version": "v1.6.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -24723,7 +24725,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-30",
+        "checked": "2026-12-18",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -24752,8 +24754,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-30",
-        "version": "v1.8.4"
+        "date": "2026-12-17",
+        "version": "v1.8.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -24969,7 +24971,7 @@
       "licence": "Apache-2.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-10",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -24998,8 +25000,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v0.3.1"
+        "date": "2026-12-09",
+        "version": "v0.4.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -25021,7 +25023,7 @@
       "licence": "custom",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-20",
+        "checked": "2026-12-10",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -25050,8 +25052,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-16",
-        "version": "v0.8.4"
+        "date": "2026-12-09",
+        "version": "v0.8.5"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -25228,7 +25230,7 @@
       "id": "awesome-flat2vr:ravenfield-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -25256,8 +25258,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v1.20.7"
+        "date": "2026-12-24",
+        "version": "v1.20.19"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -25279,7 +25281,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-06",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -25308,8 +25310,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v154"
+        "date": "2026-12-23",
+        "version": "v166"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -25736,7 +25738,7 @@
       "id": "awesome-flat2vr:resonance-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-18",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -25764,8 +25766,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-30",
-        "version": "v0.9.18"
+        "date": "2026-12-17",
+        "version": "v0.10.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -25839,7 +25841,7 @@
       "licence": "custom",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-09",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -25868,8 +25870,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.3.3"
+        "date": "2026-12-08",
+        "version": "v1.3.4"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -26044,7 +26046,7 @@
       "id": "awesome-flat2vr:sa2vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-02",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -26072,8 +26074,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-28",
-        "version": "v0.99"
+        "date": "2026-12-19",
+        "version": "v0.99-fp-test-20261219"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -26197,7 +26199,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-02",
+        "checked": "2026-12-23",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -26226,8 +26228,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-30",
-        "version": "v0.3.2-dev.5ef98f74c9df"
+        "date": "2026-12-22",
+        "version": "v1.0.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -26249,7 +26251,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-02",
+        "checked": "2026-12-10",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -26278,8 +26280,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "v1.0.2"
+        "date": "2026-12-10",
+        "version": "v1.0.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -26560,7 +26562,7 @@
       "licence": "Apache-2.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-10-28",
+        "checked": "2026-12-09",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -26589,8 +26591,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-10-21",
-        "version": "1.0.3"
+        "date": "2026-12-08",
+        "version": "1.0.4"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -26766,7 +26768,7 @@
       "id": "awesome-flat2vr:space-hulk-deathwing-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-07",
+        "checked": "2026-12-22",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -26794,8 +26796,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "1.44"
+        "date": "2026-12-21",
+        "version": "1.46"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -26817,7 +26819,7 @@
       "licence": "custom",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-29",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -26846,8 +26848,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-26",
-        "version": "v1.0.1"
+        "date": "2026-12-27",
+        "version": "v1.0.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -26971,7 +26973,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-10-09",
+        "checked": "2026-12-14",
         "source": "awesome-flat2vr"
       },
       "maturity": "stable",
@@ -27000,8 +27002,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-07-08",
-        "version": "v1.0.3"
+        "date": "2026-12-13",
+        "version": "v1.1.1"
       },
       "type": "uevr",
       "xr": {
@@ -27569,7 +27571,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-02",
+        "checked": "2026-12-27",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -27598,8 +27600,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "v0.2.0"
+        "date": "2026-12-23",
+        "version": "v1.0.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -27671,7 +27673,7 @@
       "licence": "MIT",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-30",
+        "checked": "2026-12-21",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -27700,8 +27702,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-29",
-        "version": "v0.0.91"
+        "date": "2026-12-20",
+        "version": "v0.0.92"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -27774,7 +27776,7 @@
       "id": "awesome-flat2vr:trails-of-cold-steel-vr",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-04",
+        "checked": "2026-12-11",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -27802,8 +27804,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v1.6.13"
+        "date": "2026-12-10",
+        "version": "v1.7.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -28025,7 +28027,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-11-21",
+        "checked": "2026-12-15",
         "source": "awesome-flat2vr"
       },
       "maturity": "wip",
@@ -28054,8 +28056,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-11-20",
-        "version": "v0.1.13"
+        "date": "2026-12-14",
+        "version": "v0.1.17"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -28887,7 +28889,7 @@
       "licence": "GPL-3.0",
       "listing": {
         "added_by": "bot",
-        "checked": "2026-12-05",
+        "checked": "2026-12-14",
         "source": "awesome-flat2vr"
       },
       "maturity": "beta",
@@ -28916,8 +28918,8 @@
         "xr.motion_controls": "awesome-flat2vr"
       },
       "release": {
-        "date": "2026-12-04",
-        "version": "v1.0.1"
+        "date": "2026-12-13",
+        "version": "v1.0.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -29071,8 +29073,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-04",
-        "version": "stable-26768221.6"
+        "date": "2026-12-24",
+        "version": "experimental-beta-26768221.10"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -29140,7 +29142,6 @@
           "repository": "NikNakk/threshold-native-xr"
         }
       ],
-      "licence": "MIT",
       "name": "Threshold Native XR",
       "project": {
         "repository": "NikNakk/threshold-native-xr"
@@ -29151,7 +29152,6 @@
         "graphics_apis": "curated",
         "id": "curated",
         "launch_profiles": "curated",
-        "licence": "github-releases",
         "name": "curated",
         "project.repository": "curated",
         "type": "curated",
@@ -29599,8 +29599,8 @@
         "xr.apis": "curated"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "2.32.65"
+        "date": "2026-12-24",
+        "version": "2.35.0"
       },
       "txr": [
         {
@@ -30011,8 +30011,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-08",
-        "version": "0.6"
+        "date": "2026-12-21",
+        "version": "0.7"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -30067,8 +30067,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-29",
-        "version": "1.4"
+        "date": "2026-12-13",
+        "version": "1.5"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -30430,8 +30430,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-10",
-        "version": "vr-v0.5.0"
+        "date": "2026-12-27",
+        "version": "vr-v0.6.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -30966,8 +30966,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-26",
-        "version": "v0.3.5"
+        "date": "2026-12-09",
+        "version": "v0.3.5-1.2.12"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -31016,8 +31016,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "v0.4.0"
+        "date": "2026-12-12",
+        "version": "v0.4.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -31275,8 +31275,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v2.1.0"
+        "date": "2026-12-22",
+        "version": "v2.1.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -31630,8 +31630,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-30",
-        "version": "v0.74"
+        "date": "2026-12-14",
+        "version": "v0.75.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -31990,8 +31990,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-21",
-        "version": "1.0.2"
+        "date": "2026-12-19",
+        "version": "1.0.3"
       },
       "type": "other",
       "xr": {
@@ -32557,8 +32557,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v0.3.1"
+        "date": "2026-12-24",
+        "version": "v0.4.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -32770,8 +32770,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "0.2.8.5"
+        "date": "2026-12-27",
+        "version": "0.3.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -33142,8 +33142,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v0.2.2-alpha"
+        "date": "2026-12-15",
+        "version": "v0.2.3-alpha"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -33758,8 +33758,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-22",
-        "version": "dirt4vr-v1.1.0"
+        "date": "2026-12-15",
+        "version": "v2.0.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -34080,8 +34080,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v1.3"
+        "date": "2026-12-26",
+        "version": "v1.3a"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -34541,8 +34541,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "v1.1"
+        "date": "2026-12-24",
+        "version": "1.2.7"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -34598,8 +34598,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "EDF6VR-3.2.23"
+        "date": "2026-12-25",
+        "version": "EDF6VR-3.2.25"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -34885,8 +34885,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "EnshroudedVR-0.9.33"
+        "date": "2026-12-16",
+        "version": "EnshroudedVR-0.9.37"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -34933,8 +34933,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-23",
-        "version": "v2.0.0"
+        "date": "2026-12-24",
+        "version": "v2.0.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -35161,8 +35161,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.2.2"
+        "date": "2026-12-14",
+        "version": "v1.2.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -35208,8 +35208,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v1.1.5.3"
+        "date": "2026-12-26",
+        "version": "v1.2.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -35479,8 +35479,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.3.0"
+        "date": "2026-12-27",
+        "version": "v1.3.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -35532,8 +35532,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.3.0"
+        "date": "2026-12-27",
+        "version": "v1.3.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -35585,8 +35585,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.3.0"
+        "date": "2026-12-27",
+        "version": "v1.3.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -35750,8 +35750,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-11",
-        "version": "v0.0.85"
+        "date": "2026-12-17",
+        "version": "v0.0.86"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -36007,8 +36007,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "v1.6.1"
+        "date": "2026-12-18",
+        "version": "v1.7.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -36057,8 +36057,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "v1.6.1"
+        "date": "2026-12-18",
+        "version": "v1.7.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -36156,8 +36156,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "v1.6.1"
+        "date": "2026-12-18",
+        "version": "v1.7.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -36443,8 +36443,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v0.1.430"
+        "date": "2026-12-22",
+        "version": "v0.4.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -36535,8 +36535,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-25",
-        "version": "v0.30.0"
+        "date": "2026-12-21",
+        "version": "0.75.01-Beta-CFG-HOTFIX"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -36716,8 +36716,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-22",
-        "version": "v1.2.5"
+        "date": "2026-12-22",
+        "version": "v1.2.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -36920,8 +36920,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v1.1.1"
+        "date": "2026-12-26",
+        "version": "v1.3.1"
       },
       "type": "other",
       "xr": {
@@ -36966,8 +36966,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v1.1.1"
+        "date": "2026-12-26",
+        "version": "v1.3.1"
       },
       "type": "other",
       "xr": {
@@ -37070,8 +37070,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-18",
-        "version": "v1.0.5"
+        "date": "2026-12-27",
+        "version": "v1.1.1"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -37120,8 +37120,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-22",
-        "version": "dirt4vr-v1.1.0"
+        "date": "2026-12-15",
+        "version": "v2.0.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -37175,8 +37175,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-22",
-        "version": "dirt4vr-v1.1.0"
+        "date": "2026-12-15",
+        "version": "v2.0.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -37262,8 +37262,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-09",
-        "version": "v0.6.0"
+        "date": "2026-12-15",
+        "version": "v0.7.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -37756,6 +37756,7 @@
       ],
       "game": "steam-6860",
       "id": "pcvr-mods-hub:hitman-blood-money-vr",
+      "licence": "MIT",
       "maturity": "wip",
       "name": "Blood Money VR",
       "project": {
@@ -37770,6 +37771,7 @@
         "editions": "pcvr-mods-hub",
         "game": "pcvr-mods-hub",
         "id": "pcvr-mods-hub",
+        "licence": "github-releases",
         "maturity": "awesome-flat2vr",
         "name": "pcvr-mods-hub",
         "project.download": "pcvr-mods-hub",
@@ -37782,8 +37784,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "v0.1.8.177-alpha.7"
+        "date": "2026-12-12",
+        "version": "v0.1.8.181-beta.1"
       },
       "type": "other",
       "xr": {
@@ -37807,6 +37809,7 @@
       ],
       "game": "steam-247430",
       "id": "pcvr-mods-hub:hitman-contracts-vr",
+      "licence": "MIT",
       "maturity": "wip",
       "name": "Contracts VR",
       "project": {
@@ -37821,6 +37824,7 @@
         "editions": "pcvr-mods-hub",
         "game": "pcvr-mods-hub",
         "id": "pcvr-mods-hub",
+        "licence": "github-releases",
         "maturity": "pcvr-mods-hub",
         "name": "pcvr-mods-hub",
         "project.download": "pcvr-mods-hub",
@@ -37833,8 +37837,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-05",
-        "version": "v0.1.0.16-review"
+        "date": "2026-12-17",
+        "version": "v0.1.0.17-review"
       },
       "type": "other",
       "xr": {
@@ -39267,8 +39271,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-18",
-        "version": "2.5.0"
+        "date": "2026-12-22",
+        "version": "2.5.1"
       },
       "type": "other",
       "xr": {
@@ -39344,8 +39348,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-06",
-        "version": "v0.9.10-rev2"
+        "date": "2026-12-19",
+        "version": "launcher-v1.2.1"
       },
       "type": "other",
       "xr": {
@@ -39732,8 +39736,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v0.5.2"
+        "date": "2026-12-24",
+        "version": "v0.5.7"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -39780,8 +39784,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v0.5.2"
+        "date": "2026-12-24",
+        "version": "v0.5.7"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -39828,8 +39832,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v0.5.2"
+        "date": "2026-12-24",
+        "version": "v0.5.7"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -40011,8 +40015,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-12",
-        "version": "nightly-2026-11-12-7152d0a27f31"
+        "date": "2026-12-21",
+        "version": "nightly-2026-12-21-5d70b7011ed5"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -40102,8 +40106,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-17",
-        "version": "v0.9.3"
+        "date": "2026-12-23",
+        "version": "v0.9.5"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -40153,8 +40157,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-21",
-        "version": "v1.0.0-beta.3"
+        "date": "2026-12-19",
+        "version": "v1.0.0-beta.4"
       },
       "type": "other",
       "xr": {
@@ -40204,8 +40208,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-21",
-        "version": "v2.0.0-beta.9"
+        "date": "2026-12-12",
+        "version": "v2.0.0-beta.11"
       },
       "type": "other",
       "xr": {
@@ -40636,8 +40640,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "v0.1-beta12-hotfix1"
+        "date": "2026-12-27",
+        "version": "v0.1-beta13"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -40793,8 +40797,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-25",
-        "version": "v1.6.2"
+        "date": "2026-12-27",
+        "version": "v1.7.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -41420,8 +41424,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-09-09",
-        "version": "0.4.4"
+        "date": "2026-12-28",
+        "version": "0.6.2-rc.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -41469,8 +41473,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-16",
-        "version": "v0.2.2"
+        "date": "2026-12-21",
+        "version": "v0.3.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -41553,8 +41557,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-12",
-        "version": "v1.4"
+        "date": "2026-12-27",
+        "version": "v1.5"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -42014,7 +42018,7 @@
       "game": "steam-3527290",
       "id": "pcvr-mods-hub:peak-vr",
       "licence": "GPL-3.0",
-      "maturity": "stable",
+      "maturity": "abandoned",
       "name": "PeakVR",
       "project": {
         "download": "https://github.com/Andrey04o/PeakVR/releases/latest",
@@ -42040,8 +42044,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-19",
-        "version": "v2.0.0"
+        "date": "2026-12-14",
+        "version": "v2.1.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -42398,8 +42402,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "v1.5.0"
+        "date": "2026-12-12",
+        "version": "v1.6.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -42597,8 +42601,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-03",
-        "version": "nightly-01466-898a2848404dd38e103099e07f9bd23300672d5d"
+        "date": "2026-12-23",
+        "version": "nightly-01481-186a3435b7ce4ff4ac270aa9f9605436c7836786"
       },
       "type": "generic_injector",
       "xr": {
@@ -42645,8 +42649,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-10",
-        "version": "v1.0.3"
+        "date": "2026-12-09",
+        "version": "v1.0.4"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -42740,8 +42744,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-28",
-        "version": "v1.0.1"
+        "date": "2026-12-11",
+        "version": "v1.0.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -42830,8 +42834,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v1.2.0-beta9"
+        "date": "2026-12-28",
+        "version": "v1.2.0-beta17"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -44374,8 +44378,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-18",
-        "version": "1.0.3"
+        "date": "2026-12-23",
+        "version": "2.0.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -44781,7 +44785,7 @@
       ],
       "game": "steam-1326470",
       "id": "pcvr-mods-hub:sons-of-the-forest",
-      "licence": "Apache-2.0",
+      "licence": "GPL-2.0",
       "maturity": "wip",
       "name": "SonsVR_Mod",
       "project": {
@@ -44809,8 +44813,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-08-24",
-        "version": "v0.0.5-alpha"
+        "date": "2026-12-23",
+        "version": "v0.1.0-alpha"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -45276,8 +45280,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-28",
-        "version": "v1.5.1"
+        "date": "2026-12-15",
+        "version": "v1.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -45722,8 +45726,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "v0.4.1"
+        "date": "2026-12-24",
+        "version": "v0.6.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -45988,8 +45992,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-30",
-        "version": "v1.3.0-preview.1"
+        "date": "2026-12-08",
+        "version": "v1.3.0-preview.2"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -46073,8 +46077,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "installer-1.1.12"
+        "date": "2026-12-28",
+        "version": "installer-1.1.25"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -46181,7 +46185,6 @@
       ],
       "game": "steam-518790",
       "id": "pcvr-mods-hub:thehunter-call-of-the-wild-vr",
-      "licence": "GPL-3.0",
       "maturity": "wip",
       "name": "theHunterCotWVR",
       "project": {
@@ -46196,21 +46199,18 @@
         "editions": "pcvr-mods-hub",
         "game": "pcvr-mods-hub",
         "id": "pcvr-mods-hub",
-        "licence": "github-releases",
         "maturity": "pcvr-mods-hub",
         "name": "pcvr-mods-hub",
         "project.download": "pcvr-mods-hub",
         "project.homepage": "pcvr-mods-hub",
         "project.repository": "pcvr-mods-hub",
-        "release.date": "github-releases",
-        "release.version": "github-releases",
+        "release.date": "pcvr-mods-hub",
         "type": "rule:hub-game-specific-mod",
         "xr.apis": "pcvr-mods-hub",
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-09-28",
-        "version": "v1.4.1"
+        "date": "2026-09-28"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -46262,8 +46262,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "b476"
+        "date": "2026-12-27",
+        "version": "b612"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -46367,8 +46367,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-02",
-        "version": "b476"
+        "date": "2026-12-27",
+        "version": "b612"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -46750,8 +46750,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-07",
-        "version": "1.2.1"
+        "date": "2026-12-27",
+        "version": "1.3.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -46872,8 +46872,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-10",
-        "version": "v9"
+        "date": "2026-12-25",
+        "version": "v11"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -46927,8 +46927,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-10",
-        "version": "v9"
+        "date": "2026-12-25",
+        "version": "v11"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -47207,8 +47207,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-26",
-        "version": "v2.0.4"
+        "date": "2026-12-23",
+        "version": "v2.0.6"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -47261,8 +47261,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-04",
-        "version": "v1.4"
+        "date": "2026-12-13",
+        "version": "v1.5"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -47462,8 +47462,8 @@
         "xr.room_scale": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-19",
-        "version": "v0.11.2"
+        "date": "2026-12-17",
+        "version": "v0.12.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -47738,8 +47738,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-03",
-        "version": "v0.9.80-beta"
+        "date": "2026-12-25",
+        "version": "v1.0"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -47942,8 +47942,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-12-05",
-        "version": "v0.8.0"
+        "date": "2026-12-26",
+        "version": "v1.1.0"
       },
       "type": "other",
       "xr": {
@@ -48417,8 +48417,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-11-26",
-        "version": "v0.6.3"
+        "date": "2026-12-19",
+        "version": "v0.7.3"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -48467,8 +48467,8 @@
         "xr.motion_controls": "pcvr-mods-hub"
       },
       "release": {
-        "date": "2026-10-10",
-        "version": "v0.1.256"
+        "date": "2026-12-16",
+        "version": "0.1.258"
       },
       "type": "dedicated_mod",
       "xr": {
@@ -48635,7 +48635,6 @@
           "repository": "NikNakk/threshold-native-xr"
         }
       ],
-      "licence": "MIT",
       "name": "Threshold Native XR",
       "project": {
         "repository": "NikNakk/threshold-native-xr"
@@ -48647,7 +48646,6 @@
         "graphics_apis": "curated",
         "id": "curated",
         "launch_profiles": "curated",
-        "licence": "github-releases",
         "name": "curated",
         "project.repository": "curated",
         "type": "curated",
@@ -48818,8 +48816,8 @@
       "id": "awesome-flat2vr",
       "licence": "CC0-1.0",
       "name": "awesome-flat2vr",
-      "records": 415,
-      "revision": "c09ad00f8b4cc3b57422f5030970cd06d737549f",
+      "records": 514,
+      "revision": "6af29320c21112915ea4e3ea5e31371da9b0d4df",
       "url": "https://github.com/jrejaud/awesome-flat2vr"
     },
     {
@@ -48841,6 +48839,11 @@
   ],
   "unresolved": [
     {
+      "key": "1000xresist-vr",
+      "reason": "not reviewed: no catalogue game is named '1000xRESIST'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "1genpokemonvr.pokemon-blue",
       "reason": "not reviewed: no catalogue game is named 'Pokemon Blue'",
       "source": "awesome-flat2vr"
@@ -48848,6 +48851,21 @@
     {
       "key": "1genpokemonvr.pokemon-red",
       "reason": "not reviewed: no catalogue game is named 'Pokemon Red'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "ac2-vr-mod",
+      "reason": "not reviewed: no catalogue game is named \"Assassin's Creed II\"",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "ac7-uevr-fixes",
+      "reason": "not reviewed: no catalogue game is named 'Ace Combat 7: Skies Unknown'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "aloneinthedark2008vr",
+      "reason": "not reviewed: no catalogue game is named 'Alone in the Dark (2008)'",
       "source": "awesome-flat2vr"
     },
     {
@@ -48906,13 +48924,42 @@
       "source": "awesome-flat2vr"
     },
     {
+      "candidates": [
+        1238820
+      ],
+      "game": "steam-1238820",
+      "key": "battlefield-3-vrevamp",
+      "reason": "not reviewed: 'Battlefield 3' has the same name as steam-1238820",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "battlefield1-vr",
+      "reason": "not reviewed: no catalogue game is named 'Battlefield 1'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "behind-enemy-lines-vr",
       "reason": "not reviewed: no catalogue game is named 'Behind Enemy Lines'",
       "source": "awesome-flat2vr"
     },
     {
+      "key": "besiege-vr",
+      "reason": "not reviewed: no catalogue game is named 'Besiege'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "bettervr",
       "reason": "not reviewed: no catalogue game is named 'The Legend of Zelda: Breath of the Wild'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "bf2-vr",
+      "reason": "not reviewed: no catalogue game is named 'Battlefield 2'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "bionic-commando-rearmed-vr",
+      "reason": "not reviewed: no catalogue game is named 'Bionic Commando Rearmed'",
       "source": "awesome-flat2vr"
     },
     {
@@ -48926,6 +48973,12 @@
       "source": "awesome-flat2vr"
     },
     {
+      "game": "hub-modern-warfare-2-campaign-remastered-vr",
+      "key": "breachline-vr",
+      "reason": "not reviewed: 'Call of Duty: Modern Warfare 2 Campaign Remastered' has the same name as hub-modern-warfare-2-campaign-remastered-vr",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "brick-buddies-vr",
       "reason": "not reviewed: no catalogue game is named 'Brick Buddies'",
       "source": "awesome-flat2vr"
@@ -48936,13 +48989,43 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "carnevil-vr",
+      "reason": "not reviewed: no catalogue game is named 'CarnEvil'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "coc-dcote-vr-mod",
+      "reason": "not reviewed: no catalogue game is named 'Call of Cthulhu: Dark Corners of the Earth'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "confidential-mission-vr",
       "reason": "not reviewed: no catalogue game is named 'Confidential Mission'",
       "source": "awesome-flat2vr"
     },
     {
+      "key": "cozy-cleaner-vr",
+      "reason": "not reviewed: no catalogue game is named 'Cozy Cleaner'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "crisis-zone-vr",
       "reason": "not reviewed: no catalogue game is named 'Crisis Zone'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "crysis-2-vr",
+      "reason": "not reviewed: no catalogue game is named 'Crysis 2'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "crysis-2-vrevamp",
+      "reason": "not reviewed: no catalogue game is named 'Crysis 2'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "csgovr-nova",
+      "reason": "not reviewed: no catalogue game is named 'Counter-Strike: Global Offensive (Legacy)'",
       "source": "awesome-flat2vr"
     },
     {
@@ -48956,13 +49039,43 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "darkphobia-vr",
+      "reason": "not reviewed: no catalogue game is named 'Darkphobia'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "darkwatch-darker-vr",
       "reason": "not reviewed: no catalogue game is named 'Darkwatch'",
       "source": "awesome-flat2vr"
     },
     {
+      "key": "dawn-of-war-iv-vr",
+      "reason": "not reviewed: no catalogue game is named 'Warhammer 40,000: Dawn of War IV'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "dead-island-vr",
+      "reason": "not reviewed: no catalogue game is named 'Dead Island Definitive Edition'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "death-crimson-ox-vr",
       "reason": "not reviewed: no catalogue game is named 'Death Crimson OX'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "deer-boy-vr",
+      "reason": "not reviewed: no catalogue game is named 'Deer & Boy'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "derelikt-vr",
+      "reason": "not reviewed: no catalogue game is named 'DERELIKT'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "dimobox-hr-recompilated",
+      "reason": "not reviewed: no catalogue game is named 'Hard Reset Redux'",
       "source": "awesome-flat2vr"
     },
     {
@@ -48976,8 +49089,18 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "dowvr",
+      "reason": "not reviewed: no catalogue game is named 'Warhammer 40,000: Dawn of War – Definitive Edition'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "dr-robotniks-ring-racers-vr",
       "reason": "not reviewed: no catalogue game is named \"Dr. Robotnik's Ring Racers\"",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "dread-templar-vr",
+      "reason": "not reviewed: no catalogue game is named 'Dread Templar'",
       "source": "awesome-flat2vr"
     },
     {
@@ -48986,13 +49109,56 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "fahrenheit-vr-mod",
+      "reason": "not reviewed: no catalogue game is named 'Fahrenheit: Indigo Prophecy Remastered'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "farpoint-pc-vr",
       "reason": "not reviewed: no catalogue game is named 'Farpoint'",
       "source": "awesome-flat2vr"
     },
     {
+      "candidates": [
+        552520
+      ],
+      "game": "steam-552520",
+      "key": "fc5vr",
+      "reason": "not reviewed: 'Far Cry 5' has the same name as steam-552520",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "fear-the-spotlight-vr",
+      "reason": "not reviewed: no catalogue game is named 'Fear the Spotlight'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "fh2-vr-for-azimuth",
+      "reason": "not reviewed: no catalogue game is named 'Forza Horizon 2'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "candidates": [
+        3768760
+      ],
+      "game": "steam-3768760",
+      "key": "first-light-vr",
+      "reason": "not reviewed: '007 First Light' has the same name as steam-3768760",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "fresh-start-cleaning-simulator-vr",
+      "reason": "not reviewed: no catalogue game is named 'Fresh Start Cleaning Simulator'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "gakumas-vr",
       "reason": "not reviewed: no catalogue game is named 'Gakuen iDOLM@STER'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "galactic-racer-spatiallabs-3d",
+      "reason": "not reviewed: no catalogue game is named 'STAR WARS Galactic Racer'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49026,8 +49192,28 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "gta6-vr-mod",
+      "reason": "not reviewed: no catalogue game is named 'Grand Theft Auto VI'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "gtavxr-coopvxr",
+      "reason": "not reviewed: no catalogue game is named 'Grand Theft Auto V'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "gunblade-ny-vr",
       "reason": "not reviewed: no catalogue game is named 'Gunblade NY'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "guns-of-eschaton-vr",
+      "reason": "not reviewed: no catalogue game is named 'Guns of Eschaton'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "gw3-vr",
+      "reason": "not reviewed: no catalogue game is named 'Geometry Wars 3: Dimensions Evolved'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49038,6 +49224,16 @@
     {
       "key": "harleyvr",
       "reason": "not reviewed: no catalogue game is named 'Harley-Davidson & L.A. Riders'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "hellpoint-vr",
+      "reason": "not reviewed: no catalogue game is named 'HELLPOINT'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "hitman-codename-47-vr",
+      "reason": "not reviewed: no catalogue game is named 'Hitman: Codename 47'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49056,8 +49252,42 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "how-they-built-the-pyramids-vr-mod",
+      "reason": "not reviewed: no catalogue game is named 'How They Built the Pyramids'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "hp2vr",
       "reason": "not reviewed: no catalogue game is named 'Harry Potter and the Chamber of Secrets (2002 PC)'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "hp6vr",
+      "reason": "not reviewed: no catalogue game is named 'Harry Potter and the Half-Blood Prince'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "hpvr",
+      "reason": "not reviewed: no catalogue game is named 'House Party'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "candidates": [
+        1716740
+      ],
+      "game": "steam-1716740",
+      "key": "hsfvr",
+      "reason": "not reviewed: 'Starfield' has the same name as steam-1716740",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "huntdown-overtime-diorama-pop-out-vr",
+      "reason": "not reviewed: no catalogue game is named 'HUNTDOWN: OVERTIME'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "huntdownvr",
+      "reason": "not reviewed: no catalogue game is named 'Huntdown: Overtime'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49076,8 +49306,57 @@
       "source": "awesome-flat2vr"
     },
     {
+      "candidates": [
+        638230
+      ],
+      "game": "steam-638230",
+      "key": "journey-vr-unofficial",
+      "reason": "not reviewed: 'Journey' has the same name as steam-638230",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "jump-space-vr",
+      "reason": "not reviewed: no catalogue game is named 'Jump Space'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "legendsvr.pok-mon-legends-arceus",
+      "reason": "not reviewed: no catalogue game is named 'Pokémon Legends: Arceus'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "legendsvr.pok-mon-legends-z-a",
+      "reason": "not reviewed: no catalogue game is named 'Pokémon Legends: Z-A'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "lego-racers-vr",
+      "reason": "not reviewed: no catalogue game is named 'LEGO Racers'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "lfs-halo-ce-vr-reloaded",
+      "reason": "not reviewed: no catalogue game is named 'Halo: Combat Evolved'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "lost-in-random-vr",
+      "reason": "not reviewed: no catalogue game is named 'Lost in Random'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "lost-planet-3-vr",
+      "reason": "not reviewed: no catalogue game is named 'Lost Planet 3'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "majoras-mask-vr",
       "reason": "not reviewed: no catalogue game is named \"The Legend of Zelda: Majora's Mask\"",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "mechanicus-vr",
+      "reason": "not reviewed: no catalogue game is named 'Warhammer 40,000: Mechanicus'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49086,8 +49365,33 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "metaphor-refantazio-vr",
+      "reason": "not reviewed: no catalogue game is named 'Metaphor: ReFantazio'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "metro2033reduxvr",
+      "reason": "not reviewed: no catalogue game is named 'Metro 2033 Redux'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "metro2033vr",
+      "reason": "not reviewed: no catalogue game is named 'Metro 2033 (2010)'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "mik-vr",
+      "reason": "not reviewed: no catalogue game is named 'Mik'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "mohwvr",
       "reason": "not reviewed: no catalogue game is named 'Medal of Honor: Warfighter'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "muri-wildwoods-vr",
+      "reason": "not reviewed: no catalogue game is named 'Muri Wildwoods'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49116,8 +49420,18 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "no-plates-vr",
+      "reason": "not reviewed: no catalogue game is named 'No Plates'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "nolf2-r-e-a-l-mod",
       "reason": "not reviewed: no catalogue game is named \"No One Lives Forever 2: A Spy in H.A.R.M.'s Way\"",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "obenseuer-vr",
+      "reason": "not reviewed: no catalogue game is named 'Obenseuer'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49126,8 +49440,37 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "onirism-vr",
+      "reason": "not reviewed: no catalogue game is named 'Onirism'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "candidates": [
+        50
+      ],
+      "game": "steam-50",
+      "key": "opposing-force-vr",
+      "reason": "not reviewed: 'Half-Life: Opposing Force' has the same name as steam-50",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "opus-echo-of-starsong-vr",
+      "reason": "not reviewed: no catalogue game is named 'OPUS: Echo of Starsong - Full Bloom Edition'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "outlaws-vr",
+      "reason": "not reviewed: no catalogue game is named 'Outlaws'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "playroom-vr",
       "reason": "not reviewed: no catalogue game is named \"Astro's Playroom\"",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "potionvr",
+      "reason": "not reviewed: no catalogue game is named 'A Place for Every Potion'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49146,6 +49489,15 @@
       "source": "awesome-flat2vr"
     },
     {
+      "candidates": [
+        3830
+      ],
+      "game": "steam-3830",
+      "key": "psychonauts-vr",
+      "reason": "not reviewed: 'Psychonauts' has the same name as steam-3830",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "questcarnage",
       "reason": "not reviewed: no catalogue game is named 'Carmageddon'",
       "source": "awesome-flat2vr"
@@ -49161,13 +49513,33 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "redriver-vr-enhanced.driver",
+      "reason": "not reviewed: no catalogue game is named 'Driver'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "redriver-vr-enhanced.driver-2",
+      "reason": "not reviewed: no catalogue game is named 'Driver 2'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "relith",
       "reason": "not reviewed: no catalogue game is named 'The Operative: No One Lives Forever'",
       "source": "awesome-flat2vr"
     },
     {
+      "key": "replaced-vr",
+      "reason": "not reviewed: no catalogue game is named 'REPLACED'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "resin-vr",
       "reason": "not reviewed: no catalogue game is named 'Minecraft: Java Edition'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "restoryvr",
+      "reason": "not reviewed: no catalogue game is named 'ReStory: Chill Electronics Repairs'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49181,8 +49553,23 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "rubicon-eyes",
+      "reason": "not reviewed: no catalogue game is named 'Armored Core VI: Fires of Rubicon'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "s-t-a-l-k-e-r-anomaly-vr",
       "reason": "not reviewed: no catalogue game is named 'S.T.A.L.K.E.R. Anomaly'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "sheltervr",
+      "reason": "not reviewed: no catalogue game is named 'Shelter'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "sherlock-holmes-the-awakened-vr-shvr",
+      "reason": "not reviewed: no catalogue game is named 'Sherlock Holmes: The Awakened'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49196,8 +49583,42 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "siegevr",
+      "reason": "not reviewed: no catalogue game is named \"Tom Clancy's Rainbow Six Siege\"",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "silent-hill-1999-vr",
       "reason": "not reviewed: no catalogue game is named 'Silent Hill (1999)'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "candidates": [
+        1300
+      ],
+      "game": "steam-1300",
+      "key": "sin-vr",
+      "reason": "not reviewed: 'SiN Episodes: Emergence' has the same name as steam-1300",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "sof2vr",
+      "reason": "not reviewed: no catalogue game is named 'Soldier of Fortune II: Double Helix'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "sotc-vr",
+      "reason": "not reviewed: no catalogue game is named 'Shadow of the Colossus'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "spiderman-webofshadows-quest-vr",
+      "reason": "not reviewed: no catalogue game is named 'Spider-Man: Web of Shadows'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "standard-procedures-vr",
+      "reason": "not reviewed: no catalogue game is named 'Standard Procedures'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49211,8 +49632,18 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "stranglehold-vr",
+      "reason": "not reviewed: no catalogue game is named 'Stranglehold'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "stunt-race-fx-pc",
       "reason": "not reviewed: no catalogue game is named 'Stunt Race FX'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "supermarket-simulator-vr",
+      "reason": "not reviewed: no catalogue game is named 'Supermarket Simulator'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49226,6 +49657,25 @@
       "source": "awesome-flat2vr"
     },
     {
+      "candidates": [
+        1237970
+      ],
+      "game": "titanfall-2",
+      "key": "tf2vr-linux",
+      "reason": "not reviewed: 'Titanfall 2' has the same name as titanfall-2",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "tfoc-vr",
+      "reason": "not reviewed: no catalogue game is named 'Transformers: Fall of Cybertron'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "the-hong-kong-massacre-vr",
+      "reason": "not reviewed: no catalogue game is named 'The Hong Kong Massacre'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "the-house-of-the-dead-2-vr.the-maze-of-the-kings",
       "reason": "not reviewed: no catalogue game is named 'The Maze of the Kings'",
       "source": "awesome-flat2vr"
@@ -49236,8 +49686,33 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "the-last-caretaker-vr",
+      "reason": "not reviewed: no catalogue game is named 'The Last Caretaker'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "the-touryst-vr-mod",
+      "reason": "not reviewed: no catalogue game is named 'The Touryst'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "time-crisis-ii-vr",
       "reason": "not reviewed: no catalogue game is named 'Time Crisis II (arcade, US TSS3 Ver. B)'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "timeshift-vr",
+      "reason": "not reviewed: no catalogue game is named 'TimeShift'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "timesplitters-2-vr",
+      "reason": "not reviewed: no catalogue game is named 'TimeSplitters 2'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "tomb-raider-anniversary-vr",
+      "reason": "not reviewed: no catalogue game is named 'Tomb Raider: Anniversary'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49246,13 +49721,87 @@
       "source": "awesome-flat2vr"
     },
     {
+      "key": "trackmania-turbo-full-vr-mod",
+      "reason": "not reviewed: no catalogue game is named 'Trackmania Turbo'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "tunic-vr",
+      "reason": "not reviewed: no catalogue game is named 'TUNIC'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "ultimate-sky-odyssey-recomp",
+      "reason": "not reviewed: no catalogue game is named 'Sky Odyssey'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "underworld-revisited-vr.ultima-underworld-ii-labyrinth-of-worlds",
+      "reason": "not reviewed: no catalogue game is named 'Ultima Underworld II: Labyrinth of Worlds'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "underworld-revisited-vr.ultima-underworld-the-stygian-abyss",
+      "reason": "not reviewed: no catalogue game is named 'Ultima Underworld: The Stygian Abyss'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "vampire-survivors-vr",
+      "reason": "not reviewed: no catalogue game is named 'Vampire Survivors'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "vc3-recomp",
       "reason": "not reviewed: no catalogue game is named 'Virtua Cop 3'",
       "source": "awesome-flat2vr"
     },
     {
+      "key": "viisports-resort",
+      "reason": "not reviewed: no catalogue game is named 'Wii Sports Resort'",
+      "source": "awesome-flat2vr"
+    },
+    {
       "key": "vr-mod-for-zwift",
       "reason": "not reviewed: no catalogue game is named 'Zwift'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "candidates": [
+        2600
+      ],
+      "game": "steam-2600",
+      "key": "vtmb-vr-re-source",
+      "reason": "not reviewed: 'Vampire: The Masquerade – Bloodlines' has the same name as steam-2600",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "warcraft-3-vr-mod.warcraft-iii-reign-of-chaos",
+      "reason": "not reviewed: no catalogue game is named 'Warcraft III: Reign of Chaos'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "warcraft-3-vr-mod.warcraft-iii-the-frozen-throne",
+      "reason": "not reviewed: no catalogue game is named 'Warcraft III: The Frozen Throne'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "welcome-to-doll-town-vr",
+      "reason": "not reviewed: no catalogue game is named 'Welcome to Doll Town'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "winter-whiskers-vr",
+      "reason": "not reviewed: no catalogue game is named 'Winter Whiskers'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "witcher3vr",
+      "reason": "not reviewed: no catalogue game is named 'The Witcher 3: Wild Hunt'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "wobblevr",
+      "reason": "not reviewed: no catalogue game is named 'Wobbledogs'",
       "source": "awesome-flat2vr"
     },
     {
@@ -49263,6 +49812,16 @@
     {
       "key": "zelda-inside-the-dream",
       "reason": "not reviewed: no catalogue game is named \"The Legend of Zelda: Link's Awakening (2019)\"",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "zero-to-south-vr",
+      "reason": "not reviewed: no catalogue game is named 'Zero To South'",
+      "source": "awesome-flat2vr"
+    },
+    {
+      "key": "ziggurat-2-vr",
+      "reason": "not reviewed: no catalogue game is named 'Ziggurat 2'",
       "source": "awesome-flat2vr"
     },
     {
