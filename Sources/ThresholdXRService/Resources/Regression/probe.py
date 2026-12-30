@@ -133,7 +133,30 @@ def matching_client(service, installed, packages=None):
                   f'The installed client is {current}.', file=sys.stderr)
             return manifest, wanted
     raise ValueError(f'The replay service is Monado {wanted}, but the installed client is {current} and no '
-                     f'matching client is saved. Rebuild the replay service from the installed release.')
+                     f'matching client is saved. Omit --replay-service to use the installed release.')
+
+
+def replay_service(args, service, client):
+    """The service, client and Monado build for a replay: the selected release's own unless overridden."""
+    if args.replay_service:
+        service = args.replay_service
+    if not service.is_file():
+        raise ValueError(f'No Monado service at {service}.')
+    needed = ['REMOTE_REPLAY_FRAMES']
+    if args.api in ('openbrush', *winegame.GAMES):
+        needed.append('REMOTE_REPLAY_APP_DIR')
+    if args.api in winegame.GAMES:
+        needed.append('REMOTE_REPLAY_READY')
+    if args.replay_foveation == 'sweep':
+        needed.append('REMOTE_REPLAY_GAZE')
+    if args.asw_motion:
+        needed.append('XRT_COMPOSITOR_ASW_MOTION')
+    content = service.read_bytes()
+    missing = [name for name in needed if name.encode() not in content]
+    if missing:
+        raise ValueError(f'Monado {monado_tag(service)} at {service} is too old for this replay. It lacks '
+                         f'{", ".join(missing)}. Select a newer release or use --replay-service.')
+    return service, *matching_client(service, client)
 
 
 def samples(text, count=120):
@@ -159,10 +182,7 @@ def probe(args, tmp, report):
     expected = []
     if args.replay:
         report['stage'] = 'preflight'
-        service = args.replay_service
-        if b'REMOTE_REPLAY_FRAMES' not in service.read_bytes():
-            raise ValueError('Use a replay-capable isolated Monado service.')
-        client, report['replayMonadoBuild'] = matching_client(service, client)
+        service, client, report['replayMonadoBuild'] = replay_service(args, service, client)
         if args.api in winegame.GAMES:
             report['runnerBuild'], runner = winegame.preflight(args)
         report['stage'] = 'recording'
@@ -180,12 +200,8 @@ def probe(args, tmp, report):
         report['stage'] = 'build'
     report.update(serviceSHA256=suite.sha(service), monadoBuild=selected['monado_build_tag'], icd=components['kk_icd'])
     if args.api in ('openbrush', *winegame.GAMES):
-        if b'REMOTE_REPLAY_APP_DIR' not in service.read_bytes():
-            raise ValueError('Use a stereo-capable private replay service.')
         playback.update(REMOTE_REPLAY_APP_DIR=str(dest), REMOTE_REPLAY_WARMUP=str(args.warmup))
         if args.api in winegame.GAMES:
-            if b'REMOTE_REPLAY_READY' not in service.read_bytes():
-                raise ValueError('Use a replay service with scene readiness support.')
             playback['REMOTE_REPLAY_READY'] = str(tmp/'scene-ready')
             exe = None
         else:
@@ -194,8 +210,6 @@ def probe(args, tmp, report):
     else:
         exe = None if args.api == 'alyx-input' else build(args.api, dest, args.sdk_prefix, report)
     if args.replay_foveation == 'sweep':
-        if b'REMOTE_REPLAY_GAZE' not in service.read_bytes():
-            raise ValueError('Use a private replay service with REMOTE_REPLAY_GAZE support.')
         playback['REMOTE_REPLAY_GAZE'] = 'sweep'
     label = 'org.thresholdxr.probe.' + uuid.uuid4().hex
     domain = f'gui/{os.getuid()}'
@@ -335,7 +349,7 @@ def main():
     parser.add_argument('--runner', type=Path, default=suite.PLUGIN.parents[1]/'runners/crossover-26.3.0.39832/CrossOver')
     parser.add_argument('--replay', type=Path, help='V2 PS Sense session.jsonl, except d3d11')
     parser.add_argument('--replay-service', type=lambda p: Path(p).absolute(),
-                        default=None)
+                        help='Replay with this Monado service (default: the one in the selected release)')
     cut = parser.add_mutually_exclusive_group()
     cut.add_argument('--start', type=float)
     cut.add_argument('--mark', type=int)
@@ -430,11 +444,6 @@ def main():
         parser.error('Component isolation requires a Windows game.')
     if not -3 <= args.height_offset <= 3 or (args.height_offset and not args.replay):
         parser.error('Height offset requires replay and must be within three metres.')
-    if args.replay_service is None:
-        package = 'monado-replay-stereo' if args.api == 'openbrush' else 'monado-replay'
-        if args.api in winegame.GAMES:
-            package = 'monado-replay-gaze' if args.replay_foveation else 'monado-replay-games'
-        args.replay_service = Path.home()/'Code/Builds'/package/'bin/monado-service'
     if args.api in ('openbrush', *winegame.GAMES) and (not args.replay or not 1 <= args.warmup <= 5000):
         parser.error('Game playback needs --replay and 1 to 5000 warm-up submissions.')
     if args.replay and (args.api == 'd3d11' or args.base):

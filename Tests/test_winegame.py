@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 import sys
@@ -101,7 +102,7 @@ class GameReplayTests(unittest.TestCase):
         same = self.client('same', old)
         self.assertEqual(probe.matching_client(service, same, packages), (same, old))
         installed = self.client('installed', new)
-        with self.assertRaisesRegex(ValueError, f'{old}.*{new}.*Rebuild'):
+        with self.assertRaisesRegex(ValueError, f'{old}.*{new}.*Omit --replay-service'):
             probe.matching_client(service, installed, packages)
         self.client('packages/a', new)
         saved = self.client('packages/b', old)
@@ -110,10 +111,33 @@ class GameReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Cannot read'):
             probe.matching_client(service, installed, packages)
 
+    def test_replay_uses_the_selected_release(self):
+        tag = 'v25.1.0-3103-g01c448231'
+        installed = self.client('installed', tag)
+        service, other = self.root/'monado-service', self.root/'other-service'
+        everything = ('REMOTE_REPLAY_FRAMES REMOTE_REPLAY_APP_DIR REMOTE_REPLAY_READY REMOTE_REPLAY_GAZE '
+                      'XRT_COMPOSITOR_ASW_MOTION ' + tag)
+        def pick(content=everything, api='hl2vr', chosen=None, sweep=None, asw=False):
+            service.write_text(content)
+            return probe.replay_service(argparse.Namespace(api=api, replay_service=chosen, replay_foveation=sweep,
+                                                           asw_motion=asw), service, installed)
+        self.assertEqual(pick(), (service, installed, tag))
+        other.write_text(everything)
+        self.assertEqual(pick(chosen=other)[0], other)
+        self.assertEqual(pick('REMOTE_REPLAY_FRAMES ' + tag, api='metal')[0], service)
+        for name, options in [('REMOTE_REPLAY_FRAMES',dict(api='metal')), ('REMOTE_REPLAY_APP_DIR',dict(api='openbrush')),
+                              ('REMOTE_REPLAY_READY',{}), ('REMOTE_REPLAY_GAZE',dict(sweep='sweep')),
+                              ('XRT_COMPOSITOR_ASW_MOTION',dict(asw=True))]:
+            with self.assertRaisesRegex(ValueError, f'{tag}.*too old.*{name}'):
+                pick(everything.replace(name, ''), **options)
+        with self.assertRaisesRegex(ValueError, 'No Monado service'):
+            pick(chosen=self.root/'missing')
+
     def test_mismatch_stops_before_copying(self):
         support = self.root/'support'
         service = self.root/'monado-service'
-        service.write_bytes(b'REMOTE_REPLAY_FRAMES v25.1.0-2971-g2b65a3187')
+        service.write_bytes(b'REMOTE_REPLAY_FRAMES REMOTE_REPLAY_APP_DIR REMOTE_REPLAY_READY '
+                            b'v25.1.0-2971-g2b65a3187')
         installed = self.client('installed', 'v25.1.0-3103-g01c448231')
         support.mkdir()
         suite.write(support/'selected-launch-stack.json', dict(id='stack', monado_build_tag='x',

@@ -76,7 +76,7 @@ The --base flag follows the underlying installed stack and original NotProton pl
 
 ## Frame-stepped session replay
 
-The native Metal and Vulkan probes accept version 2, root-space PS VR2 session.jsonl files with both Sense controllers. The replay service is separate from the active service. The checkout helper still uses the selected native client, so the two binaries must share the same IPC build tag. The initial private service was built from the December 17 upstream source with the replay patch, before committing the patch. Its service hash distinguishes it from the installed build.
+The native Metal and Vulkan probes accept version 2, root-space PS VR2 session.jsonl files with both Sense controllers. Replay starts its own copy of the selected release's Monado service, with a private runtime folder and a simulated headset. The installed service keeps running and is not touched. Releases built before replay support was merged stop with an error naming what they lack.
 
 ```sh
 clip="$HOME/Code/threshold-captures/session-20261125-001925/session.jsonl"
@@ -84,7 +84,7 @@ clip="$HOME/Code/threshold-captures/session-20261125-001925/session.jsonl"
 "$txr" dev probe vulkan --replay "$clip" --start 25 --seconds 2 --output replay/vulkan
 ```
 
-Use --mark 1 instead of --start to begin at a recorded checkpoint. Start defaults to the first sample. Use --replay-service PATH to override ~/Code/Builds/monado-replay/bin/monado-service. An independent run directory is required each time. Keep the recording and build fixed when comparing runs.
+Use --mark 1 instead of --start to begin at a recorded checkpoint. Start defaults to the first sample. Use --replay-service PATH to test a different Monado build. The client must come from the same build. When the selected release's client doesn't, the probe uses a matching one from Threshold XR's saved packages and says so, and stops if there is none. An independent run directory is required each time. Keep the recording and build fixed when comparing runs.
 
 The probe advances a private shared index once per focused stereo submission. It samples 120 evenly spaced positions across the selected interval and includes additional input changes and marks. It reconstructs sparse input state from before the clip, blends positions and normalizes shortest-path quaternion blends. It holds the latest recorded eye offsets, FOV and control values. The recorded root is the replay stage. Dynamic stage recentering and gaze are outside this format. Missing or invalid tracked poses in sampled frames fail the run.
 
@@ -106,7 +106,7 @@ clip="$HOME/Code/threshold-captures/session-20261125-001925/session.jsonl"
 "$txr" dev probe compare-openbrush brush/a brush/b
 ```
 
-The default player is ~/Code/open-brush-macos-openxr-clean/Builds/OpenBrush.app. Supply --app for a different native OpenBrush.app. Use --replay-service to change the default private ~/Code/Builds/monado-replay-stereo/bin/monado-service. The latter is built from the local dev/session-replay-dec17 branch with the client-compatible 2b65a3187 build tag. It does not replace the installed service. The client and service must have matching IPC versions. Only the native Metal Open Brush player has been validated. The player runs in a fresh temporary home with audio disabled and the intro skipped. The runner terminates its own player after the final capture. This does not test normal in-game shutdown or saving a sketch.
+The default player is ~/Code/open-brush-macos-openxr-clean/Builds/OpenBrush.app. Supply --app for a different native OpenBrush.app. Only the native Metal Open Brush player has been validated. The player runs in a fresh temporary home with audio disabled and the intro skipped. The runner terminates its own player after the final capture. This does not test normal in-game shutdown or saving a sketch.
 
 The first checkpoint follows --warmup successful nonempty submissions (300 by default) at sample zero. The next two occur at the middle sample and final sample after five settling submissions. The cursor pauses for readback. Both eyes are read from the same composited frame before lens distortion. The selected clip includes a right trigger press. Inspect the final stroke and controller as well as the background. Cadence is tied to submissions, so a two-second clip can take much longer than two seconds to execute.
 
@@ -120,9 +120,9 @@ Run the comparison tests with `/usr/bin/python3 -B Tests/test_openbrush.py`.
 
 **Steam can change saved progress.** The Wine sandbox does not cover Steam's own process. On 18 December 2026 launching Cloud_1_01 changed the Talos player profile and Steam synced it to the cloud. Cloning the prefix and game does not isolate Steam Remote Storage. Talos now stops before launch unless explicitly permitted. Use a separate disposable Steam account with legitimate game access for these tests. The example runs only HL2 VR. Its previous replays showed no Steam Cloud uploads, but the sandbox has the same limitation.
 
-Run Steam signed in with the selected title installed and initialized once through NotProton FEX. The probe uses the newest FEX runner that Steam has a NotProton tool for, the selected TXR plugin and the private simulator at ~/Code/Builds/monado-replay-games/bin/monado-service (Monado branch dev/session-replay-dec17, commit 11a75251d). The service needs its adjacent lib directory and an @executable_path/../lib rpath. The installed service is left alone. Run one game at a time for comparisons and expect a visible Wine window.
+Run Steam signed in with the selected title installed and initialized once through NotProton FEX. The probe uses the newest FEX runner that Steam has a NotProton tool for, the selected TXR plugin and a private copy of the selected release's Monado service. A service given with --replay-service needs its adjacent lib directory and an @executable_path/../lib rpath. Run one game at a time for comparisons and expect a visible Wine window.
 
-Before copying anything, the probe checks the runner, the game, its prefix, the private storage library and the Monado builds. The game's Monado client must come from the same build as the simulator. When the installed one doesn't, the probe uses a matching client from Threshold XR's saved packages and says so, and stops if there is none. `replayMonadoBuild` and `runnerBuild` in report.json record what ran. Rebuild the replay service from each Monado release to test the client that release ships.
+Before copying anything, the probe checks the runner, the game, its prefix, the private storage library and the Monado builds. `replayMonadoBuild` and `runnerBuild` in report.json record what ran. Before 30 December 2026 replays used separate Monado builds by default, so record new baselines before comparing with those runs.
 
 ```sh
 txr=.build/debug/threshold-xr-service
@@ -279,7 +279,7 @@ The debug target supplies GPU duration without calibrated completion timestamps.
 
 ### Fixed and simulated gaze in KK game replays
 
-The opt-in `--replay-foveation fixed` and `--replay-foveation sweep` modes use the private remote simulator. Omit the flag for the normal unfoveated replay. Both modes select `~/Code/Builds/monado-replay-gaze/bin/monado-service` unless overridden. The macOS service on the local Monado branch `codex/replay-simulated-gaze` at `1e110627d` adds the sweep to the existing private game service. Keep the matching client IPC build tag and adjacent Vulkan library described above. To hold the binary constant in an unfoveated comparison, select that same service explicitly.
+The opt-in `--replay-foveation fixed` and `--replay-foveation sweep` modes use the private remote simulator. Omit the flag for the normal unfoveated replay. Both modes use the selected release's Monado service unless overridden, as unfoveated replays do.
 
 ```sh
 for mode in fixed sweep; do
