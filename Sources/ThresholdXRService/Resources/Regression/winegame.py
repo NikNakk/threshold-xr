@@ -23,6 +23,63 @@ def steamapps(appid, steam=Path.home()/'Library/Application Support/Steam'):
     return steam/'steamapps'
 
 
+def fex_runner(steam=None, runners=None):
+    """The newest NotProton FEX runner that Steam has a tool for and that is installed."""
+    steam = steam or suite.SUPPORT.parent/'Steam'
+    runners = runners or suite.PLUGIN.parents[1]/'runners'
+    builds = set()
+    for tool in (steam/'compatibilitytools.d').glob('*/build'):
+        flavor = tool.with_name('flavor')
+        if flavor.is_file() and flavor.read_text().strip() == 'fex':
+            builds.add(tool.read_text().strip())
+    if not builds:
+        raise ValueError('No NotProton FEX tool in Steam. Install one from NotProton first.')
+    for build in sorted(builds, key=lambda b: [int(n) for n in re.findall(r'\d+', b)], reverse=True):
+        path = runners/f'crossover-{build}'/'CrossOver'
+        if path.is_dir():
+            return build, path
+    raise ValueError(f'NotProton FEX {", ".join(sorted(builds))} is chosen in Steam, but its runner is not in {runners}.')
+
+
+def storage_mismatch(folder, windows, steam):
+    """Why the private storage library does not fit this prefix, or None."""
+    manifest = suite.read(folder/'verified.json')
+    if manifest.get('arch','arm64') != 'arm64' or manifest['methods'] != 1218:
+        return 'it was built for something else'
+    for path,key in [(folder/'lsteamclient.so','unix'),(windows/'system32/lsteamclient.dll','x86_64'),
+                     (windows/'syswow64/lsteamclient.dll','i386'),(steam/'lsteamclient.dll','x86_64')]:
+        if not path.is_file():
+            return f'{path} is missing'
+        if suite.sha(path) != manifest[key]:
+            return f'{path.name} ({key}) has changed since it was built'
+    return None
+
+
+def preflight(args):
+    """Check what a run needs before anything is copied. Returns the runner's build and folder."""
+    appid, title, binary = GAMES[args.api]
+    build, runner = fex_runner()
+    for path in ('bin/wineserver-arm64','lib/wine/aarch64-unix/wine.app/Contents/MacOS/wine'):
+        if not (runner/path).is_file():
+            raise ValueError(f'NotProton runner {build} has no {path}. The harness needs updating for it.')
+    apps = (args.steamapps or steamapps(appid)).resolve()
+    if not (apps/'common'/title/binary).is_file():
+        raise ValueError(f'{title} is not installed for Windows under {apps}.')
+    prefix = apps/'compatdata'/appid/'pfx'
+    if not (prefix/'system.reg').is_file():
+        raise ValueError(f'{title} has no Windows prefix yet. Start it once from Steam with NotProton FEX.')
+    folder = Path.home()/'Code/Builds/txr-private-storage'
+    if not (folder/'verified.json').is_file():
+        raise ValueError(f'No private storage library in {folder}. See docs/regression.md.')
+    drive = prefix/'drive_c'
+    reason = storage_mismatch(folder, drive/'windows', drive/'Program Files (x86)/Steam')
+    if reason:
+        raise ValueError(f'The private storage library does not fit this prefix: {reason}. Rebuild it. See docs/regression.md.')
+    if subprocess.run(['/usr/bin/pgrep','-x','steam_osx'],stdout=subprocess.DEVNULL).returncode:
+        raise ValueError('Start Steam and sign in before running a Windows game replay.')
+    return build, runner
+
+
 def install(src, dst, root):
     dst.parent.resolve().relative_to(root.resolve())
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -83,23 +140,18 @@ def steam_state(appid):
 
 def private_storage(tmp, steam, env, report, folder=None):
     folder = folder or Path.home()/'Code/Builds/txr-private-storage'
-    manifest = suite.read(folder/'verified.json')
     lib = folder/'lsteamclient.so'
-    windows = tmp/'prefix/drive_c/windows'
-    if (manifest.get('arch','arm64') != 'arm64' or
-            suite.sha(windows/'system32/lsteamclient.dll') != manifest['x86_64'] or
-            suite.sha(windows/'syswow64/lsteamclient.dll') != manifest['i386'] or
-            manifest['methods'] != 1218 or suite.sha(lib) != manifest['unix'] or
-            suite.sha(steam/'lsteamclient.dll') != manifest['x86_64']):
-        raise ValueError('Private storage bridge does not match the cloned Steam client')
+    reason = storage_mismatch(folder, tmp/'prefix/drive_c/windows', steam)
+    if reason:
+        raise ValueError(f'Private storage bridge does not match the cloned Steam client: {reason}')
     store = tmp/'steam-storage'
     store.mkdir(mode=0o700)
     install(lib, steam/'lsteamclient.so', tmp/'prefix')
     env['TXR_STORAGE_DIR'] = str(store)
-    report['storageBridge'] = manifest['unix']
+    report['storageBridge'] = suite.sha(lib)
 
 
-def prepare(args, tmp, env, report):
+def prepare(args, tmp, env, report, runner):
     report['stage'] = 'clone'
     appid, title, binary = GAMES[args.api]
     apps = (args.steamapps or steamapps(appid)).resolve()
@@ -110,11 +162,6 @@ def prepare(args, tmp, env, report):
     cx = tmp/'CrossOver'
     drive = prefix/'drive_c'
     unix = 'aarch64-unix'
-    runner = suite.PLUGIN.parents[1]/'runners/crossover-27.0.0.41428-fex/CrossOver'
-    if subprocess.run(['/usr/bin/pgrep','-x','steam_osx'],stdout=subprocess.DEVNULL).returncode:
-        raise ValueError('Start Steam and sign in before running a Windows game replay.')
-    if not (source/binary).is_file() or not (data/'pfx/system.reg').is_file():
-        raise ValueError(f'Expected an installed game and initialized NotProton prefix under {apps}')
     game.parent.mkdir(parents=True)
     for src,dst in [(runner,cx),(data/'pfx',prefix),(source,game)]:
         subprocess.run(['/bin/cp','-cR' if src.stat().st_dev == tmp.stat().st_dev else '-R',src,dst], check=True)

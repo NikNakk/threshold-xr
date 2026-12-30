@@ -56,6 +56,96 @@ class GameReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             winegame.install(new, clone/'parent/target', clone)
 
+    def tool(self, name, build, flavor='fex', installed=True):
+        folder = self.root/'Steam/compatibilitytools.d'/name
+        folder.mkdir(parents=True)
+        (folder/'build').write_text(build + '\n')
+        (folder/'flavor').write_text(flavor + '\n')
+        if installed:
+            (self.root/'runners'/f'crossover-{build}'/'CrossOver').mkdir(parents=True)
+
+    def runner(self):
+        return winegame.fex_runner(self.root/'Steam', self.root/'runners')
+
+    def test_runner_follows_installed_tool(self):
+        with self.assertRaisesRegex(ValueError, 'No NotProton FEX tool'):
+            self.runner()
+        self.tool('old', '27.0.0.9999-fex')
+        self.tool('intel', '28.0.0.1', flavor='rosetta')
+        self.assertEqual(self.runner()[0], '27.0.0.9999-fex')
+        self.tool('new', '27.0.0.41531-fex')
+        self.assertEqual(self.runner(), ('27.0.0.41531-fex',
+            self.root/'runners/crossover-27.0.0.41531-fex/CrossOver'))
+
+    def test_runner_skips_missing_folder(self):
+        self.tool('new', '27.0.0.41531-fex', installed=False)
+        with self.assertRaisesRegex(ValueError, '41531-fex is chosen in Steam'):
+            self.runner()
+        self.tool('old', '27.0.0.41428-fex')
+        self.assertEqual(self.runner()[0], '27.0.0.41428-fex')
+
+    def client(self, folder, tag):
+        manifest = self.root/folder/'payload/share/openxr/1/openxr_monado.json'
+        manifest.parent.mkdir(parents=True)
+        suite.write(manifest, dict(runtime=dict(library_path='../../../lib/client.dylib')))
+        library = self.root/folder/'payload/lib/client.dylib'
+        library.parent.mkdir()
+        library.write_bytes(b'\0' + tag.encode() + b'\0')
+        return manifest
+
+    def test_client_matches_replay_service(self):
+        old, new = 'v25.1.0-2971-g2b65a3187', 'v25.1.0-3103-g01c448231'
+        service = self.root/'monado-service'
+        service.write_bytes(b'\0' + old.encode() + b'\0')
+        packages = self.root/'packages'
+        same = self.client('same', old)
+        self.assertEqual(probe.matching_client(service, same, packages), (same, old))
+        installed = self.client('installed', new)
+        with self.assertRaisesRegex(ValueError, f'{old}.*{new}.*Rebuild'):
+            probe.matching_client(service, installed, packages)
+        self.client('packages/a', new)
+        saved = self.client('packages/b', old)
+        self.assertEqual(probe.matching_client(service, installed, packages), (saved, old))
+        service.write_bytes(b'no build')
+        with self.assertRaisesRegex(ValueError, 'Cannot read'):
+            probe.matching_client(service, installed, packages)
+
+    def test_mismatch_stops_before_copying(self):
+        support = self.root/'support'
+        service = self.root/'monado-service'
+        service.write_bytes(b'REMOTE_REPLAY_FRAMES v25.1.0-2971-g2b65a3187')
+        installed = self.client('installed', 'v25.1.0-3103-g01c448231')
+        support.mkdir()
+        suite.write(support/'selected-launch-stack.json', dict(id='stack', monado_build_tag='x',
+            artifacts={'monado/macos-arm64':'/none'},
+            native=dict(components=dict(monado_client_manifest=str(installed)))))
+        out = self.root/'trial'
+        argv = ['probe','hl2vr','--replay','clip','--output',str(out),'--replay-service',str(service)]
+        with patch.object(sys,'argv',argv), patch.object(suite,'SUPPORT',support), \
+                patch.object(suite,'cli_hardware',return_value='mac'), \
+                patch.object(winegame,'prepare') as copy:
+            self.assertEqual(probe.main(), 1)
+            copy.assert_not_called()
+        report = suite.read(out/'report.json')
+        self.assertEqual(report['stage'], 'preflight')
+        self.assertIn('2971', report['failure'])
+
+    def test_storage_library_must_fit_prefix(self):
+        folder, windows, steam = (self.root/n for n in ('storage','windows','steam'))
+        files = {'unix':folder/'lsteamclient.so', 'x86_64':windows/'system32/lsteamclient.dll',
+                 'i386':windows/'syswow64/lsteamclient.dll'}
+        for key,path in files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(key)
+        steam.mkdir()
+        (steam/'lsteamclient.dll').write_text('x86_64')
+        suite.write(folder/'verified.json', dict(methods=1218, **{k:suite.sha(p) for k,p in files.items()}))
+        self.assertIsNone(winegame.storage_mismatch(folder, windows, steam))
+        files['i386'].write_text('updated')
+        self.assertIn('i386', winegame.storage_mismatch(folder, windows, steam))
+        files['i386'].unlink()
+        self.assertIn('missing', winegame.storage_mismatch(folder, windows, steam))
+
     def test_single_component(self):
         base = self.root/'base'
         base.mkdir()

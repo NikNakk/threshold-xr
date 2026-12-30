@@ -104,6 +104,38 @@ def windows(tmp, dest, env, runner, report, base):
     return wine
 
 
+TAG = re.compile(rb'v\d+\.\d+\.\d+-\d+-g[0-9a-f]+(?:-dirty)?')
+
+
+def monado_tag(path):
+    """The Monado build a service or client library reports. The two must match to connect."""
+    found = TAG.search(path.read_bytes())
+    return found[0].decode() if found else None
+
+
+def client_library(manifest):
+    return manifest.parent/suite.read(manifest)['runtime']['library_path']
+
+
+def matching_client(service, installed, packages=None):
+    """The installed client if it matches the service, or else a saved one that does."""
+    packages = packages or suite.SUPPORT/'NotProton/ComponentVersions/packages/monado-arm64'
+    wanted = monado_tag(service)
+    if not wanted:
+        raise ValueError(f'Cannot read the Monado build of {service}.')
+    current = monado_tag(client_library(installed))
+    if current == wanted:
+        return installed, wanted
+    for manifest in sorted(packages.glob('*/payload/share/openxr/1/openxr_monado.json')):
+        library = client_library(manifest)
+        if library.is_file() and monado_tag(library) == wanted:
+            print(f'Using the saved Monado client {wanted}, which matches the replay service. '
+                  f'The installed client is {current}.', file=sys.stderr)
+            return manifest, wanted
+    raise ValueError(f'The replay service is Monado {wanted}, but the installed client is {current} and no '
+                     f'matching client is saved. Rebuild the replay service from the installed release.')
+
+
 def samples(text, count=120):
     values = [int(v)/1e6 for v in re.findall(r'^submit_ns=(\d+)\s*$', text, re.M)]
     if len(values) != count or 'stage=complete' not in text:
@@ -122,13 +154,18 @@ def probe(args, tmp, report):
     report['release'] = selected['id']
     components = selected['native']['components']
     service = Path(selected['artifacts']['monado/macos-arm64'])/'bin/monado-service'
+    client = Path(components['monado_client_manifest'])
     playback = {}
     expected = []
     if args.replay:
-        report['stage'] = 'recording'
+        report['stage'] = 'preflight'
         service = args.replay_service
         if b'REMOTE_REPLAY_FRAMES' not in service.read_bytes():
             raise ValueError('Use a replay-capable isolated Monado service.')
+        client, report['replayMonadoBuild'] = matching_client(service, client)
+        if args.api in winegame.GAMES:
+            report['runnerBuild'], runner = winegame.preflight(args)
+        report['stage'] = 'recording'
         packet, expected, marks = replay.compile_clip(args.replay, args.start, args.mark, args.seconds, args.height_offset)
         report['replay'] = dict(recordingSHA256=suite.sha(args.replay), framesSHA256=hashlib.sha256(packet).hexdigest(),
                                 count=len(expected), heightOffset=args.height_offset, start=expected[0]['t'], end=expected[-1]['t'], marks=marks)
@@ -174,9 +211,10 @@ def probe(args, tmp, report):
             playback['XRT_COMPOSITOR_SCALE_PERCENTAGE'] = str(int(args.earth_eye.split('x')[0]) // 20)
     settings.update(playback)
     env = {k: os.environ[k] for k in ('HOME','USER','PATH','TMPDIR','LANG') if k in os.environ}
-    env.update(settings, XR_RUNTIME_JSON=components['monado_client_manifest'])
+    env.update(settings, XR_RUNTIME_JSON=str(client))
     if args.api in winegame.GAMES:
-        game_command, game = winegame.prepare(args, tmp, env, report)
+        game_command, game = winegame.prepare(args, tmp, env, report, runner)
+        env['MWXR_NATIVE_RUNTIME_JSON_ARM64'] = str(client)
     if args.replay_comp_ms:
         settings['U_PACING_COMP_MIN_TIME_MS'] = str(args.replay_comp_ms)
         report['replayCompMinMs'] = args.replay_comp_ms
