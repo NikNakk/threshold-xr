@@ -35,7 +35,7 @@ def build(api, dest, sdk, report):
     report['source'] = {p.name: suite.sha(p) for p in [SOURCE, *SOURCE.parent.glob('Regression/*Smoke.h')]}
     fingerprint = api + ''.join(report['source'][k] for k in sorted(report['source']))
     if 'replay' in report:
-        fingerprint += report['replay']['framesSHA256']
+        fingerprint += report['replay']['framesSHA256'] + report['controllers']
     report['probeSHA256'] = hashlib.sha256(fingerprint.encode()).hexdigest()
     if api == 'd3d11':
         exe = dest / 'smoke.exe'
@@ -54,6 +54,8 @@ def build(api, dest, sdk, report):
         options = ['-fobjc-arc', '-framework', 'Foundation', '-framework', 'Metal']
         if api == 'vulkan':
             options = ['-x', 'c', '-DTXR_VULKAN', '-I/opt/homebrew/include', '-L/opt/homebrew/lib', '-lvulkan']
+        if report.get('controllers') == 'sense':
+            options.append('-DTXR_REPLAY_TOUCH')
         if 'replay' in report:
             options.extend(['-DTXR_REPLAY', '-DTXR_FRAME_COUNT=' + str(report['replay']['count'])])
         run(['xcrun', 'clang', '-O2', '-Wall', '-Wextra', '-I', sdk/'include', *options,
@@ -118,7 +120,7 @@ def client_library(manifest):
 
 
 def matching_client(service, installed, packages=None):
-    """The installed client if it matches the service, or else a saved one that does."""
+    """The installed client if it matches the service, or else one beside the service or a saved one that does."""
     packages = packages or suite.SUPPORT/'NotProton/ComponentVersions/packages/monado-arm64'
     wanted = monado_tag(service)
     if not wanted:
@@ -126,6 +128,9 @@ def matching_client(service, installed, packages=None):
     current = monado_tag(client_library(installed))
     if current == wanted:
         return installed, wanted
+    beside = service.parent.parent/'share/openxr/1/openxr_monado.json'
+    if beside.is_file() and monado_tag(client_library(beside)) == wanted:
+        return beside, wanted
     for manifest in sorted(packages.glob('*/payload/share/openxr/1/openxr_monado.json')):
         library = client_library(manifest)
         if library.is_file() and monado_tag(library) == wanted:
@@ -159,6 +164,19 @@ def replay_service(args, service, client):
     return service, *matching_client(service, client)
 
 
+def simulated_controllers(requested, service):
+    """Sense controllers, which games see as they do a PS VR2's, unless the service only has Index ones."""
+    if b'REMOTE_CONTROLLERS' in service.read_bytes():
+        return requested or 'sense'
+    if requested == 'sense':
+        raise ValueError(f'Monado {monado_tag(service)} at {service} cannot simulate Sense controllers. '
+                         f'Select a newer release, or use --controllers index.')
+    if not requested:
+        print('This Monado can only simulate Index controllers. A PS VR2 presents Touch bindings to games, '
+              'so controls can differ from the headset.', file=sys.stderr)
+    return 'index'
+
+
 def samples(text, count=120):
     values = [int(v)/1e6 for v in re.findall(r'^submit_ns=(\d+)\s*$', text, re.M)]
     if len(values) != count or 'stage=complete' not in text:
@@ -183,10 +201,15 @@ def probe(args, tmp, report):
     if args.replay:
         report['stage'] = 'preflight'
         service, client, report['replayMonadoBuild'] = replay_service(args, service, client)
+        controllers = report['controllers'] = simulated_controllers(args.controllers, service)
+        if args.baseline and controllers != args.baseline_controllers:
+            raise ValueError(f'The baseline used {args.baseline_controllers} controllers. Record a new one, or use '
+                             f'--controllers {args.baseline_controllers}.')
         if args.api in winegame.GAMES:
             report['runnerBuild'], runner = winegame.preflight(args)
         report['stage'] = 'recording'
-        packet, expected, marks = replay.compile_clip(args.replay, args.start, args.mark, args.seconds, args.height_offset)
+        packet, expected, marks = replay.compile_clip(args.replay, args.start, args.mark, args.seconds, args.height_offset,
+                                                      controllers == 'sense')
         report['replay'] = dict(recordingSHA256=suite.sha(args.replay), framesSHA256=hashlib.sha256(packet).hexdigest(),
                                 count=len(expected), heightOffset=args.height_offset, start=expected[0]['t'], end=expected[-1]['t'], marks=marks)
         if args.baseline and report['replay']['framesSHA256'] != args.baseline_frames:
@@ -196,7 +219,7 @@ def probe(args, tmp, report):
         suite.write(dest/'expected.json', expected)
         playback = dict(REMOTE_REPLAY_FRAMES=str(tmp/'frames'), REMOTE_REPLAY_CURSOR=str(tmp/'cursor'),
                         REMOTE_W_PIXELS='4000', REMOTE_H_PIXELS='2040', P_OVERRIDE_ACTIVE_CONFIG='remote',
-                        SIMULATED_DESKTOP='0', SIMULATED_ENABLE='0')
+                        SIMULATED_DESKTOP='0', SIMULATED_ENABLE='0', REMOTE_CONTROLLERS=controllers)
         report['stage'] = 'build'
     report.update(serviceSHA256=suite.sha(service), monadoBuild=selected['monado_build_tag'], icd=components['kk_icd'])
     if args.api in ('openbrush', *winegame.GAMES):
@@ -350,6 +373,8 @@ def main():
     parser.add_argument('--replay', type=Path, help='V2 PS Sense session.jsonl, except d3d11')
     parser.add_argument('--replay-service', type=lambda p: Path(p).absolute(),
                         help='Replay with this Monado service (default: the one in the selected release)')
+    parser.add_argument('--controllers', choices=('sense','index'),
+                        help='Simulated controllers (default: sense, or index if Monado is too old for it)')
     cut = parser.add_mutually_exclusive_group()
     cut.add_argument('--start', type=float)
     cut.add_argument('--mark', type=int)
@@ -423,6 +448,7 @@ def main():
             if baseline.get('replayHz', 60) != (args.replay_hz or 60):
                 parser.error('Choose a baseline with the same simulator refresh rate.')
             args.baseline_frames = baseline['replay']['framesSHA256']
+            args.baseline_controllers = baseline.get('controllers', 'index')
             if args.api == 'earth' and baseline['appFiles']['earthRoute'] != ('zink' if args.earth_zink else 'wine-gl'):
                 parser.error('Choose a baseline with the same Earth OpenGL route.')
             if args.api == 'earth' and baseline['appFiles'].get('eyeSize') != args.earth_eye:
@@ -448,6 +474,8 @@ def main():
         parser.error('Game playback needs --replay and 1 to 5000 warm-up submissions.')
     if args.replay and (args.api == 'd3d11' or args.base):
         parser.error('Replay needs the native client matching the private service.')
+    if args.controllers and not args.replay:
+        parser.error('--controllers requires --replay.')
     if not args.replay and (args.start is not None or args.mark is not None or args.seconds != 2):
         parser.error('Clip options require --replay.')
     if args.output.exists():

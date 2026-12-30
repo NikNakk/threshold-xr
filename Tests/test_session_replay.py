@@ -53,6 +53,20 @@ class SessionReplayTests(unittest.TestCase):
         self.assertEqual([r['right']['inputs'][0] for r in rows if r['t'] in (.51,.52)], [1,0])
         self.assertEqual(self.clip()[0], data)
 
+    def test_right_stick_click_depends_on_controllers(self):
+        self.rows[0]['left']['in'] = self.rows[0]['right']['in'] = {'XRT_INPUT_PSSENSE_THUMBSTICK_CLICK':1}
+        grip = [0,0,0,1,0,0,0]
+        state = self.rows[0]['right']['in']
+        def buttons(left, sense):
+            flags = replay.controller(state, grip, left, sense)[0][-16:]
+            return flags[10], flags[12]  # stick click, trackpad touch
+        self.assertEqual(buttons(False, False), (0, 1))
+        self.assertEqual(buttons(False, True), (1, 0))
+        self.assertEqual(buttons(True, False), (1, 0))
+        self.assertEqual(buttons(True, True), (1, 0))
+        index = self.clip()[0]
+        self.assertNotEqual(index, replay.compile_clip(self.path, mark=3, seconds=.75, sense=True)[0])
+
     def test_invalid_recording(self):
         self.rows[1]['head']['v'] = 0
         with self.assertRaises(ValueError):

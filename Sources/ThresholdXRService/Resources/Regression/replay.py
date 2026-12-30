@@ -1,6 +1,7 @@
 """Compile a v2 Monado recording into frame-indexed remote-driver samples.
 
-Index controller conventions follow alyx-native/kk-tests/session-replay.py.
+Index controller conventions follow alyx-native/kk-tests/session-replay.py. They have no equivalent of a
+right stick click, so it presses the trackpad. Simulated Sense controllers keep it.
 The local-only extension preserves independent grip and aim poses.
 """
 import bisect
@@ -33,7 +34,7 @@ def interpolate(a, b, w):
     return [x/norm for x in q] + [(1-w)*x+w*y for x,y in zip(a[4:],b[4:])]
 
 
-def controller(state, grip, left):
+def controller(state, grip, left, sense=False):
     def get(key):
         return state.get('XRT_INPUT_PSSENSE_' + key, 0)
     trigger = get('TRIGGER_VALUE')
@@ -44,17 +45,17 @@ def controller(state, grip, left):
     a, b = ('SQUARE', 'TRIANGLE') if left else ('CROSS', 'CIRCLE')
     system = get('PS_CLICK')
     click = get('THUMBSTICK_CLICK')
-    pad = bool(click and not left)
+    pad = bool(click and not left and not sense)
     buttons = [False, True, system, system, get(a+'_CLICK'), get(a+'_TOUCH'),
                get(b+'_CLICK'), get(b+'_TOUCH'), get('TRIGGER_CLICK'), get('TRIGGER_TOUCH'),
-               bool(click and left), get('THUMBSTICK_TOUCH'), pad, False, False, False]
+               bool(click and not pad), get('THUMBSTICK_TOUCH'), pad, False, False, False]
     data = struct.pack('<7f', *grip) + bytes(24)
     data += struct.pack('<5f3f2f3f16?', 0,squeeze,squeeze,trigger,0, trigger,squeeze,squeeze,
                         *stick, float(pad),0,0, *buttons)
     return data, [trigger,squeeze,*stick,int(bool(get(a+'_CLICK'))),int(bool(get(b+'_CLICK')))]
 
 
-def compile_clip(path, start=None, mark=None, seconds=2, height_offset=0):
+def compile_clip(path, start=None, mark=None, seconds=2, height_offset=0, sense=False):
     if not math.isfinite(seconds) or not .01 <= seconds <= 120:
         raise ValueError('Clip duration must be between 0.01 and 120 seconds')
     rows, times, marks = [], [], {}
@@ -120,7 +121,7 @@ def compile_clip(path, start=None, mark=None, seconds=2, height_offset=0):
             grip, ray = sample('GRIP'), sample('AIM')
             grip[5] += height_offset
             ray[5] += height_offset
-            device, inputs = controller(states[h], grip, h == 'left')
+            device, inputs = controller(states[h], grip, h == 'left', sense)
             frame += device
             aim += struct.pack('<7f', *ray)
             record[h] = dict(grip=grip, aim=ray, inputs=inputs)

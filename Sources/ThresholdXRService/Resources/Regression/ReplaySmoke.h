@@ -37,13 +37,22 @@ static void setupReplay(XrInstance instance, XrSession session)
             snprintf(ci.localizedActionName, sizeof(ci.localizedActionName), "Input %d %d", h, i);
             CHECK(xrCreateAction(actionSet, &ci, &controls[h][i]));
             char path[128];
-            snprintf(path, sizeof(path), "/user/hand/%s/input/%s", h ? "right" : "left", suffix[i]);
+            const char *input = suffix[i];
+#ifdef TXR_REPLAY_TOUCH
+            if (h == 0 && i >= 5) input = i == 5 ? "x/click" : "y/click";
+#endif
+            snprintf(path, sizeof(path), "/user/hand/%s/input/%s", h ? "right" : "left", input);
             bindings[h*7+i] = (XrActionSuggestedBinding){controls[h][i], replayPath(instance, path)};
         }
     }
+#ifdef TXR_REPLAY_TOUCH
+    const char *profile = "/interaction_profiles/oculus/touch_controller";
+#else
+    const char *profile = "/interaction_profiles/valve/index_controller";
+#endif
     CHECK(xrSuggestInteractionProfileBindings(instance, &(XrInteractionProfileSuggestedBinding){
         .type = XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING,
-        .interactionProfile = replayPath(instance,"/interaction_profiles/valve/index_controller"),
+        .interactionProfile = replayPath(instance, profile),
         .countSuggestedBindings = 14, .suggestedBindings = bindings}));
     CHECK(xrAttachSessionActionSets(session, &(XrSessionActionSetsAttachInfo){
         .type = XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO, .countActionSets = 1, .actionSets = &actionSet}));

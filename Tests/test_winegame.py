@@ -111,6 +111,25 @@ class GameReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Cannot read'):
             probe.matching_client(service, installed, packages)
 
+    def test_client_beside_service_is_used(self):
+        tag = 'v25.1.0-3103-g01c448231'
+        beside = self.client('build', tag + '-dirty')
+        service = self.root/'build/payload/bin/monado-service'
+        service.parent.mkdir()
+        service.write_text(tag + '-dirty')
+        installed = self.client('installed', tag)
+        self.assertEqual(probe.matching_client(service, installed, self.root/'none'), (beside, tag + '-dirty'))
+
+    def test_simulated_controllers(self):
+        service = self.root/'monado-service'
+        service.write_text('REMOTE_CONTROLLERS')
+        self.assertEqual(probe.simulated_controllers(None, service), 'sense')
+        self.assertEqual(probe.simulated_controllers('index', service), 'index')
+        service.write_text('v25.1.0-3103-g01c448231')
+        self.assertEqual(probe.simulated_controllers(None, service), 'index')
+        with self.assertRaisesRegex(ValueError, '3103.*cannot simulate Sense'):
+            probe.simulated_controllers('sense', service)
+
     def test_replay_uses_the_selected_release(self):
         tag = 'v25.1.0-3103-g01c448231'
         installed = self.client('installed', tag)

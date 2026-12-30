@@ -156,6 +156,8 @@ def compare(before, after, minimum=None):
     for r in (baseline,candidate):
         if r.get('api') not in ('openbrush','hl2vr','talos','earth') or r['api'] != baseline['api'] or r.get('stage') != 'complete' or r.get('failure'):
             raise ValueError('Two complete runs of the same game required')
+    if baseline.get('controllers','index') != candidate.get('controllers','index'):
+        raise ValueError('The runs simulated different controllers')
     if (baseline['replay']['framesSHA256'] != candidate['replay']['framesSHA256'] or
         any(baseline[k] != candidate[k] for k in ('warmup','hardwareModel','operatingSystem','checkpoints','appFiles','probeSHA256'))):
         raise ValueError('Recording, app, hardware or settings differ')
