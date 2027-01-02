@@ -125,6 +125,25 @@ struct PlayAreaCalibrationTests {
         #expect(collected == ["first", "second"])
     }
 
+    @Test func streamingSessionKeepsTheLastLinesOfShortTools() async throws {
+        let incomplete = try await withThrowingTaskGroup(of: Bool.self) { group in
+            for _ in 0..<300 {
+                group.addTask {
+                    let session = try StreamingCommandSession(
+                        executable: URL(fileURLWithPath: "/bin/sh"),
+                        arguments: ["-c", "echo first; echo problem >&2; echo second"],
+                        environment: [:]
+                    )
+                    var collected: [String] = []
+                    for await line in session.lines { collected.append(line) }
+                    return collected != ["first", "second"] || session.standardError != "problem"
+                }
+            }
+            return try await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect(incomplete == 0)
+    }
+
     @Test func controllerCalibrationIsFoundAsMonadoFindsIt() throws {
         let home = try TemporaryDirectory()
         _ = try makeMonadoInstall(in: home)

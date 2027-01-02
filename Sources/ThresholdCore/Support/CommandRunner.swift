@@ -60,36 +60,28 @@ public struct ProcessCommandRunner: CommandRunning {
             process.arguments = arguments
             process.standardInput = FileHandle.nullDevice
 
-            let stdout = Pipe()
-            let stderr = Pipe()
-            process.standardOutput = stdout
-            process.standardError = stderr
-
             let collector = OutputCollector()
-            stdout.fileHandleForReading.readabilityHandler = { handle in
-                collector.appendOut(handle.availableData)
-            }
-            stderr.fileHandleForReading.readabilityHandler = { handle in
-                let data = handle.availableData
+            let stdout = PipeReader { collector.appendOut($0) }
+            let stderr = PipeReader { data in
                 collector.appendErr(data)
-                if !data.isEmpty { onStderr?(String(decoding: data, as: UTF8.self)) }
+                onStderr?(String(decoding: data, as: UTF8.self))
             }
+            process.standardOutput = stdout.pipe
+            process.standardError = stderr.pipe
 
             let box = ProcessBox(process)
 
             process.terminationHandler = { finished in
-                stdout.fileHandleForReading.readabilityHandler = nil
-                stderr.fileHandleForReading.readabilityHandler = nil
-                collector.appendOut(stdout.fileHandleForReading.readDataToEndOfFile())
-                let remaining = stderr.fileHandleForReading.readDataToEndOfFile()
-                collector.appendErr(remaining)
-                if !remaining.isEmpty { onStderr?(String(decoding: remaining, as: UTF8.self)) }
+                stdout.finish()
+                stderr.finish()
                 continuation.resume(returning: collector.result(exitCode: finished.terminationStatus))
             }
 
             do {
                 try process.run()
             } catch {
+                stdout.cancel()
+                stderr.cancel()
                 continuation.resume(throwing: CommandRunnerError.launchFailed(
                     executable: executable,
                     reason: error.localizedDescription
@@ -101,6 +93,44 @@ public struct ProcessCommandRunner: CommandRunning {
                 collector.markTimedOut()
                 box.process.terminate()
             }
+        }
+    }
+}
+
+/// Passes on what a process writes to a pipe, whole and in order.
+///
+/// A handler may still be holding the last lines when the process exits, so
+/// reading and passing on happen together under a lock that `finish` also takes.
+final class PipeReader: @unchecked Sendable {
+    let pipe = Pipe()
+    private let lock = NSLock()
+    private let onData: @Sendable (Data) -> Void
+
+    init(onData: @escaping @Sendable (Data) -> Void) {
+        self.onData = onData
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            guard let self, self.pass({ handle.availableData }) else {
+                handle.readabilityHandler = nil
+                return
+            }
+        }
+    }
+
+    /// Passes on everything left. Call it once the process has exited.
+    func finish() {
+        cancel()
+        pass { pipe.fileHandleForReading.readDataToEndOfFile() }
+    }
+
+    func cancel() { pipe.fileHandleForReading.readabilityHandler = nil }
+
+    /// Returns false at the end of the output.
+    @discardableResult
+    private func pass(_ read: () -> Data) -> Bool {
+        lock.withLock {
+            let data = read()
+            if !data.isEmpty { onData(data) }
+            return !data.isEmpty
         }
     }
 }

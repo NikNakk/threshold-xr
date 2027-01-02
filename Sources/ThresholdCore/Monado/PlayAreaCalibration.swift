@@ -360,11 +360,6 @@ public final class StreamingCommandSession: @unchecked Sendable {
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
 
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
-
         let (stream, continuation) = AsyncStream.makeStream(of: String.self)
         self.lines = stream
 
@@ -372,39 +367,23 @@ public final class StreamingCommandSession: @unchecked Sendable {
             continuation.yield(line)
         }
 
-        stdoutPipe.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
-            } else {
-                lineAccumulator.append(data)
-            }
-        }
+        let stdout = PipeReader { lineAccumulator.append($0) }
+        let stderr = PipeReader { [weak self] in self?.appendStderr($0) }
+        process.standardOutput = stdout.pipe
+        process.standardError = stderr.pipe
 
-        stderrPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
-            } else {
-                self?.appendStderr(data)
-            }
-        }
-
-        process.terminationHandler = { [weak self] _ in
-            stdoutPipe.fileHandleForReading.readabilityHandler = nil
-            stderrPipe.fileHandleForReading.readabilityHandler = nil
-            lineAccumulator.append(stdoutPipe.fileHandleForReading.readDataToEndOfFile())
+        process.terminationHandler = { _ in
+            stdout.finish()
             lineAccumulator.finish()
-            let errTail = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-            if !errTail.isEmpty { self?.appendStderr(errTail) }
+            stderr.finish()
             continuation.finish()
         }
 
         do {
             try process.run()
         } catch {
-            stdoutPipe.fileHandleForReading.readabilityHandler = nil
-            stderrPipe.fileHandleForReading.readabilityHandler = nil
+            stdout.cancel()
+            stderr.cancel()
             continuation.finish()
             throw CommandRunnerError.launchFailed(executable: executable.path, reason: error.localizedDescription)
         }
