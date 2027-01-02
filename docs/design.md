@@ -279,7 +279,7 @@ detectors already exist on Home, Components and Diagnostics.
 | VR components | No active managed or adopted stack | Install and activate the current stable stack (below). **Update…** appears only for a stack newer than the active one |
 | VR service | LaunchAgent missing or unloaded | Load it with `launchctl bootstrap` ([development guide](development.md#key-decisions), key decision 3) |
 | Default VR runtime | System and session registrations don't point at the active Monado | Explain the change, then fix it with the one admin prompt in §5.6 |
-| Headset | PS VR2 not on USB | Show how to connect it. This step can be skipped; setup does not depend on it |
+| Headset | No known headset on USB | Show how to connect it. This step can be skipped; setup does not depend on it |
 | Rosetta (Windows games only) | Rosetta not installed | Link to Apple's instructions, then check again |
 | Apple command line tools (Windows games only) | No `python3` in the folder `xcode-select -p` names | Open Apple's installer, then check again |
 | CrossOver and NotProton (Windows games only) | Missing, or older than the stack's minimum or the plugin's own NotProton floor (1.3.0); newer than tested is shown as untested | Link to CodeWeavers and NotProton, then check again |

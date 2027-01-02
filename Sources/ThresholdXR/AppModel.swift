@@ -91,6 +91,9 @@ final class AppModel {
     var stackActivationError: UserFacingError?
     var systemRuntimeError: UserFacingError?
     private(set) var isRegisteringSystemRuntime = false
+    /// Changes when a headset's display is shown or hidden.
+    private(set) var headsetDisplayRevision = 0
+    var headsetDisplayError: UserFacingError?
     var isSwitchingStack: Bool { [.activateStack, .rollBackStack, .installStack, .installWindowsPlugin, .applyLocalBuilds].contains(busyAction) }
 
     // MARK: Setup assistant (design §5.9)
@@ -680,14 +683,7 @@ final class AppModel {
                 let prompt = "Threshold XR will link active_runtime.json in \(directory.path) to its Monado runtime "
                     + "manifest, so OpenXR apps that do not read your account's settings also use the Monado from your active stack. "
                     + "The current files are kept with “\(SystemRuntimeRegistration.backupSuffix)” added to their names."
-                // NSAppleScript runs in this process, so the dialog names Threshold XR.
-                var failure: NSDictionary?
-                NSAppleScript(source: SystemRuntimeRegistration.administratorAppleScript(script, prompt: prompt))?
-                    .executeAndReturnError(&failure)
-                if let failure {
-                    if failure[NSAppleScript.errorNumber] as? Int == -128 { return }  // cancelled
-                    throw ApplicationEditingError.invalid(failure[NSAppleScript.errorMessage] as? String ?? "The registration script failed.")
-                }
+                guard try runAsAdministrator(script, prompt: prompt) else { return }
                 record(.info, "Registered Threshold XR's Monado as the system-wide OpenXR runtime in \(directory.path).")
             } else {
                 try await Task.detached { try SystemRuntimeRegistration.registerForUser(context: context) }.value
@@ -698,6 +694,32 @@ final class AppModel {
             systemRuntimeError = UserFacingError("Could not change the OpenXR runtime", error)
         }
         await refreshStatus()
+    }
+
+    /// Shows or hides a headset's display, which macOS asks for an administrator's password for.
+    func setHeadsetDisplay(_ display: HeadsetDisplayOverride, name: String, shown: Bool) {
+        let prompt = shown
+            ? "Threshold XR will let macOS show the \(name)'s display, which it hides because it is a headset's. It writes \(display.file(in: HeadsetDisplayOverride.localFolder).path)."
+            : "Threshold XR will remove \(display.file(in: HeadsetDisplayOverride.localFolder).path), so macOS hides the \(name)'s display again."
+        do {
+            guard try runAsAdministrator(shown ? display.showScript() : display.hideScript(), prompt: prompt) else { return }
+            record(.info, shown ? "macOS now shows the \(name)'s display." : "macOS hides the \(name)'s display again.")
+        } catch {
+            record(.error, error.localizedDescription)
+            headsetDisplayError = UserFacingError("Could not change the headset's display", error)
+        }
+        headsetDisplayRevision += 1
+    }
+
+    /// Runs a shell script as an administrator. Returns false if the user cancelled.
+    private func runAsAdministrator(_ script: String, prompt: String) throws -> Bool {
+        // NSAppleScript runs in this process, so the dialog names Threshold XR.
+        var failure: NSDictionary?
+        NSAppleScript(source: SystemRuntimeRegistration.administratorAppleScript(script, prompt: prompt))?
+            .executeAndReturnError(&failure)
+        guard let failure else { return true }
+        if failure[NSAppleScript.errorNumber] as? Int == -128 { return false }
+        throw ApplicationEditingError.invalid(failure[NSAppleScript.errorMessage] as? String ?? "The administrator script failed.")
     }
 
     func discoverComponents() async {

@@ -39,7 +39,7 @@ public struct HeadsetAudioDevice: Identifiable, Equatable, Sendable {
     public static func suggestedUID(in devices: [Self]) -> String? {
         let matches = devices.filter {
             let name = $0.name.lowercased().filter { $0.isLetter || $0.isNumber }
-            return name.contains("psvr2") || name.contains("playstationvr2")
+            return HeadsetModel.known.contains { $0.audioNames.contains(where: name.contains) }
         }
         return matches.count == 1 ? matches[0].uid : nil
     }

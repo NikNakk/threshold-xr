@@ -85,6 +85,8 @@ struct HeadsetSettingsTests {
         let passthrough = try #require(SettingsCatalog.switches.first { $0.id == "passthrough" })
         #expect(HeadsetModel.psvr2.has(passthrough.feature) && !plain.has(passthrough.feature))
         #expect(plain.has(nil), "settings every headset has stay")
+        let brightness = try #require(SettingsCatalog.descriptor(id: "monado.brightness"))
+        #expect(!HeadsetModel.picoNeo3Link.has(brightness.feature), "only the PS VR2's driver sets it")
         #expect(HeadsetModel.known.allSatisfy { !$0.refreshRates.isEmpty && !$0.usbProductIDs.isEmpty })
     }
 }

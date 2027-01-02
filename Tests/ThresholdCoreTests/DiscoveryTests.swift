@@ -243,6 +243,21 @@ struct ComponentDiscoveryTests {
         #expect(state.headsetPresent)
         #expect(state.model == .psvr2)
         #expect(state.otherDevices.map(\.productID) == [0x0610])
+
+        let pico = HeadsetUSBState(devices: [USBDeviceInfo(vendorID: 0x2D40, productID: 0x0016)])
+        #expect(pico.model == .picoNeo3Link)
+        // A Quest has the Rift S's maker, but is not one.
+        let oculus = HeadsetUSBState(devices: [
+            USBDeviceInfo(vendorID: 0x2833, productID: 0x0186), USBDeviceInfo(vendorID: 0x2833, productID: 0x0051),
+        ])
+        #expect(oculus.model == .riftS && oculus.otherDevices.map(\.productID) == [0x0186])
+    }
+
+    @Test func theRunningHeadsetWinsOverOthersOnUSB() {
+        #expect(HeadsetModel.running("Oculus Rift S") == .riftS)
+        #expect(HeadsetModel.running("PS VR2 HMD") == .psvr2)
+        #expect(HeadsetModel.running("Simulated HMD") == nil)
+        #expect(Set(HeadsetModel.known.map(\.monadoName)).count == HeadsetModel.known.count)
     }
 }
 

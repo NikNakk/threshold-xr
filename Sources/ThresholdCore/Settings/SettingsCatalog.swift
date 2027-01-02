@@ -11,7 +11,7 @@ public enum SettingsCatalog {
         service(
             id: "monado.refreshRate",
             title: "Refresh rate",
-            detail: "How many times a second the headset display updates. 120 Hz is smoother but harder for games to keep up with.",
+            detail: "How many times a second the headset display updates. Faster is smoother but harder for games to keep up with.",
             group: "Display",
             variable: "XRT_MACOS_REFRESH_RATE_HZ",
             type: .choice([SettingChoice(.integer(0), "Headset default")] + refreshRates.map { SettingChoice(.integer($0), "\($0) Hz") }),

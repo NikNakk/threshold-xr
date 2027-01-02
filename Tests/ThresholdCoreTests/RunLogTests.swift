@@ -31,6 +31,24 @@ struct MonadoRunLogTests {
         #expect(report.problems.contains { $0.summary.contains("Vulkan") })
     }
 
+    @Test func saysWhenTheHeadsetsDisplayIsMissing() throws {
+        let log = """
+         INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v25.1.0-2487-g5559edb41' starting up...
+         WARN [wait_for_late_display] The Pico Neo 3 Link's display did not appear within 5 s; is its DisplayPort cable connected?
+        """
+        let report = try #require(MonadoRunLog.parseLastRun(log))
+        #expect(report.problems.map(\.summary) == ["The headset is on USB, but the Mac does not see its display. Check its DisplayPort or HDMI cable."])
+    }
+
+    @Test func aLineIsReportedOnce() throws {
+        let log = """
+         INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v25.1.0-2487-g5559edb41' starting up...
+         WARN [wait_for_late_display] The Rift S's display did not appear within 5 s; is its DisplayPort cable connected?
+        """
+        let report = try #require(MonadoRunLog.parseLastRun(log))
+        #expect(report.problems.count == 1 && report.problems.first?.summary.contains("Headset page") == true)
+    }
+
     @Test func cleanRunHasNoProblems() throws {
         let clean = """
          INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v25.1.0-2487-g5559edb41' starting up...

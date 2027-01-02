@@ -29,7 +29,11 @@ public enum MonadoRunLog {
         ("WSI physical mode did not settle", "The compositor could not switch the headset display to the requested refresh rate."),
         ("Failed to init compositor", "Monado's compositor failed to start, so applications get no XR system."),
         ("Failed to claim USB", "Monado could not claim one of the headset's USB interfaces; a previous attempt or another app may still hold it."),
-        ("HMD device creation failed", "Monado could not open the PS VR2 headset."),
+        ("HMD device creation failed", "Monado could not open the headset."),
+        ("Failed to initialise Oculus Rift S driver", "Monado could not start the Rift S."),
+        ("Could not open HID interface", "Monado could not open the headset over USB; another app may be using it."),
+        ("The Rift S's display did not appear", "The Rift S is on USB, but the Mac does not show its display. Check its DisplayPort cable, and Display on the Headset page."),
+        ("'s display did not appear", "The headset is on USB, but the Mac does not see its display. Check its DisplayPort or HDMI cable."),
         ("ipc_client_check_git_tag", "An application's Monado client does not match the installed service's build."),
         ("XRT_ERROR_DEVICE_CREATION_FAILED", "Monado could not create the headset device."),
         ("XRT_ERROR_VULKAN", "Monado's Vulkan setup failed."),
@@ -55,9 +59,10 @@ public enum MonadoRunLog {
 
         var problems: [MonadoRunReport.Problem] = []
         for (needle, summary) in knownProblems {
-            if let line = run.first(where: { $0.contains(needle) }),
-               !problems.contains(where: { $0.summary == summary }) {
-                problems.append(.init(summary: summary, logLine: line.trimmingCharacters(in: .whitespaces)))
+            // The first summary that fits a line is the most specific.
+            if let line = run.first(where: { $0.contains(needle) })?.trimmingCharacters(in: .whitespaces),
+               !problems.contains(where: { $0.summary == summary || $0.logLine == line }) {
+                problems.append(.init(summary: summary, logLine: line))
             }
         }
         // Any other ERROR line still counts, shown as-is.

@@ -142,7 +142,7 @@ extension MonadoStatus {
         case .notDetected:
             let detail = headsetUSB.otherDevices.isEmpty
                 ? "Not detected on USB."
-                : "Headset not found; another \(headsetModel.name) USB device may be present (adapter or controller)."
+                : "Headset not found, but something else from a headset maker is on USB, such as an adapter or controller."
             return ("Not connected", detail, .inactive)
         }
     }

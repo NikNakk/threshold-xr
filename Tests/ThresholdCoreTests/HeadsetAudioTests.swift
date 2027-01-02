@@ -90,6 +90,7 @@ struct HeadsetAudioTests {
         #expect(HeadsetAudioDevice.suggestedUID(in: [display, psvr]) == "headset")
         #expect(HeadsetAudioDevice.suggestedUID(in: [display]) == nil)
         #expect(HeadsetAudioDevice.suggestedUID(in: [psvr, device("other", "PS VR2")]) == nil)
+        #expect(HeadsetAudioDevice.suggestedUID(in: [display, device("oculus", "Rift S")]) == "oculus")
     }
 
     @Test func mediaKeysOnlyHandleMissingControlsOnTheManagedDefault() {

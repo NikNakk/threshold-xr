@@ -59,7 +59,7 @@ public enum ComponentID: String, Sendable, CaseIterable, Codable, Identifiable {
 
     public var summary: String {
         switch self {
-        case .monado: return "OpenXR runtime, compositor and PS VR2 driver."
+        case .monado: return "OpenXR runtime, compositor and headset drivers."
         case .openXRLoader: return "Khronos loader that applications use to find the active runtime."
         case .xrizer: return "OpenVR-to-OpenXR translation, used natively by Alyx and inside Wine."
         case .dxmt: return "Direct3D 10/11 to Metal translation, installed into a Wine runtime."
