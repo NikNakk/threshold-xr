@@ -75,6 +75,17 @@ class PrivateReplayTests(unittest.TestCase):
         self.assertTrue(report['metalImport'] and report['zeroCopySwapchain'])
         self.assertFalse(report['cpuCopy'])
 
+    def test_vulkan_loader_matches_the_monado_client(self):
+        manifest = self.root/'client/share/openxr/1/openxr_monado.json'
+        manifest.parent.mkdir(parents=True)
+        suite.write(manifest, {'runtime':{'library_path':'../../../lib/libopenxr_monado.dylib'}})
+        selected = self.root/'stack/libvulkan.1.dylib'
+        self.assertEqual(alyx_input.client_vulkan_loader(manifest,selected),selected)
+        beside = self.root/'client/lib/libvulkan.1.dylib'
+        beside.parent.mkdir()
+        beside.write_bytes(b'loader')
+        self.assertEqual(alyx_input.client_vulkan_loader(manifest,selected),beside.resolve())
+
     def test_native_position_and_frame_checks(self):
         report = {'replay':{}}
         log = 'frame 30: HMD valid at (0, 1, 2)\ndone: 31 frames, 0 errors'

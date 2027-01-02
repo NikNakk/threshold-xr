@@ -6,6 +6,17 @@ import subprocess
 import suite
 
 
+def client_vulkan_loader(manifest, selected):
+    """The Vulkan loader beside the Monado client, which that client links, or else the selected one.
+
+    Vulkan handles can't pass between two copies of the loader, so the probe and xrizer must share the client's.
+    Game launches choose it the same way.
+    """
+    library = (manifest.parent/suite.read(manifest)['runtime']['library_path']).resolve()
+    beside = library.parent/'libvulkan.1.dylib'
+    return beside if beside.is_file() else selected
+
+
 def prepare(args, tmp, env, report, components):
     run = args.replay.resolve().parent.parent
     prior = suite.read(run/'run.json')
@@ -28,7 +39,7 @@ def prepare(args, tmp, env, report, components):
     source = tmp/'probe.cpp'
     source.write_text(code)
     exe = tmp/'native-openvr'
-    loader = Path(components['vulkan_loader'])
+    loader = client_vulkan_loader(Path(env['XR_RUNTIME_JSON']), Path(components['vulkan_loader']))
     with (args.output/'compile.log').open('wb') as log:
         subprocess.run(['clang++','-std=c++17','-O2','-I/opt/homebrew/include','-I',root,source,loader,
                         '-Wl,-rpath,'+str(loader.parent),'-o',exe],stdout=log,stderr=log,check=True,timeout=60)
