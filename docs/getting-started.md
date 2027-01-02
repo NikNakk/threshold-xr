@@ -42,7 +42,7 @@ You can finish setup without the headset.
 
 Connect the PS VR2 through its PC adapter: USB and the display connection both have to reach the Mac. **Home** says **Ready to Play** when everything is in place. The VR service starts by itself when a game needs it.
 
-The Pico Neo 3 Link and Oculus Rift S are experimental: we have written support for them but not yet tried it on the headsets. Both need DisplayPort and USB. macOS hides the Rift S's display until you choose **Show Display…** on the **Headset** page, which needs an administrator's password. The Rift S can only track which way you look so far, not where you are.
+The Pico Neo 3 Link and Oculus Rift S are experimental: we have written support for them but not yet tried it on the headsets. Both need DisplayPort and USB. macOS hides the Rift S's display until you choose **Show Display…** on the **Headset** page, which needs an administrator's password. The Rift S finds your head and controllers with its own cameras, so your Mac asks whether Monado may use the camera. It may ask again after an update. If you don't allow it, games can tell which way your head and controllers point, but not where they are.
 
 The **Headset** page has the brightness, refresh rate, passthrough, play area and sound. If the controllers feel slightly out of place, choose **Calibrate Controllers** there.
 

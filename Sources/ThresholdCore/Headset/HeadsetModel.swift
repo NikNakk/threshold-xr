@@ -56,7 +56,7 @@ public struct HeadsetModel: Sendable, Equatable, Identifiable {
         id: "rift-s", name: "Oculus Rift S", support: .experimental,
         usbVendorID: 0x2833, usbProductIDs: [0x0051], refreshRates: [80],
         features: [], connection: "Connect the Oculus Rift S by DisplayPort and USB",
-        limitation: "On a Mac, games can tell which way your head and controllers point, but not where they are. Leaning and reaching don't work yet.",
+        limitation: "Your Mac asks whether Monado may use the camera: the Rift S finds your head and controllers with its own. If you don't allow it, games can tell which way they point, but not where they are.",
         monadoName: "Oculus Rift S", display: HeadsetDisplayOverride(vendorID: 0x3ED2, productID: 0x0012), audioNames: ["rifts"])
 
     public static let known: [HeadsetModel] = [.psvr2, .picoNeo3Link, .riftS]

@@ -40,6 +40,21 @@ struct MonadoRunLogTests {
         #expect(report.problems.map(\.summary) == ["The headset is on USB, but the Mac does not see its display. Check its DisplayPort or HDMI cable."])
     }
 
+    @Test func saysWhenTheRiftSCamerasCannotBeUsed() throws {
+        func problems(_ line: String) throws -> [String] {
+            let log = " INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v1.0.0' starting up...\n" + line + "\n"
+            return try #require(MonadoRunLog.parseLastRun(log)).problems.map(\.summary)
+        }
+        let denied = try problems(" WARN [find_camera] Monado may not use the camera, so the Rift S tracks rotation only. Allow it in System Settings, Privacy & Security, Camera.")
+        #expect(denied.count == 1 && denied.first?.contains("Privacy & Security") == true)
+        let asking = try problems(" WARN [find_camera] macOS is asking whether Monado may use the camera. Until you allow it, the Rift S tracks rotation only.")
+        #expect(asking.count == 1 && asking.first?.contains("is asking") == true)
+        let allowed = try problems(" WARN [find_camera] macOS is asking whether Monado may use the camera. Until you allow it, the Rift S tracks rotation only.\n INFO [rift_s_system_update_camera] The Rift S cameras are here: tracking position.")
+        #expect(allowed.isEmpty)
+        let lost = try problems(" WARN [rift_s_system_update_camera] Lost the Rift S cameras: tracking rotation only until they are back.")
+        #expect(lost.count == 1 && lost.first?.contains("USB 3") == true)
+    }
+
     @Test func aLineIsReportedOnce() throws {
         let log = """
          INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v25.1.0-2487-g5559edb41' starting up...
