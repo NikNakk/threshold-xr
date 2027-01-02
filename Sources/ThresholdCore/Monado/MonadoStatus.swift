@@ -118,15 +118,35 @@ public struct MonadoStatus: Sendable, Equatable {
         /// The headset is on USB; Monado is not currently using it (or was
         /// not queried).
         case connected
+        /// Monado is looking for a headset over Wi-Fi.
+        case lookingOverWiFi
         case notDetected
     }
 
+    /// Whether Monado is set to play over Wi-Fi.
+    public var playsOverWiFi: Bool {
+        guard let descriptor = SettingsCatalog.descriptor(id: "monado.wireless"), let variable = descriptor.environmentVariable else { return false }
+        return installation.agent?.environment[variable].flatMap(descriptor.decodeFromEnvironment) == .bool(true)
+    }
+
+    /// What the service's log says about a headset over Wi-Fi, while the service runs.
+    public var wireless: MonadoRunReport.WirelessState? { isServiceRunning ? lastRun?.wireless : nil }
+
     /// The model of the headset Monado is using, else of one on USB, else the one Threshold XR assumes.
     public var headsetModel: HeadsetModel {
-        (runtimeQuery.snapshot?.headDevice).flatMap { .running($0.name) } ?? headsetUSB.model ?? .assumed
+        if let head = runtimeQuery.snapshot?.headDevice, let model = HeadsetModel.running(head.name) { return model }
+        if wireless != nil || playsOverWiFi { return .wireless }
+        return headsetUSB.model ?? .assumed
     }
 
     public var headsetState: HeadsetState {
+        // Monado has its device from the start, whether or not a headset has connected.
+        if headsetModel == .wireless {
+            if let model = wireless?.connected { return .activeInRuntime(model) }
+            if wireless != nil { return .lookingOverWiFi }
+            // A long run's log may no longer show how it began.
+            return runtimeQuery.snapshot?.headDevice == nil ? .notDetected : .activeInRuntime(HeadsetModel.wireless.name)
+        }
         if let head = runtimeQuery.snapshot?.headDevice, !head.name.localizedCaseInsensitiveContains("simulated") {
             return .activeInRuntime(head.name)
         }

@@ -256,6 +256,7 @@ struct ComponentDiscoveryTests {
     @Test func theRunningHeadsetWinsOverOthersOnUSB() {
         #expect(HeadsetModel.running("Oculus Rift S") == .riftS)
         #expect(HeadsetModel.running("PS VR2 HMD") == .psvr2)
+        #expect(HeadsetModel.running("ALVR headset") == .wireless)
         #expect(HeadsetModel.running("Simulated HMD") == nil)
         #expect(Set(HeadsetModel.known.map(\.monadoName)).count == HeadsetModel.known.count)
     }

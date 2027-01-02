@@ -52,7 +52,7 @@ struct SettingDescriptorTests {
 struct HeadsetSettingsTests {
     /// The groups HeadsetView lists. A setting in any other group would not be shown anywhere.
     @Test func everyHeadsetSettingHasAPlace() {
-        let shown: Set<String> = ["Display", "Passthrough", "Play Area", "Floor & Recentring", "Controllers"]
+        let shown: Set<String> = ["Display", "Passthrough", "Play Area", "Floor & Recentring", "Controllers", "Wi-Fi", "Wi-Fi Picture"]
         let groups = SettingsCatalog.monado.filter { $0.page == .headset }.map(\.group) + SettingsCatalog.switches.map(\.group)
         #expect(Set(groups).subtracting(shown).isEmpty)
     }
@@ -88,6 +88,32 @@ struct HeadsetSettingsTests {
         let brightness = try #require(SettingsCatalog.descriptor(id: "monado.brightness"))
         #expect(!HeadsetModel.picoNeo3Link.has(brightness.feature), "only the PS VR2's driver sets it")
         #expect(HeadsetModel.known.allSatisfy { !$0.refreshRates.isEmpty && !$0.usbProductIDs.isEmpty })
+    }
+
+    @Test func aHeadsetOverWiFiHasItsOwnPictureSettings() throws {
+        let offer = try #require(SettingsCatalog.descriptor(id: "monado.wireless"))
+        #expect(HeadsetModel.known.allSatisfy { $0.has(offer.feature) }, "anyone can turn it on")
+        let usb = try #require(SettingsCatalog.descriptor(id: "monado.refreshRate"))
+        let wireless = try #require(SettingsCatalog.descriptor(id: "monado.wirelessRefreshRate"))
+        #expect(HeadsetModel.known.allSatisfy { $0.has(usb.feature) && !$0.has(wireless.feature) })
+        #expect(!HeadsetModel.wireless.has(usb.feature) && HeadsetModel.wireless.has(wireless.feature))
+        #expect(wireless.encodeForEnvironment(.integer(90)) == "90")
+    }
+
+    @Test func listsTheHeadsetsThatMayConnect() {
+        var headsets = WirelessHeadsets(" 1234.client=192.168.1.5, 5678.client,")
+        #expect(headsets.entries == ["1234.client=192.168.1.5", "5678.client"])
+        #expect(headsets.allows("1234.client") && !headsets.allows("1234"))
+        headsets.allow("5678.client")
+        headsets.allow("9999.client")
+        #expect(headsets.text == "1234.client=192.168.1.5,5678.client,9999.client")
+        headsets.remove("1234.client=192.168.1.5")
+        #expect(headsets.text == "5678.client,9999.client")
+        for name in ["", "a,b.client", "a.client=10.0.0.1", "a b", "a\nb", "é.client", String(repeating: "a", count: 64)] {
+            headsets.allow(name)
+        }
+        #expect(headsets.entries.count == 2, "a name from the network can't add anything else")
+        #expect(WirelessHeadsets(nil).entries.isEmpty)
     }
 }
 

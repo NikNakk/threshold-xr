@@ -55,6 +55,35 @@ struct MonadoRunLogTests {
         #expect(lost.count == 1 && lost.first?.contains("USB 3") == true)
     }
 
+    @Test func followsAHeadsetOverWiFi() throws {
+        func wireless(_ lines: String...) throws -> MonadoRunReport.WirelessState? {
+            let start = " INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v1.0.0' starting up..."
+            return try #require(MonadoRunLog.parseLastRun(([start] + lines).joined(separator: "\n"))).wireless
+        }
+        let waiting = " INFO [alvr_create_devices] ALVR: Waiting for a headset, 1824x1920 per eye at 72 Hz and 80 Mbit/s"
+        let asking = " WARN [name_untrusted] ALVR: Headset '1234.client' wants to connect; add it to ALVR_HEADSETS to allow it"
+        let connected = " INFO [on_connected] ALVR: Headset connected: Pico Neo 3, 1824x1920 per eye at 72 Hz"
+        let gone = " INFO [on_disconnected] ALVR: Headset disconnected after 351 frames, 0 not sent, encoding took 13.1 ms"
+        #expect(try wireless() == nil, "this run plays on something else")
+        #expect(try wireless(waiting) == .init())
+        #expect(try wireless(waiting, asking, asking) == .init(asking: ["1234.client"]))
+        #expect(try wireless(waiting, connected) == .init(connected: "Pico Neo 3"))
+        #expect(try wireless(waiting, connected, gone) == .init())
+        #expect(try wireless(waiting, connected, gone, connected)?.connected == "Pico Neo 3")
+        #expect(try wireless(waiting, asking.replacingOccurrences(of: "1234.client", with: "1234.client,5678.client")) == .init(),
+                "one that could let in another is never offered")
+    }
+
+    @Test func saysWhenTheWiFiPartIsMissing() throws {
+        let log = """
+         INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v1.0.0' starting up...
+        ERROR [alvr_api_load] ALVR's library is not installed: dlopen(libalvr_server_core.dylib, 0x0006): tried: 'libalvr_server_core.dylib' (no such file)
+        """
+        let report = try #require(MonadoRunLog.parseLastRun(log))
+        #expect(report.problems.first?.summary.contains("Wi-Fi") == true)
+        #expect(report.wireless == nil)
+    }
+
     @Test func aLineIsReportedOnce() throws {
         let log = """
          INFO [ipc_server_main_common] Monado(XRT) by Collabora et al 'v25.1.0-2487-g5559edb41' starting up...

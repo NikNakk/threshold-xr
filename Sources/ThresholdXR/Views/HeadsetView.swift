@@ -10,13 +10,21 @@ struct HeadsetView: View {
         Form {
             MonadoSettingsNotice()
             connection(headset)
+            if headset.has(.wireless) {
+                wiFi
+                WirelessHeadsetsSection()
+                settings("Wi-Fi Picture", title: "Picture")
+            }
             settings("Display")
             if headset.has(.passthrough) { settings("Passthrough") }
             if headset.has(.playArea) { HeadsetPlayAreaSection() }
             settings("Floor & Recentring")
             if headset.has(.trackedControllers) { HeadsetControllersSection() }
             if headset.has(.eyeTracking) { HeadsetEyeSetupSection() }
-            HeadsetAudioSection()
+            if !headset.has(.wireless) {
+                HeadsetAudioSection()
+                wiFi
+            }
         }
         .formStyle(.grouped)
         .modifier(MonadoSettingsSaving())
@@ -34,7 +42,7 @@ struct HeadsetView: View {
                     StatusPill(text: summary.0, tone: summary.2)
                 } label: {
                     Text(headset.name)
-                    Text(status.headsetState == .notDetected ? "\(headset.connection)." : summary.1)
+                    Text([.notDetected, .lookingOverWiFi].contains(status.headsetState) ? "\(headset.connection)." : summary.1)
                 }
                 if headset.support == .experimental {
                     Label("We haven't tested this headset much. Some things may not work.", systemImage: "flask")
@@ -71,9 +79,53 @@ struct HeadsetView: View {
     }
 
     @ViewBuilder
-    private func settings(_ group: String) -> some View {
+    private var wiFi: some View {
+        if model.offersWiFi { settings("Wi-Fi") }
+    }
+
+    @ViewBuilder
+    private func settings(_ group: String, title: String? = nil) -> some View {
         if !model.settings(page: .headset, group: group).isEmpty || !model.settingSwitches(page: .headset, group: group).isEmpty {
-            Section(group) { MonadoSettingRows(page: .headset, group: group) }
+            Section(title ?? group) { MonadoSettingRows(page: .headset, group: group) }
         }
+    }
+}
+
+/// Which headsets may play over Wi-Fi, and allowing a new one.
+private struct WirelessHeadsetsSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let allowed = model.wirelessHeadsets.entries
+        let asking = model.askingWirelessHeadsets
+        Section("Your Headsets") {
+            ForEach(asking, id: \.self) { name in
+                LabeledContent {
+                    Button("Allow") { Task { await model.allowWirelessHeadset(name) } }
+                        .buttonStyle(.borderedProminent)
+                } label: {
+                    Text(name)
+                    Text("Wants to connect. Allow it if this is the name ALVR shows on your headset.")
+                }
+            }
+            ForEach(allowed, id: \.self) { entry in
+                LabeledContent(entry) {
+                    Button("Remove") { Task { await model.removeWirelessHeadset(entry) } }
+                }
+            }
+            if let status = model.monado, status.headsetState == .notDetected || status.headsetState == .lookingOverWiFi {
+                LabeledContent {
+                    if status.isServiceRunning {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button("Look for Headsets") { model.perform(.start) }
+                    }
+                } label: {
+                    Text(status.isServiceRunning ? "Looking for headsets" : allowed.isEmpty ? "Add a headset" : "Add another headset")
+                    Text("Open ALVR on a headset on the same network. It appears here the first time. If your Mac asks whether Monado may find devices on your network, allow it.")
+                }
+            }
+        }
+        .disabled(model.busyAction != nil)
     }
 }

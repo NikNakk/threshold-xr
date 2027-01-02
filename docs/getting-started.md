@@ -44,6 +44,14 @@ Connect the PS VR2 through its PC adapter: USB and the display connection both h
 
 The Pico Neo 3 Link and Oculus Rift S are experimental: we have written support for them but not yet tried it on the headsets. Both need DisplayPort and USB. macOS hides the Rift S's display until you choose **Show Display…** on the **Headset** page, which needs an administrator's password. The Rift S finds your head and controllers with its own cameras, so your Mac asks whether Monado may use the camera. It may ask again after an update. If you don't allow it, games can tell which way your head and controllers point, but not where they are.
 
+A Pico Neo 3 or a Quest can also play over Wi-Fi, which is experimental too: we have only tried it with a pretend headset. Put the ALVR app, version 20.14.1, on the headset. Then, on the **Headset** page:
+
+1. Turn on **Play over Wi-Fi** and save.
+2. Choose **Look for Headsets**, and open ALVR on the headset. If your Mac asks whether Monado may find devices on your network, allow it.
+3. When the headset's name appears, choose **Allow**.
+
+Sound comes from your Mac, because it can't be sent to the headset yet. Close other copies of ALVR on your Mac first.
+
 The **Headset** page has the brightness, refresh rate, passthrough, play area and sound. If the controllers feel slightly out of place, choose **Calibrate Controllers** there.
 
 ## 5. Play

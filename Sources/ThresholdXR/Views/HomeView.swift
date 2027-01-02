@@ -116,6 +116,9 @@ struct HomeView: View {
             }
             return "Finish setup to install and configure your OpenXR runtime."
         }
+        if status.headsetModel == .wireless, [.notDetected, .lookingOverWiFi].contains(status.headsetState) {
+            return "Everything is configured. Launch any VR game and open ALVR on your headset — Monado starts automatically."
+        }
         if status.headsetState == .notDetected {
             return "Everything is configured. Connect your \(status.headsetModel.name) when you are ready and launch any VR game — Monado starts automatically."
         }

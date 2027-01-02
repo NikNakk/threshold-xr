@@ -260,6 +260,45 @@ struct MonadoControllerTests {
         #expect(querier.count == 1)
     }
 
+    /// Monado's device for a headset over Wi-Fi is there before the headset, so the log tells them apart.
+    @Test func aHeadsetOverWiFiIsInUseOnlyOnceItConnects() async throws {
+        let home = try TemporaryDirectory()
+        _ = try makeMonadoInstall(in: home, environment: ["ALVR_ENABLE": "1"])
+        func status(running: Bool, usb: [USBDeviceInfo] = []) async -> MonadoStatus {
+            let output = running ? launchctlPrintRunning : launchctlPrintIdle
+            let controller = MonadoController(
+                context: home.context(), runner: FakeRunner { _ in CommandResult(exitCode: 0, standardOutput: output) },
+                sockets: FakeSockets(summary: nil), usb: FakeUSB(list: usb), querier: CountingQuerier())
+            return await controller.refresh()
+        }
+        func head(_ name: String) -> MonadoStatus.RuntimeQuery {
+            .succeeded(MonadoRuntimeSnapshot(apiVersion: "1.8.0", clients: [],
+                devices: [MonadoDeviceInfo(id: 0, index: 0, name: name, serial: nil, isHead: true)], takenAt: Date()))
+        }
+        func report(_ wireless: MonadoRunReport.WirelessState?) -> MonadoRunReport {
+            MonadoRunReport(buildTag: nil, ended: false, problems: [], wireless: wireless, logModified: nil)
+        }
+        let plugged = [USBDeviceInfo(vendorID: 0x054C, productID: 0x0CDE)]
+
+        var idle = await status(running: false, usb: plugged)
+        #expect(idle.playsOverWiFi)
+        #expect(idle.headsetModel == .wireless && idle.headsetState == .notDetected, "one that is plugged in isn't used")
+        idle.lastRun = report(.init(connected: "Pico Neo 3"))
+        #expect(idle.wireless == nil && idle.headsetState == .notDetected, "that was the last run")
+
+        var running = await status(running: true)
+        running.runtimeQuery = head("ALVR headset")
+        running.lastRun = report(.init())
+        #expect(running.headsetState == .lookingOverWiFi)
+        running.lastRun = report(.init(connected: "Pico Neo 3"))
+        #expect(running.headsetModel == .wireless && running.headsetState == .activeInRuntime("Pico Neo 3"))
+        running.lastRun = nil
+        #expect(running.headsetState == .activeInRuntime("Wireless headset"), "the log is too long to tell")
+        // Turned on, but the service still runs with the old settings.
+        running.runtimeQuery = head("PS VR2 HMD")
+        #expect(running.headsetModel == .psvr2 && running.headsetState == .activeInRuntime("PS VR2 HMD"))
+    }
+
     @Test func runningWithoutListenerIsStarting() async throws {
         let home = try TemporaryDirectory()
         _ = try makeMonadoInstall(in: home)

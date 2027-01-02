@@ -134,7 +134,7 @@ final class AppModel {
         var inputs = SetupChecklist.Inputs(
             installState: monado?.installState, serviceState: monado?.serviceState,
             selectsInstalledRuntime: monado?.isSessionRuntime ?? false,
-            headsetConnected: monado.map { $0.headsetState != .notDetected } ?? false,
+            headsetConnected: monado.map { ![.notDetected, .lookingOverWiFi].contains($0.headsetState) } ?? false,
             activeStackID: active?.stackID, activeStackHasWindowsPlugin: active?.composition != nil,
             recommended: recommendedStack?.stack, catalogueError: recommendedStack?.error,
             wantsWindowsGames: wantsWindowsGames, windows: windowsRequirements,
@@ -829,6 +829,46 @@ final class AppModel {
 
     /// The headset the pages describe.
     var headsetModel: HeadsetModel { monado?.headsetModel ?? .assumed }
+
+    // MARK: Headsets over Wi-Fi
+
+    private static let wirelessHeadsetsID = "monado.wirelessHeadsets"
+
+    /// Hidden where the installed components can't do it, unless it is on and has to be turned off.
+    var offersWiFi: Bool {
+        monadoSettings.contains { $0.descriptor.id == "monado.wireless" && ($0.recognisedByInstalledService != false || $0.isSet) }
+    }
+
+    var wirelessHeadsets: WirelessHeadsets { WirelessHeadsets(savedSetting(Self.wirelessHeadsetsID)?.text) }
+
+    /// Headsets that tried to connect and may not yet.
+    var askingWirelessHeadsets: [String] {
+        let allowed = wirelessHeadsets
+        return (monado?.wireless?.asking ?? []).filter { !allowed.allows($0) }
+    }
+
+    func allowWirelessHeadset(_ name: String) async {
+        var headsets = wirelessHeadsets
+        headsets.allow(name)
+        await saveWirelessHeadsets(headsets)
+    }
+
+    func removeWirelessHeadset(_ entry: String) async {
+        var headsets = wirelessHeadsets
+        headsets.remove(entry)
+        await saveWirelessHeadsets(headsets)
+    }
+
+    /// The service reads the list when it starts. It starts again at once, unless a game would lose its connection.
+    private func saveWirelessHeadsets(_ headsets: WirelessHeadsets) async {
+        guard headsets != wirelessHeadsets, busyAction == nil else { return }
+        let wasRunning = monado?.isServiceRunning == true
+        let inUse = wasRunning && monado?.connectedClientEstimate != 0
+        monadoSettingDrafts[Self.wirelessHeadsetsID] = nil
+        let value = headsets.entries.isEmpty ? nil : SettingValue.text(headsets.text)
+        guard await saveMonadoSettings([Self.wirelessHeadsetsID: value], reload: !inUse) else { return }
+        if wasRunning, !inUse { perform(.start) }
+    }
 
     private func savedSetting(_ id: String) -> SettingValue? {
         monadoSettings.first { $0.descriptor.id == id }?.effectiveValue

@@ -139,6 +139,10 @@ extension MonadoStatus {
             return ("In use", name, .good)
         case .connected:
             return ("Connected", "\(headsetModel.name) is on USB.", .neutral)
+        case .lookingOverWiFi:
+            return ("Looking", "Open ALVR on your headset.", .neutral)
+        case .notDetected where headsetModel == .wireless:
+            return ("Not connected", "Open ALVR on your headset.", .inactive)
         case .notDetected:
             let detail = headsetUSB.otherDevices.isEmpty
                 ? "Not detected on USB."

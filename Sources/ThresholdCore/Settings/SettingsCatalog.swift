@@ -9,13 +9,76 @@ public enum SettingsCatalog {
 
     public static let monado: [SettingDescriptor] = [
         service(
+            id: "monado.wireless",
+            title: "Play over Wi-Fi",
+            detail: "For a headset that runs the ALVR app, version 20.14.1, such as a Pico Neo 3 or a Quest. Your Mac sends it the picture. While this is on, headsets plugged into your Mac are not used.",
+            group: "Wi-Fi",
+            variable: "ALVR_ENABLE",
+            type: .toggle,
+            defaultValue: .bool(false)
+        ),
+        service(
+            id: "monado.wirelessHeadsets",
+            title: "Headsets that may connect",
+            detail: "Their names in ALVR, with commas between them. If your Mac can't find one, add its address, as in 1234.client=192.168.1.5.",
+            group: "Wi-Fi",
+            variable: "ALVR_HEADSETS",
+            type: .text,
+            defaultValue: nil,
+            isAdvanced: true,
+            feature: .wireless
+        ),
+        service(
+            id: "monado.wirelessRefreshRate",
+            title: "Refresh rate",
+            detail: "How many pictures a second your Mac sends. Faster is smoother but harder for games to keep up with. A headset without this rate uses its nearest.",
+            group: "Wi-Fi Picture",
+            variable: "ALVR_REFRESH_RATE",
+            type: .choice(HeadsetModel.wireless.refreshRates.map { SettingChoice(.integer($0), "\($0) Hz") }),
+            defaultValue: .integer(72),
+            feature: .wireless
+        ),
+        service(
+            id: "monado.wirelessBitrate",
+            title: "Video quality",
+            detail: "How much data each second of video may use. More looks better. Lower it if the picture stutters or breaks up.",
+            group: "Wi-Fi Picture",
+            variable: "ALVR_BITRATE_MBPS",
+            type: .integer(range: 5...500, unit: "Mbit/s"),
+            defaultValue: .integer(80),
+            feature: .wireless
+        ),
+        service(
+            id: "monado.wirelessWidth",
+            title: "Picture width",
+            detail: "For each eye.",
+            group: "Wi-Fi Picture",
+            variable: "ALVR_VIEW_WIDTH",
+            type: .integer(range: 512...4096, unit: "pixels"),
+            defaultValue: .integer(1824),
+            isDeveloper: true,
+            feature: .wireless
+        ),
+        service(
+            id: "monado.wirelessHeight",
+            title: "Picture height",
+            detail: "For each eye.",
+            group: "Wi-Fi Picture",
+            variable: "ALVR_VIEW_HEIGHT",
+            type: .integer(range: 512...4096, unit: "pixels"),
+            defaultValue: .integer(1920),
+            isDeveloper: true,
+            feature: .wireless
+        ),
+        service(
             id: "monado.refreshRate",
             title: "Refresh rate",
             detail: "How many times a second the headset display updates. Faster is smoother but harder for games to keep up with.",
             group: "Display",
             variable: "XRT_MACOS_REFRESH_RATE_HZ",
             type: .choice([SettingChoice(.integer(0), "Headset default")] + refreshRates.map { SettingChoice(.integer($0), "\($0) Hz") }),
-            defaultValue: .integer(0)
+            defaultValue: .integer(0),
+            feature: .display
         ),
         service(
             id: "monado.brightness",
@@ -45,7 +108,8 @@ public enum SettingsCatalog {
             variable: "XRT_MACOS_10BIT",
             type: .toggle,
             defaultValue: .bool(false),
-            isAdvanced: true
+            isAdvanced: true,
+            feature: .display
         ),
         service(
             id: "monado.preventDisplaySleep",
@@ -114,7 +178,8 @@ public enum SettingsCatalog {
             group: "Floor & Recentring",
             variable: "XRT_PSSENSE_STAGE_RECENTER",
             type: .toggle,
-            defaultValue: .bool(true)
+            defaultValue: .bool(true),
+            feature: .trackedControllers
         ),
         service(
             id: "monado.stageRecenterHold",
@@ -124,7 +189,8 @@ public enum SettingsCatalog {
             variable: "XRT_PSSENSE_STAGE_RECENTER_HOLD_MS",
             type: .integer(range: 200...5000, unit: "ms"),
             defaultValue: .integer(1000),
-            isAdvanced: true
+            isAdvanced: true,
+            feature: .trackedControllers
         ),
         service(
             id: "monado.exitWhenIdle",
@@ -262,6 +328,15 @@ public enum SettingsCatalog {
             feature: nil,
             on: ["monado.aswMode": .text("auto"), "monado.aswMotion": .bool(true)],
             off: ["monado.aswMode": .text("off"), "monado.aswMotion": .bool(false)]
+        ),
+        SettingSwitch(
+            id: "wirelessSharper",
+            title: "Sharper picture",
+            detail: "Sends a bigger picture, which needs more from your Mac and your headset.",
+            group: "Wi-Fi Picture",
+            feature: .wireless,
+            on: ["monado.wirelessWidth": .integer(2144), "monado.wirelessHeight": .integer(2240)],
+            off: ["monado.wirelessWidth": .integer(1824), "monado.wirelessHeight": .integer(1920)]
         ),
         SettingSwitch(
             id: "passthrough",
