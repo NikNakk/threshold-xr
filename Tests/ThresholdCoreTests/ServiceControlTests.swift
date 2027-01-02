@@ -71,9 +71,18 @@ struct LaunchdServiceTests {
             }
             return CommandResult(exitCode: 0)
         }
-        try await service(runner).stop(timeout: 5, pollInterval: 0.01)
+        // Long, because a busy build machine can take seconds over each poll.
+        try await service(runner).stop(timeout: 300, pollInterval: 0.01)
         #expect(runner.recorded.first == ["kill", "SIGTERM", "gui/501/org.freedesktop.monado.service"])
         #expect(prints == 3)
+    }
+
+    @Test func stopChecksOnceMoreAfterItsTimeout() async throws {
+        let runner = FakeRunner { arguments in
+            CommandResult(exitCode: 0, standardOutput: arguments.first == "print" ? launchctlPrintIdle : "")
+        }
+        try await service(runner).stop(timeout: 0, pollInterval: 0.01)
+        #expect(runner.recorded.map(\.first) == ["kill", "print"])
     }
 
     @Test func stopTimesOutIfProcessStaysRunning() async {

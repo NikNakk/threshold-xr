@@ -209,12 +209,14 @@ public struct LaunchdService: Sendable {
     public func stop(timeout: TimeInterval = 10, pollInterval: TimeInterval = 0.25) async throws {
         try await perform("Stopping \(label)", ["kill", "SIGTERM", target])
         let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
+        while true {
+            // Checked before the status, so a slow Mac still gets a last look.
+            let expired = Date() >= deadline
             let current = try await status()
             if !current.isRunning { return }
+            if expired { throw LaunchdServiceError.stopTimedOut(label: label, seconds: Int(timeout)) }
             try await Task.sleep(for: .seconds(pollInterval))
         }
-        throw LaunchdServiceError.stopTimedOut(label: label, seconds: Int(timeout))
     }
 
     public func forceStop() async throws {
